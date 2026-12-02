@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hECoBldBOtE3aVoajYtLGsMlWm7AKukoSt6XK7GlN3o='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XDL8pW+Q6RrHvOnClgZKEJVVuGweeGNbD40emJQqBNw='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="CLOUD BOARDROOM — decide better, defend it, learn from your own outcomes. Offline, local-only decision workspace for principal cloud architects, platform leaders and CISOs.">
 <meta name="color-scheme" content="light dark">
@@ -209,6 +209,27 @@ const APP = { name: 'CLOUD BOARDROOM', schema: 2, version: '1.1.0' };
 function esc(v) {
   return String(v == null ? '' : v).replace(/[&<>"'`]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[c]));
 }
+/* Escape-by-default HTML. Every ${value} in html`...` is escaped unless it is itself html`...` or raw(...).
+ * Arrays are joined; null, undefined and false render as nothing. Forgetting is safe: the default is escaped.
+ *   html`<li>${item.title}</li>`             -> escaped text
+ *   html`<ul>${items.map((x) => html`<li>${x}</li>`)}</ul>` -> nested, still safe
+ *   raw(trustedMarkup)                       -> explicit opt-out, only for markup this code built itself */
+class SafeHtml { constructor(s) { this.s = s; } toString() { return this.s; } }
+function raw(s) { return new SafeHtml(String(s == null ? '' : s)); }
+function htmlValue(v) {
+  if (v instanceof SafeHtml) return v.s;
+  if (Array.isArray(v)) return v.map(htmlValue).join('');
+  if (v == null || v === false) return '';
+  return esc(v);
+}
+function html(strings, ...vals) {
+  let out = strings[0];
+  for (let i = 0; i < vals.length; i++) out += htmlValue(vals[i]) + strings[i + 1];
+  return new SafeHtml(out);
+}
+/* Only https links are ever rendered as links; anything else (javascript:, data:, http:) becomes '#'. */
+function safeUrl(u) { return /^https:\/\/[^\s"'<>]+$/i.test(String(u || '')) ? String(u) : '#'; }
+
 /* Escape, then keep line breaks readable. */
 function escMultiline(v) { return esc(v).replace(/\n/g, '<br>'); }
 
@@ -235,6 +256,31 @@ function fmtDate(iso) { return iso ? String(iso).slice(0, 10) : '—'; }
 function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
 function words(t) { return String(t || '').trim().split(/\s+/).filter(Boolean).length; }
 
+function downloadFile(name, text, type) {
+  const blob = new Blob([text], { type: type || 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function readFileText(file) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsText(file); });
+}
+
+function announce(msg) {
+  const el = document.getElementById('live');
+  if (!el) return;
+  el.textContent = '';
+  setTimeout(() => { el.textContent = msg; }, 30);
+}
+
+/* ---- core/canonical.js ---- */
+/* Integrity primitives: canonical JSON and SHA-256. ONE copy, shared by the app bundle, build.js and the tests.
+ * build.js and tests/specs.js require() this file directly, so a checksum can never be computed two ways.
+ * SHA-256 is implemented in plain JS because file:// pages have no secure context for crypto.subtle;
+ * the parity test checks it against Node's crypto on fixed vectors. */
 /* Canonical JSON: sorted keys, no whitespace. Matches build.js. */
 function canonical(v) {
   if (v === null || typeof v !== 'object') return JSON.stringify(v);
@@ -286,25 +332,8 @@ const sha256 = (function () {
   };
 })();
 
-function downloadFile(name, text, type) {
-  const blob = new Blob([text], { type: type || 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = name; a.rel = 'noopener';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
-}
-
-function readFileText(file) {
-  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsText(file); });
-}
-
-function announce(msg) {
-  const el = document.getElementById('live');
-  if (!el) return;
-  el.textContent = '';
-  setTimeout(() => { el.textContent = msg; }, 30);
-}
+/* Node (build.js, tests) loads this file with require(); in the browser bundle this is a no-op. */
+if (typeof module === 'object' && module && module.exports) module.exports = { canonical, sha256 };
 
 /* ---- core/state.js ---- */
 /* The one state object. User work lives in S.ws (exported, backed up).
@@ -607,8 +636,8 @@ function wireEvents() {
 }
 
 /* Small view helpers shared by features. */
-function pageHead(title, lead) { return '<h1>' + esc(title) + '</h1>' + (lead ? '<p class="muted">' + esc(lead) + '</p>' : ''); }
-function pill(text, kind) { return '<span class="pill ' + esc(kind || '') + '">' + esc(text) + '</span>'; }
+function pageHead(title, lead) { return String(html`<h1>${title}</h1>${lead ? html`<p class="muted">${lead}</p>` : ''}`); }
+function pill(text, kind) { return String(html`<span class="pill ${kind || ''}">${text}</span>`); }
 /* Provenance badge: one consistent origin + review status + (optional) verified date + source link
  * on every library item, so a principal/CISO can see at a glance what a case or control is and is not.
  * opts.verified=false omits the verified-date pill; opts.sources=false omits source links; opts.pack=true
@@ -629,13 +658,13 @@ function provenance(item, opts) {
     else if (item.reviewStatus === 'reviewed' || item.reviewStatus === 'published') { if (item.reviewedAt) parts.push(pill('reviewed ' + fmtDate(item.reviewedAt), 'ok')); }
   }
   if (opts.sources !== false) {
-    const srcs = Array.isArray(item.sources) ? item.sources : (item.source || item.sourceUrl ? [item.source || item.sourceUrl] : []);
-    if (srcs.length) parts.push('<span class="prov-src">' + srcs.slice(0, 1).map((u) => '<a href="' + esc(u) + '" rel="noopener noreferrer" target="_blank">source</a>').join('') + (srcs.length > 1 ? ' <span class="muted">+' + (srcs.length - 1) + '</span>' : '') + '</span>');
+    const srcs = (Array.isArray(item.sources) ? item.sources : (item.source || item.sourceUrl ? [item.source || item.sourceUrl] : [])).filter((u) => safeUrl(u) !== '#');
+    if (srcs.length) parts.push(String(html`<span class="prov-src"><a href="${safeUrl(srcs[0])}" rel="noopener noreferrer" target="_blank">source</a>${srcs.length > 1 ? html` <span class="muted">+${srcs.length - 1}</span>` : ''}</span>`));
   }
   if (opts.pack && item._src) parts.push(pill('pack ' + item._src.packId + ' ' + item._src.packVersion));
-  return '<span class="prov">' + parts.join('') + '</span>';
+  return String(html`<span class="prov">${raw(parts.join(''))}</span>`);
 }
-function emptyState(msg) { return '<div class="empty">' + esc(msg) + '</div>'; }
+function emptyState(msg) { return String(html`<div class="empty">${msg}</div>`); }
 function bar(value, max, kind) { const pct = max ? clamp(Math.round(value / max * 100), 0, 100) : 0; return '<div class="bar ' + esc(kind || '') + '" role="img" aria-label="' + esc(value + ' of ' + max) + '"><span style="width:' + pct + '%"></span></div>'; }
 
 /* ---- core/redact.js ---- */
@@ -887,6 +916,7 @@ function validatePack(env, opts) {
         if (typeof it.mappingVerified !== 'boolean') errors.push(where + ': mappingVerified must be true or false');
         validateVerification(it.verification, where, errors, [['csfCategoriesCheckedAt', 'csfSource'], ['cisMappingCheckedAt', 'cisSource']]);
       }
+      for (const u of [].concat(it.sources || [], it.source || [], it.sourceUrl || [])) if (!/^https:\/\/[^\s"'<>]+$/i.test(String(u))) errors.push(where + ': sources must be https URLs (got "' + String(u).slice(0, 40) + '")');
       if (k === 'controlMappings') {
         if (typeof it.verified !== 'boolean') errors.push(where + ': verified must be true or false');
         if (it.verified && !it.lastVerified) errors.push(where + ': verified rows need lastVerified');
@@ -1218,7 +1248,7 @@ function rubricPanel(dims, inputName, idPrefix, extra) {
   return rows;
 }
 function verdictBlock(verdicts) {
-  return verdicts.map((v) => '<div class="verdict ' + esc(v.kind) + '"><strong>' + esc(v.title) + '</strong> ' + pill(v.label, v.kind) + '<div>' + esc(v.text) + '</div></div>').join('');
+  return String(html`${verdicts.map((v) => html`<div class="verdict ${v.kind}"><strong>${v.title}</strong> ${raw(pill(v.label, v.kind))}<div>${v.text}</div></div>`)}`);
 }
 
 /* ---- core/ai.js ---- */
@@ -1887,11 +1917,11 @@ const PANEL = { ciso: 'CISO', cfo: 'CFO', 'platform-lead': 'Platform lead', 'app
 /* Shared stakeholder-context panel for ARB cards and comms prompts. */
 function stakeholderHtml(sc) {
   if (!sc) return '';
-  const li = (arr) => (arr || []).map((x) => '<li>' + esc(x) + '</li>').join('');
-  return '<details class="verdict" data-testid="stakeholder" open><summary>Stakeholder context: ' + esc(sc.stakeholder) + ' · risk appetite ' + esc(sc.riskAppetite) + '</summary>' +
-    '<dl class="kv small"><dt>Budget authority</dt><dd>' + esc(sc.budgetAuthority) + '</dd><dt>Fiscal timing</dt><dd>' + esc(sc.fiscalTiming) + '</dd>' +
-    '<dt>Incentives</dt><dd><ul>' + li(sc.incentives) + '</ul></dd><dt>Their leverage</dt><dd><ul>' + li(sc.leverage) + '</ul></dd></dl>' +
-    '<p class="small muted">Scored on how well you adapt your framing and compromise to this leverage and timing.</p></details>';
+  const li = (arr) => (arr || []).map((x) => html`<li>${x}</li>`);
+  return String(html`<details class="verdict" data-testid="stakeholder" open><summary>Stakeholder context: ${sc.stakeholder} · risk appetite ${sc.riskAppetite}</summary>
+    <dl class="kv small"><dt>Budget authority</dt><dd>${sc.budgetAuthority}</dd><dt>Fiscal timing</dt><dd>${sc.fiscalTiming}</dd>
+    <dt>Incentives</dt><dd><ul>${li(sc.incentives)}</ul></dd><dt>Their leverage</dt><dd><ul>${li(sc.leverage)}</ul></dd></dl>
+    <p class="small muted">Scored on how well you adapt your framing and compromise to this leverage and timing.</p></details>`);
 }
 const RESPONSE_RUBRIC = [
   { id: 'addresses', label: 'Addresses the concern' },
@@ -1902,10 +1932,9 @@ const RESPONSE_RUBRIC = [
 ];
 
 function objectionCardHtml(o, extra) {
-  return '<article class="card" data-testid="objection"><div class="row">' + pill(PANEL[o.persona] || o.persona, 'gold') + pill(o.objectionType) + provenance(o) + '</div>' +
-    '<p style="margin-top:.5rem"><strong>' + esc(o.prompt) + '</strong></p>' +
-    stakeholderHtml(o.stakeholderContext) +
-    (o.followUps && o.followUps.length ? '<div class="small"><span class="muted">Follow-ups they will ask:</span><ul>' + o.followUps.map((f) => '<li>' + esc(f) + '</li>').join('') + '</ul></div>' : '') + (extra || '') + '</article>';
+  return String(html`<article class="card" data-testid="objection"><div class="row">${raw(pill(PANEL[o.persona] || o.persona, 'gold') + pill(o.objectionType) + provenance(o))}</div>
+    <p style="margin-top:.5rem"><strong>${o.prompt}</strong></p>${raw(stakeholderHtml(o.stakeholderContext))}
+    ${o.followUps && o.followUps.length ? html`<div class="small"><span class="muted">Follow-ups they will ask:</span><ul>${o.followUps.map((f) => html`<li>${f}</li>`)}</ul></div>` : ''}${raw(extra || '')}</article>`);
 }
 
 /* Pick one card per persona: tag matches against the subject, plus weakness targeting. */
@@ -2060,7 +2089,7 @@ function viewControlMap() {
         '<td>' + (r.cisControls || []).map((c) => esc('CIS ' + c.id + ' ' + c.name)).join('<br>') + '</td>' +
         '<td>' + provenance(r, { verified: false, sources: false }) + '<div style="margin:.25rem 0">' + (verified ? pill('verified ' + (s.lastVerified || r.lastVerified || ''), 'ok') : pill('needs verification', 'warn')) + '</div>' +
           '<label class="inline small"><input type="checkbox" data-input="ctlField" data-id="' + esc(r.id) + '" data-field="verified"' + (s.verified ? ' checked' : '') + '> I verified this</label>' +
-          ((r.sources || []).length ? '<div class="small">' + r.sources.map((u) => '<a href="' + esc(u) + '" rel="noopener noreferrer" target="_blank">source</a>').join(' · ') + '</div>' : '') + '</td>' +
+          ((r.sources || []).length ? '<div class="small">' + r.sources.map((u) => String(html`<a href="${safeUrl(u)}" rel="noopener noreferrer" target="_blank">source</a>`)).join(' · ') + '</div>' : '') + '</td>' +
         '<td><select aria-label="' + esc('Coverage for ' + r.csfCategory) + '" id="cov-' + esc(r.id) + '" data-input="ctlField" data-id="' + esc(r.id) + '" data-field="coverage">' + COVERAGE.map(([k, v]) => '<option value="' + k + '"' + ((s.coverage || '') === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></td>' +
         '<td><input type="text" aria-label="' + esc('Evidence for ' + r.csfCategory) + '" id="ev-' + esc(r.id) + '" placeholder="Evidence link or note" data-input="ctlField" data-id="' + esc(r.id) + '" data-field="evidence" value="' + esc(s.evidence || '') + '">' +
           '<input type="text" aria-label="' + esc('Owner for ' + r.csfCategory) + '" id="ow-' + esc(r.id) + '" placeholder="Owner" data-input="ctlField" data-id="' + esc(r.id) + '" data-field="owner" value="' + esc(s.owner || '') + '" style="margin-top:.25rem"></td></tr>';

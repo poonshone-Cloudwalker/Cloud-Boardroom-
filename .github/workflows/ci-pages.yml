@@ -20,6 +20,12 @@ jobs:
       - run: npm install
       - run: npx playwright install --with-deps chromium
       - run: node tests/run.js
+      - name: Committed build matches a fresh build
+        run: |
+          if ! git diff --exit-code --stat -- dist cloud-boardroom.html; then
+            echo "::error::The committed build is stale. Run 'node build.js' and commit dist/ and cloud-boardroom.html."
+            exit 1
+          fi
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

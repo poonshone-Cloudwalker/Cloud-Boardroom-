@@ -139,6 +139,8 @@ function main() {
     fs.mkdirSync(path.join(OUT, 'packs'), { recursive: true });
     fs.writeFileSync(path.join(OUT, 'cloud-boardroom.html'), html);
     fs.writeFileSync(path.join(OUT, 'index.html'), html);
+    // The download copy at the repository root comes from the same build, never by hand.
+    if (OUT === path.join(ROOT, 'dist')) fs.writeFileSync(path.join(ROOT, 'cloud-boardroom.html'), html);
     fs.writeFileSync(path.join(OUT, 'packs', 'core-pack.json'), JSON.stringify(pack, null, 2));
   }
   const counts = KNOWN.map((k) => k + '=' + content[k].length).join(' ');
