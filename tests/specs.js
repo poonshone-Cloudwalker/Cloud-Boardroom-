@@ -1,4 +1,4 @@
-/* Specs for Cloud Boardroom. Each export is one test: async ({ page, context, url, root, errors }) => void. */
+/* Specs for CLOUD BOARDROOM. Each export is one test: async ({ page, context, url, root, errors }) => void. */
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
@@ -79,6 +79,8 @@ module.exports = {
     assert.match(csp, /script-src 'sha256-/);
     assert.match(await page.textContent('[data-testid="core-status"]'), /checksum verified/);
     assert.deepStrictEqual(external, []);
+    assert.strictEqual(await page.title(), 'CLOUD BOARDROOM');
+    assert.match(await page.textContent('.brand'), /^CLOUD BOARDROOM/);
     assert.strictEqual(fs.statSync(url.replace('file://', '')).size < 4 * 1024 * 1024, true);
   },
 

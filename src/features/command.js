@@ -17,8 +17,8 @@ function viewCommand() {
     : emptyState(all.some((d) => d.status !== 'open') ? 'Nothing to re-decide today. Your calls are holding.' : 'Record a call with a revisit trigger and it will come back here when the trigger fires.');
 
   const starters = S.lib.decisions.filter((c) => c.persona === 'strategy').slice(0, 3);
-  const welcome = all.length ? '' : '<section class="card"><h2>Start here</h2><p>Cloud Boardroom is a decision record, not a quiz. Make a call, write down what it rests on, and set the trigger that would make you look again. When the trigger fires, the call comes back here.</p>' +
-    '<div class="row"><button type="button" class="primary" data-action="newDecision">New decision</button><a class="btn" href="' + hrefFor('cases') + '">Browse 50 cases</a></div>' +
+  const welcome = all.length ? '' : '<section class="card"><h2>Start here</h2><p>CLOUD BOARDROOM is a decision record, not a quiz. Make a call, write down what it rests on, and set the trigger that would make you look again. When the trigger fires, the call comes back here.</p>' +
+    '<div class="row"><button type="button" class="primary" data-action="newDecision">New decision</button><a class="btn" href="' + hrefFor('cases') + '">Browse ' + S.lib.decisions.length + ' cases</a></div>' +
     (starters.length ? '<h3>Strategy cases to start with</h3><ul>' + starters.map((c) => '<li><a href="' + hrefFor('case', { id: c.id }) + '">' + esc(c.title) + '</a></li>').join('') + '</ul>' : '') + '</section>';
 
   return pageHead('Command center', 'What needs a call, what needs a second look, and what your outcomes are teaching you.') + welcome +

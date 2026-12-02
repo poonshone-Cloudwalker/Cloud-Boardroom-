@@ -1,5 +1,5 @@
 /* Core utilities: escaping, ids, dates, canonical JSON, SHA-256, downloads. */
-const APP = { name: 'Cloud Boardroom', schema: 2, version: '1.1.0' };
+const APP = { name: 'CLOUD BOARDROOM', schema: 2, version: '1.1.0' };
 
 function esc(v) {
   return String(v == null ? '' : v).replace(/[&<>"'`]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[c]));

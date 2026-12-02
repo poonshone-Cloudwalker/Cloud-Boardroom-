@@ -89,7 +89,7 @@ function render(routeChanged) {
   const fl = S.flash ? '<div class="flash ' + esc(S.flash.kind) + '" role="' + (S.flash.kind === 'error' ? 'alert' : 'status') + '">' + esc(S.flash.msg) + '</div>' : '';
   app.innerHTML =
     '<div class="layout">' +
-      '<header class="topbar"><a class="brand" href="#/command">' + BRAND_MARK + '<span>Cloud Boardroom <small>· decide, defend, learn</small></span></a>' +
+      '<header class="topbar"><a class="brand" href="#/command">' + BRAND_MARK + '<span>CLOUD BOARDROOM <small>· decide, defend, learn</small></span></a>' +
       '<span class="spacer"></span><span class="badge-offline" title="Everything stays on this device">Local-only' + (S.storage === 'memory' ? ' · not persisted' : '') + '</span>' +
       '<button type="button" data-action="toggleTheme" aria-label="Switch to ' + (S.device.theme === 'dark' ? 'light' : 'dark') + ' theme">' + (S.device.theme === 'dark' ? 'Light' : 'Dark') + '</button></header>' +
       nav.side +

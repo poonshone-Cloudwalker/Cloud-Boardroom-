@@ -50,7 +50,7 @@ function viewSettings() {
       '<div class="row" style="margin-top:.5rem">' + (aiConfigured() ? pill('AI on', 'ai') : pill('AI off')) + '<button type="button" data-action="clearAiKey">Remove key from this device</button></div></section>' +
 
     '<section class="card"><h2>Reset</h2>' + (S.ui.confirmReset ? '<p>This deletes every decision, outcome, backup and imported pack on this device. Export first if you want to keep anything.</p><div class="row"><button type="button" class="danger" data-action="resetAll">Delete everything on this device</button><button type="button" data-action="cancelReset">Cancel</button></div>' : '<button type="button" class="danger" data-action="askReset">Reset all data…</button>') + '</section>' +
-    '<p class="small muted">Cloud Boardroom ' + esc(APP.version) + ' · workspace schema ' + APP.schema + ' · cases are synthetic or generated practice and marked draft.</p>';
+    '<p class="small muted">CLOUD BOARDROOM ' + esc(APP.version) + ' · workspace schema ' + APP.schema + ' · cases are synthetic or generated practice and marked draft.</p>';
 }
 
 async function handlePackFile(file) {

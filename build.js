@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Cloud Boardroom build.
+/* CLOUD BOARDROOM build.
  * Stitches the files listed in src/manifest.json into one offline HTML file.
  * Refuses to build on missing, orphaned, duplicated or unparseable files,
  * or if the concatenated script does not compile.

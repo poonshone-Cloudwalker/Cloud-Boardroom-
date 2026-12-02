@@ -87,7 +87,7 @@ function viewStudio() {
       '<div><label for="df-status">Status</label><select id="df-status" data-input="decFilter" data-field="status"><option value="">All</option>' + Object.entries(STATUS_LABELS).map(([k, v]) => '<option value="' + k + '"' + (f.status === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div>' +
       '<div><label for="df-persona">Persona</label><select id="df-persona" data-input="decFilter" data-field="persona"><option value="">All</option>' + Object.entries(PERSONA_LABELS).map(([k, v]) => '<option value="' + k + '"' + (f.persona === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div>' +
     '</div></div>' +
-    (cards ? '<div class="grid">' + cards + '</div>' : emptyState(decisions().length ? 'No decisions match these filters.' : 'No decisions yet. Create one, or start from one of the 50 cases.'));
+    (cards ? '<div class="grid">' + cards + '</div>' : emptyState(decisions().length ? 'No decisions match these filters.' : 'No decisions yet. Create one, or start from one of the ' + S.lib.decisions.length + ' cases.'));
 }
 
 function viewDecision(p) {
@@ -270,7 +270,7 @@ function viewLog() {
 }
 
 function logMarkdown(list) {
-  return '# Outcome Log — Cloud Boardroom\n\nExported ' + todayISO() + '. ' + plural(list.length, 'decision') + '.\n\n' + list.map((d) => {
+  return '# Outcome Log — CLOUD BOARDROOM\n\nExported ' + todayISO() + '. ' + plural(list.length, 'decision') + '.\n\n' + list.map((d) => {
     const chosen = (d.options.find((o) => o.id === d.chosen) || {}).name || '—';
     return '## ' + d.title + '\n\n- Status: ' + STATUS_LABELS[d.status] + '\n- Persona: ' + PERSONA_LABELS[d.persona] + '\n- Decided: ' + fmtDate(d.decidedAt) + '\n- Call: ' + chosen + '\n- Revisit trigger: ' + triggerSummary(d.revisitTrigger) + '\n\n' +
       '**Rationale.** ' + (d.rationale || '—') + '\n\n**Assumptions**\n\n' + (d.assumptions.map((a) => '- ' + a.text + ' (' + a.status + ')').join('\n') || '- none') + '\n\n' +

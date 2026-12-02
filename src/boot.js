@@ -29,5 +29,5 @@ window.CloudBoardroom = { S, settle, redecisionQueue, validatePack, packChecksum
 
 boot().catch((e) => {
   console.error(e);
-  document.getElementById('app').innerHTML = '<div class="flash error" role="alert">Cloud Boardroom failed to start: ' + esc(e.message) + '</div>';
+  document.getElementById('app').innerHTML = '<div class="flash error" role="alert">CLOUD BOARDROOM failed to start: ' + esc(e.message) + '</div>';
 });

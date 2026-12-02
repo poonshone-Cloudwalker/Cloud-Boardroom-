@@ -25,7 +25,7 @@ function buildPortfolioExport() {
   const items = S.ws.portfolio.items.map((it) => ({ it, data: portfolioItemData(it) })).filter((x) => x.data);
   const raw = items.map((x) => ({ kind: x.it.kind, title: x.data.title, note: x.it.note || '', body: x.data.body }));
   const red = redactObject(raw, null, 'items');
-  const md = '# Portfolio — Cloud Boardroom\n\nGenerated ' + todayISO() + '. Redacted before export; see the accompanying manifest.\n\n' +
+  const md = '# Portfolio — CLOUD BOARDROOM\n\nGenerated ' + todayISO() + '. Redacted before export; see the accompanying manifest.\n\n' +
     red.value.map((x) => '## ' + x.title + '\n\n*' + (KIND_LABELS[x.kind] || x.kind) + '*' + (x.note ? ' — ' + x.note : '') + '\n\n' + x.body).join('\n\n---\n\n') + '\n';
   const totals = {};
   red.manifest.forEach((m) => { totals[m.rule] = (totals[m.rule] || 0) + m.count; });

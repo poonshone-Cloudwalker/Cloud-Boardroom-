@@ -1,4 +1,4 @@
-/* Cloud Boardroom content packs: validation (schema 2), checksum, dry-run diff, merge by permanent id (newer wins). */
+/* CLOUD BOARDROOM content packs: validation (schema 2), checksum, dry-run diff, merge by permanent id (newer wins). */
 const PACK_FORMAT = 'cloud-boardroom-pack';
 const COLLECTIONS = ['decisions', 'architectures', 'guardrails', 'objections', 'artifacts', 'controlMappings'];
 const ORIGINS = ['generated-practice', 'synthetic-case', 'sanitized-real'];

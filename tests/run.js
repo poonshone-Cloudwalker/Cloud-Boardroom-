@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Cloud Boardroom test runner: builds, then runs every spec in tests/specs.js against dist/cloud-boardroom.html
+/* CLOUD BOARDROOM test runner: builds, then runs every spec in tests/specs.js against dist/cloud-boardroom.html
  * in Chromium via Playwright. Each test gets a fresh browser context (fresh IndexedDB).
  * Usage: node tests/run.js [filter]
  */

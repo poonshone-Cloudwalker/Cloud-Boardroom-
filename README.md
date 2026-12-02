@@ -1,8 +1,8 @@
-# Cloud Boardroom
+# CLOUD BOARDROOM
 
 **Decide better. Defend it. Learn from your own outcomes.**
 
-Cloud Boardroom is a personal decision-and-artifact workspace for principal and distinguished cloud architects, heads of cloud and platform engineering, and CISOs. It is the operator in the CloudWalker family: CloudWalker walks you up the certification path; Cloud Boardroom walks you through the decisions.
+CLOUD BOARDROOM is a personal decision-and-artifact workspace for principal and distinguished cloud architects, heads of cloud and platform engineering, and CISOs. It is the operator in the CloudWalker family: CloudWalker walks you up the certification path; CLOUD BOARDROOM walks you through the decisions.
 
 It ships as **one offline HTML file** (`dist/cloud-boardroom.html`, about 370 KB). No server, no account, no telemetry. Everything stays on your device in IndexedDB.
 

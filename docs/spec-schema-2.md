@@ -1,10 +1,10 @@
-# Cloud Boardroom — v1 specification update (schema 2)
+# CLOUD BOARDROOM — v1 specification update (schema 2)
 
 Status: approved and implemented in 1.1.0 (2026-12-02).
 
 ## Name
 
-**Cloud Boardroom** is the locked name everywhere: app title and header, navigation, README, pack `format` (`cloud-boardroom-pack`), workspace format (`cloud-boardroom-workspace`), IndexedDB name (`cloud-boardroom`), file names (`cloud-boardroom.html`), and the GitHub repository (`cloud-boardroom`). "BluePrint Walker" and other alternates are retired. The current build already uses Cloud Boardroom throughout; this update keeps it that way.
+**CLOUD BOARDROOM** is the locked name everywhere: app title and header, navigation, README, pack `format` (`cloud-boardroom-pack`), workspace format (`cloud-boardroom-workspace`), IndexedDB name (`cloud-boardroom`), file names (`cloud-boardroom.html`), and the GitHub repository (`cloud-boardroom`). "BluePrint Walker" and other alternates are retired. The current build already uses CLOUD BOARDROOM throughout; this update keeps it that way.
 
 ## 1. Leaner v1 scope
 
