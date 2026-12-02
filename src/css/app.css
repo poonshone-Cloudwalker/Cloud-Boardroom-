@@ -111,3 +111,15 @@ details { margin: .5rem 0; } summary { cursor: pointer; min-height: 44px; displa
 }
 @media print { .sidenav, .bottomnav, .topbar, .skip-link, button { display: none !important; } .layout { display: block; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+
+/* Provenance badge: a compact row of pills + source link on every library item.
+   Reuses .pill; .ok / .warn kinds already defined. */
+.prov { display: inline-flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+.prov .pill { font-size: .74rem; padding: 0 8px; }
+.prov-src { font-size: .78rem; }
+.prov-src a { text-decoration: underline; }
+.prov-src .muted { font-size: .72rem; }
+/* Verified-only filter toggle used on the Case library and Control map. */
+.filter-toggle { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; font-size: .875rem; color: var(--text-2); }
+.filter-toggle input { width: 22px; height: 22px; accent-color: var(--primary-fill); }
