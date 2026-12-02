@@ -20,7 +20,7 @@ const RESPONSE_RUBRIC = [
 ];
 
 function objectionCardHtml(o, extra) {
-  return '<article class="card" data-testid="objection"><div class="row">' + pill(PANEL[o.persona] || o.persona, 'gold') + pill(o.objectionType) + originPill(o.origin) + '</div>' +
+  return '<article class="card" data-testid="objection"><div class="row">' + pill(PANEL[o.persona] || o.persona, 'gold') + pill(o.objectionType) + provenance(o) + '</div>' +
     '<p style="margin-top:.5rem"><strong>' + esc(o.prompt) + '</strong></p>' +
     stakeholderHtml(o.stakeholderContext) +
     (o.followUps && o.followUps.length ? '<div class="small"><span class="muted">Follow-ups they will ask:</span><ul>' + o.followUps.map((f) => '<li>' + esc(f) + '</li>').join('') + '</ul></div>' : '') + (extra || '') + '</article>';
