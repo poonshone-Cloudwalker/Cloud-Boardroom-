@@ -397,7 +397,22 @@ module.exports = {
     assert.match(await page.textContent('[data-testid="guard-design"]'), /Mapped to PR\.PS, DE\.CM/);
   },
 
-  async 'exec comms arena: 20 prompts, four-dimension rubric, exemplar'({ page, url }) {
+  async 'provenance: one badge path; unverified mappings never show a verified badge'({ page, url }) {
+    await open(page, url, '#/controls?tab=library');
+    const first = await page.locator('main article.card').first().textContent();
+    assert.match(first, /mapping unverified/);
+    assert.doesNotMatch(first, /verified \d{4}-\d{2}-\d{2}/, 'a category-id check is not a verified mapping');
+    assert.strictEqual(await page.locator('main .pill.ok:has-text("verified")').count(), 0);
+    await go(page, '#/controls');
+    assert.strictEqual(await page.locator('[data-testid="control-map"] .pill.ok').count(), 0);
+    await page.check('[data-input="controlsFilter"]');
+    assert.strictEqual(await page.locator('[data-testid="control-map"] tbody tr').count(), 0, 'nothing is verified yet, so Verified only shows nothing');
+    await go(page, '#/cases');
+    await page.check('#cf-v');
+    assert.match(await page.textContent('[data-testid="case-count"]'), /^0 cases/);
+  },
+
+    async 'exec comms arena: 20 prompts, four-dimension rubric, exemplar'({ page, url }) {
     await open(page, url, '#/comms');
     assert.strictEqual(await page.locator('[data-testid="comms-card"]').count(), 12);
     await go(page, '#/comm?id=cm-no-vp-region');

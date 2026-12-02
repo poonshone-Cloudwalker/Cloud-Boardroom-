@@ -148,7 +148,6 @@ function wireEvents() {
 /* Small view helpers shared by features. */
 function pageHead(title, lead) { return '<h1>' + esc(title) + '</h1>' + (lead ? '<p class="muted">' + esc(lead) + '</p>' : ''); }
 function pill(text, kind) { return '<span class="pill ' + esc(kind || '') + '">' + esc(text) + '</span>'; }
-function originPill(o) { return pill(o === 'sanitized-real' ? 'sanitized' : o === 'synthetic-case' ? 'synthetic case' : 'generated practice'); }
 /* Provenance badge: one consistent origin + review status + (optional) verified date + source link
  * on every library item, so a principal/CISO can see at a glance what a case or control is and is not.
  * opts.verified=false omits the verified-date pill; opts.sources=false omits source links; opts.pack=true
@@ -158,12 +157,15 @@ function reviewPill(s) { return pill(s, reviewKind(s)); }
 function provenance(item, opts) {
   opts = opts || {};
   if (!item) return '';
-  const parts = [originPill(item.origin), reviewPill(item.reviewStatus)];
+  const origin = item.origin === 'sanitized-real' ? 'sanitized' : item.origin === 'synthetic-case' ? 'synthetic case' : 'generated practice';
+  const parts = [pill(origin), reviewPill(item.reviewStatus)];
   if (opts.verified !== false) {
-    const vd = item.lastVerified || item.lastReviewed || (item.verification && (item.verification.cisMappingVerifiedAt || item.verification.cisMappingCheckedAt || item.verification.categoryIdVerifiedAt || item.verification.csfCategoriesCheckedAt));
-    if (vd) parts.push(pill('verified ' + fmtDate(vd), 'ok'));
-    else if (item.verified === true) parts.push(pill('verified', 'ok'));
-    else if (item.mappingVerified === true) parts.push(pill('mapping verified', 'ok'));
+    // Only a verified claim earns the green badge. Checking that a framework category id exists
+    // (categoryIdVerifiedAt / csfCategoriesCheckedAt) is not verification of the mapping, so it never counts here.
+    const v = item.verification || {};
+    if (item.verified === true && item.lastVerified) parts.push(pill('verified ' + fmtDate(item.lastVerified), 'ok'));
+    else if (item.mappingVerified === true && (v.cisMappingVerifiedAt || v.cisMappingCheckedAt)) parts.push(pill('mapping verified ' + fmtDate(v.cisMappingVerifiedAt || v.cisMappingCheckedAt), 'ok'));
+    else if (item.reviewStatus === 'reviewed' || item.reviewStatus === 'published') { if (item.reviewedAt) parts.push(pill('reviewed ' + fmtDate(item.reviewedAt), 'ok')); }
   }
   if (opts.sources !== false) {
     const srcs = Array.isArray(item.sources) ? item.sources : (item.source || item.sourceUrl ? [item.source || item.sourceUrl] : []);

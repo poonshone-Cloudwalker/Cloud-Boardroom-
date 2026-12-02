@@ -159,7 +159,7 @@ function viewDecision(p) {
     '<div class="row"><label for="dec-title" class="sr-only">Decision title</label><input type="text" id="dec-title" data-input="decField" data-id="' + esc(id) + '" data-field="title" value="' + esc(d.title) + '" style="font-size:1.3rem;font-weight:700;flex:1 1 300px"></div>' +
     '<div class="row" style="margin:.5rem 0 1rem">' + pill(STATUS_LABELS[d.status], STATUS_KIND[d.status]) +
       '<label class="inline">Persona <select id="dec-persona" data-input="decField" data-id="' + esc(id) + '" data-field="persona" style="width:auto">' + Object.entries(PERSONA_LABELS).map(([k, v]) => '<option value="' + k + '"' + (d.persona === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label>' +
-      (src ? pill('From case: ' + src.title) + originPill(src.origin) : '') + '</div>' +
+      (src ? pill('From case: ' + src.title) + provenance(src, { verified: false, sources: false }) : '') + '</div>' +
     (reasons.length ? '<div class="card queue-item" role="region" aria-label="Re-decision reasons"><h2>In the Re-decision Queue</h2><ul>' + reasons.map((r) => '<li>' + esc(r.text) + '</li>').join('') + '</ul>' + queueButtons(d) + '</div>' : '') +
     section(1, 'Context', '<label for="dec-context">Problem, scope and constraints</label><textarea id="dec-context" class="tall" data-input="decField" data-id="' + esc(id) + '" data-field="context">' + esc(d.context) + '</textarea>') +
     section(2, 'Options', opts + '<button type="button" data-action="addOption" data-id="' + esc(id) + '">Add option</button>') +
