@@ -1,0 +1,429 @@
+{
+  "format": "cloud-boardroom-pack",
+  "packId": "cloud-boardroom-sample",
+  "packVersion": "1.0.0",
+  "title": "Cloud Boardroom sample pack: brownfield and stakeholder context",
+  "publishedAt": "2026-12-02",
+  "minAppSchema": 2,
+  "checksum": {
+    "alg": "SHA-256",
+    "value": "dfad256af2ce0799f69e97a71f5c19ec6b53ad4717ffc9e2d08360e776be3a09"
+  },
+  "content": {
+    "decisions": [
+      {
+        "id": "plt-billing-platform-containers",
+        "title": "Move the billing platform onto Kubernetes while its database stays put?",
+        "persona": "platform",
+        "origin": "synthetic-case",
+        "reviewStatus": "draft",
+        "tags": [
+          "kubernetes",
+          "legacy",
+          "billing",
+          "skills gap",
+          "brownfield"
+        ],
+        "context": "A subscription business runs billing as 14 Java services on hand-built virtual machines, all writing to one shared relational database that also feeds finance reporting. Release cadence is monthly because each deploy needs a two-hour manual window. The platform team wants billing on the company Kubernetes platform, which already runs 60 newer services. The billing services are stable but carry most of the change-failure incidents during price changes.",
+        "brownfieldConstraints": [
+          {
+            "id": "bf-db",
+            "type": "legacy-dependency",
+            "statement": "The core billing database cannot be rewritten or re-platformed for 24 months; finance reporting reads it directly.",
+            "negotiable": false,
+            "horizonMonths": 24,
+            "owner": "Finance systems"
+          },
+          {
+            "id": "bf-secops",
+            "type": "skill-gap",
+            "statement": "The SecOps team has zero Kubernetes operational experience and owns production access reviews for billing.",
+            "negotiable": true,
+            "horizonMonths": 6,
+            "owner": "SecOps"
+          },
+          {
+            "id": "bf-license",
+            "type": "contractual-lock-in",
+            "statement": "The billing services run on an application server licensed per VM core until the contract renews in 14 months.",
+            "negotiable": false,
+            "horizonMonths": 14,
+            "owner": "Procurement"
+          }
+        ],
+        "options": [
+          {
+            "id": "a",
+            "name": "Lift billing services onto Kubernetes now",
+            "summary": "Containerise all 14 services, keep the database on its VMs, move SecOps access reviews to cluster RBAC.",
+            "violates": [
+              "bf-secops",
+              "bf-license"
+            ]
+          },
+          {
+            "id": "b",
+            "name": "Fix the deploy path on VMs first",
+            "summary": "Automate VM deploys with blue-green and pipelines now; plan the Kubernetes move for the licence renewal, with SecOps trained in parallel.",
+            "violates": []
+          },
+          {
+            "id": "c",
+            "name": "Rewrite billing as new services",
+            "summary": "Build a cloud-native billing platform with its own data store.",
+            "violates": [
+              "bf-db"
+            ]
+          },
+          {
+            "id": "d",
+            "name": "Do nothing this year",
+            "summary": "Keep monthly manual releases; revisit at licence renewal.",
+            "violates": []
+          }
+        ],
+        "optionCount": 4,
+        "criteria": [
+          {
+            "id": "c1",
+            "name": "Change-failure reduction",
+            "weight": 30
+          },
+          {
+            "id": "c2",
+            "name": "Fit with legacy and contractual constraints",
+            "weight": 30
+          },
+          {
+            "id": "c3",
+            "name": "Operational readiness of owning teams",
+            "weight": 20
+          },
+          {
+            "id": "c4",
+            "name": "Cost over 24 months",
+            "weight": 20
+          }
+        ],
+        "criteriaCount": 4,
+        "modelJustification": "Option B. The pain is the manual deploy window and price-change failures, which pipeline automation and blue-green on the existing VMs address within a quarter without touching the database, the licence or SecOps access controls. Moving to Kubernetes now pays the licence twice and hands a production access model to a team with no Kubernetes experience. Timing the move to the licence renewal, with SecOps trained beforehand, turns two blockers into a schedule. What would change the answer: the licence vendor offering container-based terms now, or SecOps gaining Kubernetes operational experience faster than six months.",
+        "preMortem": "Twelve months later the VM pipeline worked so well that nobody funded the Kubernetes move, the licence auto-renewed for three years, and SecOps training was cancelled in a budget cut. Failure mode: the renewal date was a calendar note, not a funded decision point with an owner.",
+        "revisitTrigger": {
+          "type": "date",
+          "suggestion": "Ninety days before the licence renewal: decide the Kubernetes move with SecOps readiness evidence in hand."
+        },
+        "rubricNotes": {
+          "brownfieldFit": "A strong answer names how the chosen option works within bf-db and bf-license, and either respects bf-secops or explains how the skills gap closes before go-live. Proposing option C without a 24-month plan for the database fails this check."
+        }
+      }
+    ],
+    "architectures": [
+      {
+        "id": "arch-post-merger-identity",
+        "title": "Identity and access after an acquisition, without a big-bang migration",
+        "persona": "security",
+        "origin": "synthetic-case",
+        "reviewStatus": "draft",
+        "tags": [
+          "identity",
+          "m&a",
+          "zero trust",
+          "brownfield"
+        ],
+        "scenario": "A 9,000-person company acquired a 2,500-person competitor. Each runs its own identity provider, directory and cloud organisation. The board wants shared tooling and cross-company collaboration within two quarters. The acquired company is under a transitional services agreement with its former parent for email and endpoint management for 12 more months.",
+        "constraints": [
+          "Cross-company access to 30 shared applications within two quarters",
+          "Phishing-resistant MFA for all privileged access",
+          "One audit trail for access decisions across both companies",
+          "No user-visible sign-in outage during the transition"
+        ],
+        "brownfieldConstraints": [
+          {
+            "id": "bf-tsa",
+            "type": "m-and-a",
+            "statement": "Endpoint management and email for the acquired company stay with the former parent under a transitional services agreement for 12 months.",
+            "negotiable": false,
+            "horizonMonths": 12,
+            "owner": "Integration office"
+          },
+          {
+            "id": "bf-ad",
+            "type": "legacy-dependency",
+            "statement": "The acquired company's manufacturing systems authenticate against an on-premises directory that cannot be decommissioned until a plant system upgrade in 18 months.",
+            "negotiable": false,
+            "horizonMonths": 18,
+            "owner": "Plant IT"
+          },
+          {
+            "id": "bf-team",
+            "type": "skill-gap",
+            "statement": "The acquired IT team is six people with no experience of the acquirer's identity provider.",
+            "negotiable": true,
+            "horizonMonths": 6,
+            "owner": "IT operations"
+          }
+        ],
+        "rubric": [
+          {
+            "id": "r1",
+            "label": "Framing of integration goals and constraints",
+            "weight": 10,
+            "sections": [
+              0
+            ],
+            "kind": "framing"
+          },
+          {
+            "id": "r2",
+            "label": "Identity architecture during and after transition",
+            "weight": 25,
+            "sections": [
+              1,
+              2
+            ],
+            "kind": "design"
+          },
+          {
+            "id": "r3",
+            "label": "Brownfield fit: works within the TSA, plant directory and team skills",
+            "weight": 25,
+            "sections": [
+              1,
+              2,
+              6
+            ],
+            "kind": "brownfield-fit"
+          },
+          {
+            "id": "r4",
+            "label": "Access controls, MFA and audit",
+            "weight": 20,
+            "sections": [
+              3
+            ],
+            "kind": "security"
+          },
+          {
+            "id": "r5",
+            "label": "Availability of sign-in paths",
+            "weight": 10,
+            "sections": [
+              4
+            ],
+            "kind": "reliability"
+          },
+          {
+            "id": "r6",
+            "label": "Cost, operations and sequencing",
+            "weight": 10,
+            "sections": [
+              5,
+              6
+            ],
+            "kind": "operations"
+          }
+        ],
+        "modelAnswer": [
+          "The goal is collaboration and one audit trail fast, not one directory fast. Three constraints rule out a big-bang migration: the TSA keeps endpoints and email with the former parent for a year, the plant directory must live for 18 months, and the acquired IT team does not yet know the acquirer's identity provider. Assumptions: both identity providers support standards-based federation; the TSA permits federation with the acquirer.",
+          "Phase 1 federates the two identity providers so acquired staff sign in to the 30 shared applications with their existing accounts, with the acquirer's provider as the policy point for shared apps. Phase 2 provisions acquired users into the acquirer's provider as the authoritative source once the TSA ends, keeping a sync to the plant directory. Phase 3 retires the acquired company's cloud directory after the plant upgrade.",
+          "Federation first trades a period of running two identity systems for zero sign-in disruption and no dependency on the former parent's cooperation for endpoints. The alternative, migrating all accounts in two quarters, would collide with the TSA and the plant directory and put a six-person team through an unfamiliar cutover. The cost accepted is duplicated licensing for about a year.",
+          "Shared applications enforce the acquirer's conditional access, including phishing-resistant MFA for privileged roles in both companies from day one. Access decisions from both providers stream to one log platform for a single audit trail. Guest and federated accounts carry expiry and owner attributes. Framework mappings for these controls are left for verification rather than asserted.",
+          "Each provider remains the fallback for its own users during transition; federation failure degrades shared-app access but not each company's own systems. Break-glass accounts exist per provider with tested procedures. Plant systems keep authenticating locally throughout.",
+          "Duplicated identity licensing for roughly 12 months is the main cost, offset by avoiding a rushed migration. The acquired team is paired with the acquirer's identity engineers for the first six months, with runbooks written jointly.",
+          "Quarter 1: federation and MFA for privileged users. Quarter 2: the 30 shared apps and the unified audit trail. Month 12: provisioning cutover at TSA exit. Month 18 onward: plant directory retirement after the upgrade. Success measures: shared apps reachable by both companies, privileged accounts on phishing-resistant MFA, and audit-trail coverage."
+        ],
+        "pitfalls": [
+          "Planning a full directory migration that collides with the TSA",
+          "Forgetting the plant systems that still need the old directory",
+          "Assuming the acquired team can run the acquirer's identity provider on day one",
+          "Two audit trails that never merge",
+          "Federated guest accounts without expiry"
+        ]
+      }
+    ],
+    "guardrails": [
+      {
+        "id": "grd-legacy-exception-expiry",
+        "title": "Detect guardrail exceptions past their expiry",
+        "type": "detective",
+        "intent": "Brownfield estates run on exceptions. Report every policy exception whose expiry date has passed or is missing, grouped by owner, so exceptions cannot outlive the legacy constraint that justified them.",
+        "frameworkRefs": {
+          "csf": [
+            "GV.PO",
+            "GV.OV"
+          ],
+          "cis": []
+        },
+        "mappingVerified": false,
+        "verification": {
+          "csfCategoriesCheckedAt": "2026-12-02",
+          "csfSource": "https://www.nist.gov/cyberframework",
+          "cisMappingCheckedAt": null,
+          "cisSource": null,
+          "note": "CSF category ids confirmed. No CIS control proposed; left empty rather than guessed."
+        },
+        "examples": [
+          {
+            "language": "pseudo",
+            "code": "FOR each exception E in policy_exceptions\n  IF E.expiry IS NULL\n    report(owner = E.owner, exception = E.id, reason = \"no expiry\")\n  ELSE IF E.expiry < today\n    report(owner = E.owner, exception = E.id, reason = \"expired \" + E.expiry,\n           linked_constraint = E.brownfield_constraint_id)",
+            "note": "Illustrative. Exception sources differ by policy engine; validate before use."
+          }
+        ],
+        "origin": "generated-practice",
+        "reviewStatus": "draft"
+      }
+    ],
+    "objections": [
+      {
+        "id": "obj-cfo-q4-freeze",
+        "persona": "cfo",
+        "objectionType": "fiscal-timing",
+        "prompt": "We are in a Q4 budget freeze. Why should I approve anything that increases spend this quarter, even if the three-year TCO looks better?",
+        "followUps": [
+          "What is the smallest version that is OpEx-neutral this quarter?",
+          "What does a one-quarter delay actually cost us?"
+        ],
+        "tags": [
+          "cost",
+          "budget",
+          "freeze",
+          "tco",
+          "opex",
+          "quarter"
+        ],
+        "targets": [
+          "cost",
+          "ask",
+          "reversibility"
+        ],
+        "stakeholderContext": {
+          "stakeholder": "CFO",
+          "budgetAuthority": "Approves any new spend over the quarterly run-rate; delegates nothing during the freeze.",
+          "fiscalTiming": "Q4 budget freeze; new fiscal year starts in eight weeks with budgets already submitted.",
+          "riskAppetite": "low",
+          "incentives": [
+            "Hit the full-year operating-expense target",
+            "Avoid surprises in the board pack"
+          ],
+          "leverage": [
+            "Can defer the request to the new fiscal year at no political cost",
+            "Controls commitment purchases that could offset the spend"
+          ],
+          "framingCues": [
+            "opex",
+            "this quarter",
+            "neutral",
+            "offset",
+            "phase",
+            "next fiscal year",
+            "no new spend"
+          ],
+          "compromiseExamples": [
+            "A no-cost design phase now with spend starting on day one of the new fiscal year",
+            "Funding the change from a commitment-discount saving in the same quarter"
+          ]
+        },
+        "whatGoodLooksLike": "Accepts the freeze as real, proposes a version that is spend-neutral this quarter (design-only, or offset by a saving), states the cost of a one-quarter delay in numbers, and moves the full ask to the new fiscal year with a date.",
+        "origin": "generated-practice",
+        "reviewStatus": "draft"
+      }
+    ],
+    "artifacts": [
+      {
+        "id": "cm-no-vp-platform-mandate",
+        "type": "no-to-vp",
+        "title": "Saying no: a VP wants every team on the new platform by year end",
+        "audience": "VP of Engineering",
+        "wordLimit": 230,
+        "prompt": "The VP of Engineering has promised the CEO that all 120 services will run on the new internal platform by year end. Thirty billing and plant services cannot move: the billing database is frozen for 24 months and plant systems depend on an on-premises directory. Write the message that says no to the deadline while keeping the VP's commitment credible.",
+        "stakeholderContext": {
+          "stakeholder": "VP of Engineering",
+          "budgetAuthority": "Owns the engineering budget; cannot override finance or plant system freezes.",
+          "fiscalTiming": "Year-end commitment made publicly to the CEO six weeks ago.",
+          "riskAppetite": "moderate",
+          "incentives": [
+            "Show visible progress to the CEO",
+            "Avoid walking back a public commitment"
+          ],
+          "leverage": [
+            "Can redefine the year-end goal in the CEO update",
+            "Can fund the remaining migrations next year"
+          ],
+          "framingCues": [
+            "ninety",
+            "per cent",
+            "year end",
+            "ceo",
+            "remaining",
+            "frozen",
+            "schedule"
+          ],
+          "compromiseExamples": [
+            "Reframe the goal as all eligible services by year end with a dated plan for the frozen ones",
+            "Offer a CEO-ready line that reports progress against the reframed goal"
+          ]
+        },
+        "rubric": [
+          {
+            "id": "clarity",
+            "label": "Clarity",
+            "weight": 25
+          },
+          {
+            "id": "ask",
+            "label": "Decision ask",
+            "weight": 20
+          },
+          {
+            "id": "risk",
+            "label": "Risk framing",
+            "weight": 20
+          },
+          {
+            "id": "leftout",
+            "label": "What was left out",
+            "weight": 15
+          },
+          {
+            "id": "stakeholder",
+            "label": "Adapts to stakeholder leverage and timing",
+            "weight": 20
+          }
+        ],
+        "exemplar": "All 120 services will not be on the new platform by year end, and I would rather tell you now than in December. Ninety can be.\n\nThe other 30 are blocked by things neither of us controls: the billing database is frozen for 24 months by finance, and plant systems need the on-premises directory until the plant upgrade. Moving them early would put billing and plant operations at risk.\n\nWhat I suggest you tell the CEO: all eligible services on the platform by year end, 75% of the estate, with a dated plan for the remaining 30 tied to the billing and plant milestones. That keeps your commitment credible and shows progress every month.\n\nI need your agreement on the reframed goal by Friday so it goes into your next CEO update.\n\nNot in this message: changes to the platform budget, which are not needed for this plan.",
+        "origin": "generated-practice",
+        "reviewStatus": "draft"
+      }
+    ],
+    "controlMappings": [
+      {
+        "id": "map-gv-po",
+        "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+        "csfFunction": "Govern",
+        "csfCategory": "GV.PO",
+        "csfName": "Policy",
+        "cisControls": [],
+        "mappingStatus": "unknown",
+        "verified": false,
+        "lastVerified": null,
+        "coverage": null,
+        "evidence": null,
+        "owner": null,
+        "verification": {
+          "categoryIdVerifiedAt": "2026-12-02",
+          "categoryIdSource": "https://www.nist.gov/cyberframework",
+          "cisMappingVerifiedAt": null,
+          "cisMappingSource": null
+        },
+        "note": "CSF category id and name confirmed against NIST publications. No CIS control proposed: confirm against the CIS official mapping to CSF 2.0 before adding any.",
+        "sources": [
+          "https://www.nist.gov/cyberframework",
+          "https://www.cisecurity.org/controls/cis-controls-list",
+          "https://www.cisecurity.org/controls/resources"
+        ],
+        "origin": "generated-practice",
+        "reviewStatus": "draft"
+      }
+    ]
+  }
+}

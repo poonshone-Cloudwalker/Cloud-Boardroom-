@@ -1,0 +1,487 @@
+{
+  "artifacts": [
+    {
+      "id": "cm-memo-cloud-exit",
+      "type": "memo",
+      "title": "Memo: the cloud exit plan the risk committee asked for",
+      "audience": "Board risk committee",
+      "wordLimit": 350,
+      "prompt": "The board risk committee asked whether the company could leave its primary cloud provider if it had to. You have a documented exit strategy but it has never been tested. Write a one-page memo that answers the question honestly and asks for what you need.",
+      "exemplar": "Bottom line: we could leave our primary cloud provider, but today it would take an estimated 18 to 24 months and we have not proven it. I am asking the committee to approve a funded exit test this year so that the answer becomes evidence, not opinion.\n\nWhere we stand. We have a written exit strategy covering our 40 most important services. It identifies equivalent services at a second provider and the contractual terms that support a transition. It has never been exercised.\n\nThe risk. If the provider withdrew service or changed terms materially, we would depend on an untested plan. Regulators in two markets expect a credible, tested exit plan for material outsourcing.\n\nThe ask. Approve a test that moves one important service to the second provider and back within six months, at an estimated cost of 0.4% of annual cloud spend. Decision needed by the end of this quarter so it fits the budget cycle.\n\nWhat this memo does not cover. It does not propose moving to multi-cloud operations; that would cost far more and the regulators do not require it. Data-centre options are out of scope.",
+      "rubric": [],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "Board risk committee",
+        "budgetAuthority": "Approves material risk spend; budget set annually.",
+        "fiscalTiming": "Budget cycle closes at the end of this quarter.",
+        "riskAppetite": "low",
+        "incentives": [
+          "A credible answer for regulators",
+          "No unbudgeted surprises"
+        ],
+        "leverage": [
+          "Can mandate an exit test",
+          "Can defer it to next year"
+        ],
+        "framingCues": [
+          "tested",
+          "regulator",
+          "cost",
+          "quarter",
+          "evidence",
+          "not multi-cloud"
+        ],
+        "compromiseExamples": [
+          "A smaller test on one service this year",
+          "Test funded inside the existing cloud budget"
+        ]
+      }
+    },
+    {
+      "id": "cm-memo-dr-gap",
+      "type": "memo",
+      "title": "Memo: the DR gap found in the regional failover test",
+      "audience": "COO",
+      "wordLimit": 300,
+      "prompt": "A planned regional failover test of the order service took 70 minutes against a 15-minute target. Write the memo to the COO explaining the gap and the plan.",
+      "exemplar": "Summary: our failover test took 70 minutes against a 15-minute target. Customers were not affected because it was a planned test, but in a real regional outage, orders would stop for over an hour. I am asking for two weeks of prioritised engineering time from the order and platform teams to close the gap.\n\nWhat went wrong. Three causes accounted for most of the delay: DNS records cached longer than expected, database connection pools that did not reconnect automatically, and a manual approval step nobody could find at 6 a.m.\n\nPlan. Shorten DNS caching for the order endpoints, add automatic reconnection, and replace the manual approval with an on-call decision rule. Re-test in four weeks.\n\nRisk until fixed. A regional outage in the next month would breach our recovery target. The likelihood is low, but the impact is high during the sales period.\n\nThe ask: approve the prioritisation by Friday.\n\nOut of scope: the other 39 services, which follow in the quarterly DR programme.",
+      "rubric": [],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "COO",
+        "budgetAuthority": "Can reprioritise engineering across teams.",
+        "fiscalTiming": "Peak sales period starts in five weeks.",
+        "riskAppetite": "low",
+        "incentives": [
+          "No outage in peak",
+          "Operational credibility"
+        ],
+        "leverage": [
+          "Can pull engineers off feature work",
+          "Can accept the risk for one period"
+        ],
+        "framingCues": [
+          "peak",
+          "weeks",
+          "prioritis",
+          "re-test",
+          "risk",
+          "customers"
+        ],
+        "compromiseExamples": [
+          "Two-week focused fix before peak",
+          "Accept risk with a manual runbook if the fix slips"
+        ]
+      }
+    },
+    {
+      "id": "cm-slide-cloud-spend",
+      "type": "board-slide",
+      "title": "Board slide: cloud spend is growing faster than revenue",
+      "audience": "Board of directors",
+      "wordLimit": 120,
+      "prompt": "Cloud spend grew 45% while revenue grew 12%. Write the text of one board slide: headline, three points, and the ask.",
+      "exemplar": "Headline: Cloud spend is outgrowing revenue; we are fixing it with accountability, not cuts.\n\n1. Spend grew 45% vs revenue 12%. Two thirds of the growth is in three products with new data workloads.\n2. Teams cannot see their own costs today. From next quarter every product line sees its spend and cost per customer.\n3. Target: cloud cost per customer flat by year end; commitment discounts on the stable base.\n\nRisk: cutting blindly would slow the products growing fastest.\n\nAsk: endorse the cost-per-customer target.\n\nNot on this slide: vendor changes (no case for them yet).",
+      "rubric": [],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "Board of directors",
+        "budgetAuthority": "Approves the annual plan and targets.",
+        "fiscalTiming": "Annual plan approval at this meeting.",
+        "riskAppetite": "moderate",
+        "incentives": [
+          "Margin protection",
+          "Growth not slowed"
+        ],
+        "leverage": [
+          "Can impose a spend cap",
+          "Can endorse a target"
+        ],
+        "framingCues": [
+          "per customer",
+          "target",
+          "growth",
+          "cuts",
+          "year end",
+          "endorse"
+        ],
+        "compromiseExamples": [
+          "A unit-cost target instead of a spend cap",
+          "Quarterly progress reporting"
+        ]
+      }
+    },
+    {
+      "id": "cm-slide-security-posture",
+      "type": "board-slide",
+      "title": "Board slide: security posture in one view",
+      "audience": "Board of directors",
+      "wordLimit": 120,
+      "prompt": "Write the text of a single board slide summarising cloud security posture after a year of improvements, with one remaining gap and an ask.",
+      "exemplar": "Headline: Cloud security posture improved materially; one gap remains in third-party access.\n\n1. Standing admin access reduced from 40 people to zero; access is now granted just in time and logged.\n2. Publicly exposed storage: from 37 instances to none, with automatic prevention.\n3. Remaining gap: 60 vendors have access to our systems and only half have been reviewed this year.\n\nRisk: a vendor compromise is now our most likely route to a breach.\n\nAsk: approve funding for a vendor access review programme, decision this meeting.\n\nNot covered: physical and office security.",
+      "rubric": [],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "Board of directors",
+        "budgetAuthority": "Approves security programme funding.",
+        "fiscalTiming": "Security budget decided at this meeting for next year.",
+        "riskAppetite": "low",
+        "incentives": [
+          "No breach headlines",
+          "Clear residual risk"
+        ],
+        "leverage": [
+          "Can fund or defer the vendor programme",
+          "Can ask for external assurance"
+        ],
+        "framingCues": [
+          "gap",
+          "vendor",
+          "residual",
+          "fund",
+          "this meeting",
+          "risk"
+        ],
+        "compromiseExamples": [
+          "Fund the review for the riskiest vendors first",
+          "Phase the programme over two halves"
+        ]
+      }
+    },
+    {
+      "id": "cm-no-vp-region",
+      "type": "no-to-vp",
+      "title": "Saying no: a VP wants a new region in six weeks",
+      "audience": "VP of Sales",
+      "wordLimit": 250,
+      "prompt": "The VP of Sales has promised a large prospect that the product will run in a new country within six weeks. It cannot be done safely in that time. Write the message saying no, while protecting the deal.",
+      "exemplar": "I cannot commit to running in the new region within six weeks, and I want to help you keep this deal.\n\nWhy not six weeks: standing up a new region safely needs security review, data-residency controls and a tested recovery plan. Done in six weeks, we would be the vendor that put the prospect's data at risk in their first quarter, which would cost us more than this deal.\n\nWhat I can offer: a signed commitment to go live in 14 weeks, with a pilot environment for their evaluation in four weeks, holding only synthetic data. Contractually, we can make the go-live date a milestone with a service credit if we miss it.\n\nWhat I need from you: a call with the prospect's technical lead this week so we confirm what residency they actually need. Often it is about where data is stored, which we can show earlier than full regional operation.\n\nI am not proposing to change the price or the scope of the deal; this is only about the date.",
+      "rubric": [],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "VP of Sales",
+        "budgetAuthority": "Owns the deal and quota; no say over engineering budget.",
+        "fiscalTiming": "Quarter closes in seven weeks; the deal is in the forecast.",
+        "riskAppetite": "high",
+        "incentives": [
+          "Close the deal this quarter",
+          "Keep the customer happy"
+        ],
+        "leverage": [
+          "Can escalate to the CEO",
+          "Controls the customer relationship"
+        ],
+        "framingCues": [
+          "deal",
+          "quarter",
+          "pilot",
+          "date",
+          "customer",
+          "commitment"
+        ],
+        "compromiseExamples": [
+          "Pilot environment within the quarter, go-live after",
+          "Contractual milestone with a service credit"
+        ]
+      }
+    },
+    {
+      "id": "cm-no-vp-exception",
+      "type": "no-to-vp",
+      "title": "Saying no: a VP asks to skip the security review",
+      "audience": "VP of Product",
+      "wordLimit": 250,
+      "prompt": "The VP of Product wants to skip the security review for a launch next week because the review queue is two weeks long. Write the no, with an alternative.",
+      "exemplar": "I cannot waive the security review for next week's launch, but I can get you a decision before the launch date.\n\nThe reason: this feature handles payment details. If it shipped with a flaw, the incident would cost far more than the delay, and waiving the review would also void our audit evidence for this release.\n\nWhat I will do: put the launch at the front of the review queue today, with a reviewer assigned by tomorrow. Most reviews of this size take two to three days once started. If the reviewer finds issues, we will rank them so only blocking items hold the launch; anything else gets a dated fix plan.\n\nWhat I need: the design document and a working test environment by tomorrow noon, and an engineer available for questions on Wednesday.\n\nNot changing: the review standard itself. If the queue is the real problem, I will bring a proposal on review capacity to next month's leadership meeting.",
+      "rubric": [],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "VP of Product",
+        "budgetAuthority": "Owns the launch date and product roadmap.",
+        "fiscalTiming": "Launch is announced for next week.",
+        "riskAppetite": "high",
+        "incentives": [
+          "Ship on the announced date",
+          "Avoid a public slip"
+        ],
+        "leverage": [
+          "Can escalate to the CTO",
+          "Can cut scope"
+        ],
+        "framingCues": [
+          "front of the queue",
+          "date",
+          "blocking",
+          "scope",
+          "reviewer",
+          "launch"
+        ],
+        "compromiseExamples": [
+          "Review prioritised to finish before launch",
+          "Launch with the payment feature behind a flag"
+        ]
+      }
+    },
+    {
+      "id": "cm-no-vp-platform-mandate",
+      "type": "no-to-vp",
+      "title": "Saying no: a VP wants every team on the new platform by year end",
+      "audience": "VP of Engineering",
+      "wordLimit": 230,
+      "prompt": "The VP of Engineering has promised the CEO that all 120 services will run on the new internal platform by year end. Thirty billing and plant services cannot move: the billing database is frozen for 24 months and plant systems depend on an on-premises directory. Write the message that says no to the deadline while keeping the VP's commitment credible.",
+      "stakeholderContext": {
+        "stakeholder": "VP of Engineering",
+        "budgetAuthority": "Owns the engineering budget; cannot override finance or plant system freezes.",
+        "fiscalTiming": "Year-end commitment made publicly to the CEO six weeks ago.",
+        "riskAppetite": "moderate",
+        "incentives": [
+          "Show visible progress to the CEO",
+          "Avoid walking back a public commitment"
+        ],
+        "leverage": [
+          "Can redefine the year-end goal in the CEO update",
+          "Can fund the remaining migrations next year"
+        ],
+        "framingCues": [
+          "ninety",
+          "per cent",
+          "year end",
+          "ceo",
+          "remaining",
+          "frozen",
+          "schedule"
+        ],
+        "compromiseExamples": [
+          "Reframe the goal as all eligible services by year end with a dated plan for the frozen ones",
+          "Offer a CEO-ready line that reports progress against the reframed goal"
+        ]
+      },
+      "rubric": [
+        {
+          "id": "clarity",
+          "label": "Clarity",
+          "weight": 25
+        },
+        {
+          "id": "ask",
+          "label": "Decision ask",
+          "weight": 20
+        },
+        {
+          "id": "risk",
+          "label": "Risk framing",
+          "weight": 20
+        },
+        {
+          "id": "leftout",
+          "label": "What was left out",
+          "weight": 15
+        },
+        {
+          "id": "stakeholder",
+          "label": "Adapts to stakeholder leverage and timing",
+          "weight": 20
+        }
+      ],
+      "exemplar": "All 120 services will not be on the new platform by year end, and I would rather tell you now than in December. Ninety can be.\n\nThe other 30 are blocked by things neither of us controls: the billing database is frozen for 24 months by finance, and plant systems need the on-premises directory until the plant upgrade. Moving them early would put billing and plant operations at risk.\n\nWhat I suggest you tell the CEO: all eligible services on the platform by year end, 75% of the estate, with a dated plan for the remaining 30 tied to the billing and plant milestones. That keeps your commitment credible and shows progress every month.\n\nI need your agreement on the reframed goal by Friday so it goes into your next CEO update.\n\nNot in this message: changes to the platform budget, which are not needed for this plan.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft"
+    },
+    {
+      "id": "cm-no-vp-deadline",
+      "type": "no-to-vp",
+      "title": "Saying no: a migration date that cannot hold",
+      "audience": "VP of Operations",
+      "wordLimit": 230,
+      "prompt": "The VP of Operations has told the board the data-centre migration will finish in June. Your team now estimates September. Write the message.",
+      "exemplar": "The data-centre migration will not finish in June. Our current estimate is September, and I would rather tell you now than in May.\n\nWhy: 60 of the remaining applications turned out to depend on a legacy file share that has to move first. That work takes eight to ten weeks.\n\nOptions:\n1. Keep June by extending the lease by one quarter for a small portion of the data centre, costing roughly a quarter of the lease, while finishing the migration in September.\n2. Hold June by rehosting the 60 applications without fixing the dependency. Faster, but we would carry a fragile setup for at least a year.\n\nMy recommendation is option 1. It protects reliability and the cost is predictable.\n\nThe ask: agree an approach by the 20th so the board update is accurate.\n\nWhat I am not suggesting: changing the migration scope or team.",
+      "rubric": [],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "VP of Operations",
+        "budgetAuthority": "Owns the migration budget and the board update.",
+        "fiscalTiming": "Board update in four weeks already promises June.",
+        "riskAppetite": "moderate",
+        "incentives": [
+          "Keep credibility with the board",
+          "Avoid extra lease cost"
+        ],
+        "leverage": [
+          "Can approve the lease extension",
+          "Can reframe the board update"
+        ],
+        "framingCues": [
+          "board",
+          "june",
+          "september",
+          "extension",
+          "option",
+          "recommend"
+        ],
+        "compromiseExamples": [
+          "Partial lease extension to hold June for most systems",
+          "Reframe the milestone with a dated plan"
+        ]
+      }
+    },
+    {
+      "id": "cm-pir-outage-checkout",
+      "type": "post-incident",
+      "title": "Post-incident exec summary: checkout outage",
+      "audience": "CEO and executive team",
+      "wordLimit": 280,
+      "prompt": "Checkout failed for 90 minutes during a sales event because a database ran out of connections. Write the executive summary.",
+      "exemplar": "What happened. Checkout failed for most customers for 90 minutes on Saturday during the sales event. Browsing worked; payments did not complete.\n\nImpact. Roughly 11,000 orders failed or were abandoned. We estimate about 60% were retried successfully after recovery. Net revenue impact is being confirmed by finance this week.\n\nCause. Traffic was four times normal. A new promotions feature opened extra database connections per request, and the database hit its connection limit. Our load test before the event used the previous version of the feature.\n\nWhat we did. Rolled back the feature at the 60-minute mark; service recovered 30 minutes later as connections drained.\n\nWhat changes. Load tests now run against the exact release going live. Connection pooling has been added. Roll-back decisions during events now have a 15-minute rule.\n\nRisk. The next event is in five weeks; we will confirm readiness two weeks before.\n\nAsk: none today. This summary does not cover customer compensation, which marketing is handling.",
+      "rubric": [],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "CEO and executive team",
+        "budgetAuthority": "CEO decides customer compensation and public messaging.",
+        "fiscalTiming": "Next sales event in five weeks.",
+        "riskAppetite": "low",
+        "incentives": [
+          "Confidence before the next event",
+          "Customer trust"
+        ],
+        "leverage": [
+          "Can demand an external review",
+          "Can pause the next event"
+        ],
+        "framingCues": [
+          "next event",
+          "readiness",
+          "changed",
+          "revenue",
+          "customers",
+          "confirm"
+        ],
+        "compromiseExamples": [
+          "Readiness checkpoint two weeks before the event",
+          "Rollback rule agreed in advance"
+        ]
+      }
+    },
+    {
+      "id": "cm-pir-credential-leak",
+      "type": "post-incident",
+      "title": "Post-incident exec summary: leaked access key",
+      "audience": "CISO and CIO",
+      "wordLimit": 250,
+      "prompt": "An engineer committed a cloud access key to a public repository. It was used by an outsider within 20 minutes to start cryptocurrency mining. Write the summary.",
+      "exemplar": "What happened. An engineer committed a cloud access key to a public code repository on Tuesday. Within 20 minutes an outsider used it to start compute instances for cryptocurrency mining.\n\nImpact. About six hours of unauthorised compute in a development account, costing an estimated few thousand dollars. The key had no access to production or customer data; we confirmed this from the access logs.\n\nResponse. The provider's notification and our cost anomaly alert fired at the same time. We disabled the key, terminated the instances and reviewed all actions taken with it.\n\nCause. Long-lived keys are still allowed in development accounts, and the pre-commit secret scanner was not installed on that engineer's machine.\n\nWhat changes. Development accounts move to short-lived credentials by month end. Secret scanning moves from laptops to the server side, so it cannot be skipped.\n\nAsk: approve the month-end deadline for removing long-lived keys from development accounts.\n\nNot covered: disciplinary questions; this was a process gap.",
+      "rubric": [],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "CISO and CIO",
+        "budgetAuthority": "Joint authority over developer tooling policy.",
+        "fiscalTiming": "Month-end deadline proposed for long-lived key removal.",
+        "riskAppetite": "low",
+        "incentives": [
+          "No repeat leak",
+          "Low disruption to developers"
+        ],
+        "leverage": [
+          "Can mandate short-lived credentials",
+          "Can fund server-side scanning"
+        ],
+        "framingCues": [
+          "month end",
+          "short-lived",
+          "server side",
+          "cannot be skipped",
+          "process gap",
+          "approve"
+        ],
+        "compromiseExamples": [
+          "Development accounts first, then staging",
+          "Exceptions only with expiry"
+        ]
+      }
+    },
+    {
+      "id": "cm-cost-commitment",
+      "type": "cost-pitch",
+      "title": "Cost pitch: a compute commitment purchase",
+      "audience": "CFO",
+      "wordLimit": 220,
+      "prompt": "Pitch a one-year compute commitment that covers the stable baseline, explaining why you are not committing for longer.",
+      "exemplar": "Proposal: buy a one-year compute commitment covering about 70% of our stable compute baseline. This should reduce compute cost noticeably on that portion, with exact rates confirmed against current provider pricing before purchase.\n\nWhy 70%: that is the share we are confident will stay in place. The rest may change as we move services to containers next year.\n\nWhy one year, not three: the three-year discount is deeper, but our architecture is changing. A three-year commitment risks paying for capacity we no longer use. We will revisit a longer term once the migration plan settles.\n\nRisk: if usage falls below the commitment, we pay for unused capacity. Our lowest month in the past year was still above the proposed level.\n\nAsk: approve the purchase by the 25th so it applies from next month.\n\nNot included: database and storage commitments, which need separate analysis.",
+      "rubric": [],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "CFO",
+        "budgetAuthority": "Signs all commitments.",
+        "fiscalTiming": "Purchase must land before month end to apply next month.",
+        "riskAppetite": "low",
+        "incentives": [
+          "Savings this year",
+          "No stranded spend"
+        ],
+        "leverage": [
+          "Can reduce the commitment size",
+          "Can choose the term"
+        ],
+        "framingCues": [
+          "one year",
+          "floor",
+          "stranded",
+          "month end",
+          "revisit",
+          "confident"
+        ],
+        "compromiseExamples": [
+          "Smaller commitment now, top up next quarter",
+          "One-year term, revisit three-year later"
+        ]
+      }
+    },
+    {
+      "id": "cm-cost-logging",
+      "type": "cost-pitch",
+      "title": "Cost pitch: cutting observability spend",
+      "audience": "CTO",
+      "wordLimit": 230,
+      "prompt": "Observability spend is 22% of infrastructure cost. Pitch a plan to cut it by a third without losing incident insight.",
+      "exemplar": "Proposal: cut observability spend by a third over two quarters by reducing volume, not insight.\n\nWhy: we spend 22% of infrastructure cost on observability. Most of it is debug logs and duplicate metrics that nobody queries. Meanwhile incident diagnosis is still slow because traces are sampled inconsistently.\n\nHow: introduce a telemetry pipeline that filters noise and keeps the traces that matter, such as errors and slow requests. Give each team a volume budget and a dashboard. Keep security logs untouched.\n\nRisk: dropping something we later need. We will run in report-only mode for a month and let teams flag anything important before filtering starts.\n\nMeasure: monthly spend, plus time to diagnose incidents, which should improve.\n\nAsk: approve the pipeline project and the volume budgets by month end.\n\nNot included: changing vendors. We will consider that only after volume is under control, when our negotiating position is stronger.",
+      "rubric": [],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "CTO",
+        "budgetAuthority": "Owns the engineering tools budget.",
+        "fiscalTiming": "Observability contract renewal in five months.",
+        "riskAppetite": "moderate",
+        "incentives": [
+          "Lower spend without slower incidents",
+          "Leverage at renewal"
+        ],
+        "leverage": [
+          "Can mandate volume budgets",
+          "Controls the vendor relationship"
+        ],
+        "framingCues": [
+          "volume",
+          "renewal",
+          "report-only",
+          "security logs",
+          "diagnose",
+          "leverage"
+        ],
+        "compromiseExamples": [
+          "Report-only month before filtering",
+          "Cut volume first, renegotiate at renewal"
+        ]
+      }
+    }
+  ]
+}

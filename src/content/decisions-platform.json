@@ -1,0 +1,552 @@
+{
+  "decisions": [
+    {
+      "id": "plt-billing-platform-containers",
+      "title": "Move the billing platform onto Kubernetes while its database stays put?",
+      "persona": "platform",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "kubernetes",
+        "legacy",
+        "billing",
+        "skills gap",
+        "brownfield"
+      ],
+      "context": "A subscription business runs billing as 14 Java services on hand-built virtual machines, all writing to one shared relational database that also feeds finance reporting. Release cadence is monthly because each deploy needs a two-hour manual window. The platform team wants billing on the company Kubernetes platform, which already runs 60 newer services. The billing services are stable but carry most of the change-failure incidents during price changes.",
+      "brownfieldConstraints": [
+        {
+          "id": "bf-db",
+          "type": "legacy-dependency",
+          "statement": "The core billing database cannot be rewritten or re-platformed for 24 months; finance reporting reads it directly.",
+          "negotiable": false,
+          "horizonMonths": 24,
+          "owner": "Finance systems"
+        },
+        {
+          "id": "bf-secops",
+          "type": "skill-gap",
+          "statement": "The SecOps team has zero Kubernetes operational experience and owns production access reviews for billing.",
+          "negotiable": true,
+          "horizonMonths": 6,
+          "owner": "SecOps"
+        },
+        {
+          "id": "bf-license",
+          "type": "contractual-lock-in",
+          "statement": "The billing services run on an application server licensed per VM core until the contract renews in 14 months.",
+          "negotiable": false,
+          "horizonMonths": 14,
+          "owner": "Procurement"
+        }
+      ],
+      "options": [
+        {
+          "id": "a",
+          "name": "Lift billing services onto Kubernetes now",
+          "summary": "Containerise all 14 services, keep the database on its VMs, move SecOps access reviews to cluster RBAC.",
+          "violates": [
+            "bf-secops",
+            "bf-license"
+          ]
+        },
+        {
+          "id": "b",
+          "name": "Fix the deploy path on VMs first",
+          "summary": "Automate VM deploys with blue-green and pipelines now; plan the Kubernetes move for the licence renewal, with SecOps trained in parallel.",
+          "violates": []
+        },
+        {
+          "id": "c",
+          "name": "Rewrite billing as new services",
+          "summary": "Build a cloud-native billing platform with its own data store.",
+          "violates": [
+            "bf-db"
+          ]
+        },
+        {
+          "id": "d",
+          "name": "Do nothing this year",
+          "summary": "Keep monthly manual releases; revisit at licence renewal.",
+          "violates": []
+        }
+      ],
+      "optionCount": 4,
+      "criteria": [
+        {
+          "id": "c1",
+          "name": "Change-failure reduction",
+          "weight": 30
+        },
+        {
+          "id": "c2",
+          "name": "Fit with legacy and contractual constraints",
+          "weight": 30
+        },
+        {
+          "id": "c3",
+          "name": "Operational readiness of owning teams",
+          "weight": 20
+        },
+        {
+          "id": "c4",
+          "name": "Cost over 24 months",
+          "weight": 20
+        }
+      ],
+      "criteriaCount": 4,
+      "modelJustification": "Option B. The pain is the manual deploy window and price-change failures, which pipeline automation and blue-green on the existing VMs address within a quarter without touching the database, the licence or SecOps access controls. Moving to Kubernetes now pays the licence twice and hands a production access model to a team with no Kubernetes experience. Timing the move to the licence renewal, with SecOps trained beforehand, turns two blockers into a schedule. What would change the answer: the licence vendor offering container-based terms now, or SecOps gaining Kubernetes operational experience faster than six months.",
+      "preMortem": "Twelve months later the VM pipeline worked so well that nobody funded the Kubernetes move, the licence auto-renewed for three years, and SecOps training was cancelled in a budget cut. Failure mode: the renewal date was a calendar note, not a funded decision point with an owner.",
+      "revisitTrigger": {
+        "type": "date",
+        "suggestion": "Ninety days before the licence renewal: decide the Kubernetes move with SecOps readiness evidence in hand."
+      },
+      "rubricNotes": {
+        "brownfieldFit": "A strong answer names how the chosen option works within bf-db and bf-license, and either respects bf-secops or explains how the skills gap closes before go-live. Proposing option C without a 24-month plan for the database fails this check."
+      }
+    },
+    {
+      "id": "plt-slo-error-budget",
+      "title": "Enforce an error-budget freeze on a revenue service?",
+      "persona": "platform",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "slo",
+        "error budget",
+        "reliability",
+        "release policy",
+        "brownfield"
+      ],
+      "context": "The checkout service has a 99.9% monthly availability SLO and has burned 140% of its error budget this month after two bad releases. The error-budget policy says feature releases stop until the budget recovers. The product VP has a marketing launch in nine days that depends on a checkout change. The SRE lead wants to hold the policy.",
+      "options": [
+        {
+          "id": "a",
+          "name": "Hold the freeze",
+          "summary": "No feature releases until the budget recovers; reliability work only.",
+          "violates": [
+            "bf-partner"
+          ]
+        },
+        {
+          "id": "b",
+          "name": "Exception with conditions",
+          "summary": "Allow the launch change behind a flag, with canary, extra on-call and a reliability fix shipped first.",
+          "violates": []
+        },
+        {
+          "id": "c",
+          "name": "Waive the policy this month",
+          "summary": "Release as planned; review the policy afterwards.",
+          "violates": []
+        }
+      ],
+      "criteria": [
+        {
+          "id": "c1",
+          "name": "Customer impact risk",
+          "weight": 35
+        },
+        {
+          "id": "c2",
+          "name": "Business commitment",
+          "weight": 25
+        },
+        {
+          "id": "c3",
+          "name": "Policy credibility",
+          "weight": 25
+        },
+        {
+          "id": "c4",
+          "name": "Team load",
+          "weight": 15
+        }
+      ],
+      "modelJustification": "Option B, approved by the person the policy names as the exception authority. An error-budget policy that never bends gets ignored; one that bends silently is worthless. A documented exception with risk-reducing conditions keeps the policy credible and protects the launch. The reliability fix shipping first matters most, because the budget burned for a reason. What would change the answer: if the root cause of the two bad releases is not yet understood, hold the freeze.",
+      "preMortem": "The exception became precedent and three more were granted that quarter. Failure mode: no record of exceptions and no cap on how many are granted.",
+      "revisitTrigger": {
+        "type": "metric",
+        "suggestion": "Error budget remaining after the launch week; and count of policy exceptions per quarter."
+      },
+      "brownfieldConstraints": [
+        {
+          "id": "bf-partner",
+          "type": "contractual-lock-in",
+          "statement": "The launch date is in a signed co-marketing agreement with a partner that carries penalties for slipping.",
+          "negotiable": true,
+          "horizonMonths": 1,
+          "owner": "Marketing"
+        },
+        {
+          "id": "bf-pricing",
+          "type": "legacy-dependency",
+          "statement": "Checkout still calls a legacy pricing service with no canary support that can only be rolled back by a full redeploy.",
+          "negotiable": false,
+          "horizonMonths": 9,
+          "owner": "Commerce"
+        }
+      ],
+      "optionCount": 3,
+      "criteriaCount": 4,
+      "rubricNotes": {
+        "brownfieldFit": "A strong answer weighs the partner penalty explicitly and designs the release around the pricing service that cannot be canaried, rather than assuming a clean flag-based rollback."
+      }
+    },
+    {
+      "id": "plt-multi-region-active",
+      "title": "Active-active across regions for the order service?",
+      "persona": "platform",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "multi-region",
+        "disaster recovery",
+        "rto",
+        "rpo",
+        "active-active",
+        "brownfield"
+      ],
+      "context": "The order service runs in one region with a warm standby in another; a tested failover takes 45 minutes. The business now asks for an RTO of 5 minutes and RPO near zero. Active-active would need a globally replicated database and conflict handling for order updates. Cost would roughly double.",
+      "options": [
+        {
+          "id": "a",
+          "name": "Active-active",
+          "summary": "Serve from both regions with a multi-region database.",
+          "violates": [
+            "bf-db",
+            "bf-skills"
+          ]
+        },
+        {
+          "id": "b",
+          "name": "Pilot-light to hot standby",
+          "summary": "Keep a fully scaled standby with automated failover and synchronous-enough replication.",
+          "violates": []
+        },
+        {
+          "id": "c",
+          "name": "Challenge the requirement",
+          "summary": "Quantify the cost of 45 minutes of downtime and renegotiate the target.",
+          "violates": []
+        }
+      ],
+      "criteria": [
+        {
+          "id": "c1",
+          "name": "Meets RTO/RPO",
+          "weight": 30
+        },
+        {
+          "id": "c2",
+          "name": "Cost",
+          "weight": 25
+        },
+        {
+          "id": "c3",
+          "name": "Complexity and failure modes",
+          "weight": 25
+        },
+        {
+          "id": "c4",
+          "name": "Time to implement",
+          "weight": 20
+        }
+      ],
+      "modelJustification": "Option C first, then B. RTO/RPO targets are business decisions that should be priced: show what each target costs and what an hour of downtime costs. Often a hot standby with automated, regularly tested failover lands near the target at a fraction of the complexity of active-active, whose conflict handling introduces new failure modes. What would change the answer: if downtime cost per minute is high enough that the doubled cost of active-active is clearly justified.",
+      "preMortem": "The hot standby was never failed over under real load, and the first real failover took 50 minutes because DNS TTLs and connection pools were not tested. Failure mode: no scheduled failover drill.",
+      "revisitTrigger": {
+        "type": "metric",
+        "suggestion": "Measured failover time in quarterly drills; re-decide if above the agreed RTO."
+      },
+      "brownfieldConstraints": [
+        {
+          "id": "bf-db",
+          "type": "legacy-dependency",
+          "statement": "The order database version does not support multi-region writes, and upgrading is blocked by a vendor-certified ERP connector for 12 months.",
+          "negotiable": false,
+          "horizonMonths": 12,
+          "owner": "Data platform"
+        },
+        {
+          "id": "bf-skills",
+          "type": "skill-gap",
+          "statement": "No one on the order team has operated conflict resolution for multi-writer data.",
+          "negotiable": true,
+          "horizonMonths": 6,
+          "owner": "Order team"
+        }
+      ],
+      "optionCount": 3,
+      "criteriaCount": 4,
+      "rubricNotes": {
+        "brownfieldFit": "A strong answer stays within the database version the ERP connector allows for the next year and does not hand multi-writer conflict handling to a team that has never run it."
+      }
+    },
+    {
+      "id": "plt-iac-tool",
+      "title": "Standardise on one infrastructure-as-code tool?",
+      "persona": "platform",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "infrastructure as code",
+        "tooling",
+        "standards",
+        "brownfield"
+      ],
+      "context": "Teams use three infrastructure-as-code tools: a declarative multi-cloud tool, the cloud provider's native templates, and a general-purpose-language framework. Module reuse is poor and reviews are hard. The platform team wants one standard. Migrating existing stacks is risky; some are critical networking.",
+      "options": [
+        {
+          "id": "a",
+          "name": "One tool, migrate everything",
+          "summary": "Pick one tool and migrate all stacks within a year.",
+          "violates": [
+            "bf-network",
+            "bf-acq"
+          ]
+        },
+        {
+          "id": "b",
+          "name": "One tool for new work, freeze the others",
+          "summary": "New infrastructure uses the standard; existing stacks migrate when they change materially.",
+          "violates": []
+        },
+        {
+          "id": "c",
+          "name": "Allow all three with shared modules",
+          "summary": "Invest in shared policy and modules per tool.",
+          "violates": []
+        }
+      ],
+      "criteria": [
+        {
+          "id": "c1",
+          "name": "Reuse and review quality",
+          "weight": 30
+        },
+        {
+          "id": "c2",
+          "name": "Migration risk",
+          "weight": 30
+        },
+        {
+          "id": "c3",
+          "name": "Skills availability",
+          "weight": 20
+        },
+        {
+          "id": "c4",
+          "name": "Policy enforcement",
+          "weight": 20
+        }
+      ],
+      "modelJustification": "Option B. It stops fragmentation growing and puts migration effort where change is already happening, avoiding the risk of rewriting stable critical networking for no functional gain. Policy-as-code checks should run against all three meanwhile. What would change the answer: if one tool is losing vendor support, its stacks need a planned migration regardless.",
+      "preMortem": "'Material change' was never defined, so nothing migrated and three tools persisted indefinitely. Failure mode: no migration trigger definition and no date.",
+      "revisitTrigger": {
+        "type": "date",
+        "suggestion": "Twelve months: count stacks remaining on non-standard tools."
+      },
+      "brownfieldConstraints": [
+        {
+          "id": "bf-network",
+          "type": "legacy-dependency",
+          "statement": "Core networking stacks were written by a contractor who has left; they are untested and may only change in two maintenance windows a year.",
+          "negotiable": false,
+          "horizonMonths": null,
+          "owner": "Network"
+        },
+        {
+          "id": "bf-acq",
+          "type": "m-and-a",
+          "statement": "An acquired business unit builds with provider-native templates and is outside the platform team's mandate until integration in 12 months.",
+          "negotiable": false,
+          "horizonMonths": 12,
+          "owner": "Integration office"
+        }
+      ],
+      "optionCount": 3,
+      "criteriaCount": 4,
+      "rubricNotes": {
+        "brownfieldFit": "A strong answer leaves the untested networking stacks alone outside maintenance windows and treats the acquired unit as out of scope until integration."
+      }
+    },
+    {
+      "id": "plt-golden-path-mandate",
+      "title": "Mandate the golden path or keep it optional?",
+      "persona": "platform",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "golden path",
+        "platform as product",
+        "adoption",
+        "brownfield"
+      ],
+      "context": "The platform team built a golden path for new services: template, pipeline, observability, security scanning. Adoption is 35% after a year. Teams off the path have more incidents and slower audits. Leadership is considering a mandate. Teams off the path say it does not support their language and deployment needs.",
+      "options": [
+        {
+          "id": "a",
+          "name": "Mandate for new services",
+          "summary": "All new services must use the golden path.",
+          "violates": [
+            "bf-runtime"
+          ]
+        },
+        {
+          "id": "b",
+          "name": "Close the gaps, then mandate the contract",
+          "summary": "Fix the top three reasons for non-adoption; mandate the outcomes (scanning, telemetry), not the template.",
+          "violates": []
+        },
+        {
+          "id": "c",
+          "name": "Keep optional, improve marketing",
+          "summary": "Run workshops and showcase wins.",
+          "violates": []
+        }
+      ],
+      "criteria": [
+        {
+          "id": "c1",
+          "name": "Adoption",
+          "weight": 30
+        },
+        {
+          "id": "c2",
+          "name": "Developer trust",
+          "weight": 25
+        },
+        {
+          "id": "c3",
+          "name": "Risk reduction",
+          "weight": 30
+        },
+        {
+          "id": "c4",
+          "name": "Platform team effort",
+          "weight": 15
+        }
+      ],
+      "modelJustification": "Option B. Low adoption is product feedback. Mandating outcomes rather than the template protects security and operability while respecting legitimate gaps, and closing the top gaps makes the path the easiest choice. A template mandate with known gaps produces workarounds and resentment. What would change the answer: an audit finding that requires uniform tooling, not just uniform outcomes.",
+      "preMortem": "The 'contract' was vague and teams self-certified compliance. Failure mode: outcome mandates without automated verification.",
+      "revisitTrigger": {
+        "type": "metric",
+        "suggestion": "Golden-path adoption for new services after two quarters; target above 70%."
+      },
+      "brownfieldConstraints": [
+        {
+          "id": "bf-runtime",
+          "type": "legacy-dependency",
+          "statement": "A third of the teams declining the path build on a language runtime the path does not support and cannot change before re-platforming in 18 months.",
+          "negotiable": false,
+          "horizonMonths": 18,
+          "owner": "Engineering"
+        },
+        {
+          "id": "bf-capacity",
+          "type": "skill-gap",
+          "statement": "The platform team has two engineers available for new golden-path work this half-year.",
+          "negotiable": true,
+          "horizonMonths": 6,
+          "owner": "Platform"
+        }
+      ],
+      "optionCount": 3,
+      "criteriaCount": 4,
+      "rubricNotes": {
+        "brownfieldFit": "A strong answer does not mandate a path that cannot serve a third of teams for 18 months, and sizes gap-closing work to two engineers."
+      }
+    },
+    {
+      "id": "plt-db-sharding",
+      "title": "Shard the primary database or scale vertically again?",
+      "persona": "platform",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "database",
+        "scaling",
+        "sharding",
+        "capacity",
+        "brownfield"
+      ],
+      "context": "The primary relational database is on the second-largest instance size and CPU peaks at 75%. Growth suggests the largest size will be needed within nine months and outgrown in 18. Sharding by tenant is feasible but touches most queries. Read replicas already serve reporting.",
+      "options": [
+        {
+          "id": "a",
+          "name": "Shard by tenant now",
+          "summary": "Start the 12-month sharding programme.",
+          "violates": [
+            "bf-reporting"
+          ]
+        },
+        {
+          "id": "b",
+          "name": "Scale up and buy time with targeted fixes",
+          "summary": "Move to the largest size, optimise the top queries, move heavy tenants to dedicated instances.",
+          "violates": []
+        },
+        {
+          "id": "c",
+          "name": "Migrate to a distributed SQL engine",
+          "summary": "Replace with a horizontally scaling database.",
+          "violates": [
+            "bf-vendor"
+          ]
+        }
+      ],
+      "criteria": [
+        {
+          "id": "c1",
+          "name": "Capacity runway",
+          "weight": 30
+        },
+        {
+          "id": "c2",
+          "name": "Engineering cost",
+          "weight": 25
+        },
+        {
+          "id": "c3",
+          "name": "Risk of disruption",
+          "weight": 25
+        },
+        {
+          "id": "c4",
+          "name": "Long-term scalability",
+          "weight": 20
+        }
+      ],
+      "modelJustification": "Option B now, with sharding design work started in parallel. Scaling up plus query optimisation and isolating the heaviest tenants usually buys a year or more cheaply, and the tenant-isolation step is the first move of a sharding programme anyway. Starting a 12-month programme against an 18-month horizon leaves little margin if it slips. What would change the answer: if top-query optimisation yields under 15% headroom, start sharding now.",
+      "preMortem": "The bought time was spent on features; at 85% CPU the team started sharding under pressure. Failure mode: no capacity trigger that forces the programme to start.",
+      "revisitTrigger": {
+        "type": "metric",
+        "suggestion": "Peak CPU on the primary database; start sharding when it passes 70% on the largest instance."
+      },
+      "brownfieldConstraints": [
+        {
+          "id": "bf-reporting",
+          "type": "legacy-dependency",
+          "statement": "Finance and support tools run direct SQL joins across all tenants against the primary database.",
+          "negotiable": true,
+          "horizonMonths": 12,
+          "owner": "Finance systems"
+        },
+        {
+          "id": "bf-vendor",
+          "type": "contractual-lock-in",
+          "statement": "The database support contract excludes any other engine until it renews in 20 months.",
+          "negotiable": false,
+          "horizonMonths": 20,
+          "owner": "Procurement"
+        }
+      ],
+      "optionCount": 3,
+      "criteriaCount": 4,
+      "rubricNotes": {
+        "brownfieldFit": "A strong answer accounts for the cross-tenant reporting joins that sharding breaks and does not switch engines inside the support contract."
+      }
+    }
+  ]
+}

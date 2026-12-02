@@ -1,0 +1,125 @@
+/* Case library (pack decisions) and the 10-minute decision-under-time-pressure mode. */
+const TIMED_MS = 10 * 60 * 1000;
+let _timedInterval = null;
+
+function viewCases() {
+  const f = S.ui.caseFilter || { persona: '', q: '' };
+  const q = (f.q || '').toLowerCase();
+  const list = S.lib.decisions.filter((c) => (!f.persona || c.persona === f.persona) && (!q || (c.title + ' ' + c.context + ' ' + (c.tags || []).join(' ')).toLowerCase().includes(q)));
+  const order = { strategy: 0, platform: 1, security: 2 };
+  list.sort((a, b) => order[a.persona] - order[b.persona]);
+  const started = new Set(decisions().map((d) => d.sourceCaseId));
+  return pageHead('Case library', S.lib.decisions.length + ' decision cases. Each has a model justification and a pre-mortem — one defensible answer, never an answer key.') +
+    '<div class="card"><div class="grid"><div><label for="cf-q">Search</label><input id="cf-q" type="search" data-input="caseFilter" data-field="q" value="' + esc(f.q || '') + '"></div>' +
+    '<div><label for="cf-p">Persona</label><select id="cf-p" data-input="caseFilter" data-field="persona"><option value="">All</option>' + Object.entries(PERSONA_LABELS).map(([k, v]) => '<option value="' + k + '"' + (f.persona === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div></div>' +
+    '<p class="small muted" style="margin-top:.5rem" data-testid="case-count">' + plural(list.length, 'case') + ' shown</p></div>' +
+    '<div class="grid">' + list.map((c) => '<article class="card" data-testid="case-card"><h3><a href="' + hrefFor('case', { id: c.id }) + '">' + esc(c.title) + '</a></h3>' +
+      '<div class="row">' + pill(PERSONA_LABELS[c.persona]) + originPill(c.origin) + pill(c.reviewStatus) + (started.has(c.id) ? pill('started', 'ok') : '') + '</div>' +
+      '<p class="small" style="margin-top:.5rem">' + esc(String(c.context).slice(0, 180)) + '…</p></article>').join('') + '</div>';
+}
+
+function viewCase(p) {
+  const c = libItem('decisions', p.id);
+  if (!c) return pageHead('Case not found') + '<p><a href="' + hrefFor('cases') + '">Back to cases</a></p>';
+  const mine = decisions().filter((d) => d.sourceCaseId === c.id);
+  return '<p><a href="' + hrefFor('cases') + '">← Case library</a></p>' + pageHead(c.title) +
+    '<div class="row" style="margin-bottom:1rem">' + pill(PERSONA_LABELS[c.persona]) + originPill(c.origin) + pill(c.reviewStatus) + (c._src ? pill('pack ' + c._src.packId + ' ' + c._src.packVersion) : '') + '</div>' +
+    '<section class="card"><h2>Context</h2><p>' + escMultiline(c.context) + '</p>' +
+    '<h3>Options</h3><ul>' + c.options.map((o) => '<li><strong>' + esc(o.name) + '</strong>' + (o.summary ? ' — ' + esc(o.summary) : '') + '</li>').join('') + '</ul>' +
+    '<h3>Suggested criteria</h3><p>' + c.criteria.map((x) => esc(x.name) + ' (' + esc(x.weight) + ')').join(' · ') + '</p>' +
+    ((c.brownfieldConstraints || []).length ? '<h3>Brownfield constraints</h3><ul data-testid="case-bf">' + c.brownfieldConstraints.map((b) => '<li>' + pill(BF_TYPE_LABELS[b.type] || b.type) + ' ' + pill(b.negotiable ? 'negotiable' : 'fixed', b.negotiable ? '' : 'warn') + ' ' + esc(b.statement) + (b.horizonMonths ? ' <span class="muted small">(' + b.horizonMonths + ' months)</span>' : '') + '</li>').join('') + '</ul>' : '') +
+    '<p class="small muted">Suggested revisit trigger: ' + esc((c.revisitTrigger && c.revisitTrigger.suggestion) || '—') + '</p></section>' +
+    '<div class="row"><button type="button" class="primary" data-action="startCase" data-case="' + esc(c.id) + '">Work it in Decision Studio</button>' +
+    '<button type="button" data-action="startTimed" data-case="' + esc(c.id) + '">Decide under time pressure (10 min)</button></div>' +
+    (mine.length ? '<section class="card" style="margin-top:1rem"><h2>Your attempts</h2><ul>' + mine.map((d) => '<li><a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a> ' + pill(STATUS_LABELS[d.status], STATUS_KIND[d.status]) + '</li>').join('') + '</ul></section>' : '') +
+    '<details class="card" style="margin-top:1rem"><summary>Reveal one defensible answer now (skips your own reasoning)</summary><h3>Model justification</h3><p>' + escMultiline(c.modelJustification) + '</p><h3>Pre-mortem</h3><p>' + escMultiline(c.preMortem) + '</p>' + (c.rubricNotes ? '<h3>What brownfield fit looks like here</h3><p>' + escMultiline(c.rubricNotes.brownfieldFit) + '</p>' : '') + '</details>';
+}
+
+function decisionFromCase(c) {
+  const map = {};
+  const options = c.options.map((o) => { const id = uid('opt'); map[o.id] = id; return { id, name: o.name, notes: o.summary || '', violates: (o.violates || []).slice() }; });
+  const brownfield = (c.brownfieldConstraints || []).map((b) => Object.assign({}, b, { response: '' }));
+  const criteria = c.criteria.map((x) => ({ id: uid('cr'), name: x.name, weight: x.weight }));
+  return { d: newDecisionObj({ title: c.title, persona: c.persona, context: c.context, options, criteria, brownfield, sourceCaseId: c.id, sourcePublishedAt: (c._src && c._src.publishedAt) || '', tags: c.tags || [] }), map };
+}
+
+function timedRemaining() { const t = S.ui.timed; return t ? Math.max(0, TIMED_MS - (Date.now() - t.startedAt)) : 0; }
+function fmtClock(ms) { const s = Math.ceil(ms / 1000); return pad2(Math.floor(s / 60)) + ':' + pad2(s % 60); }
+
+function viewTimed() {
+  const t = S.ui.timed;
+  if (!t) return pageHead('Decide under time pressure') + '<p>Pick a case from the <a href="' + hrefFor('cases') + '">Case library</a> and choose “Decide under time pressure”.</p>';
+  const c = libItem('decisions', t.caseId);
+  if (t.done) {
+    const d = decisions().find((x) => x.id === t.decId);
+    const probes = t.probes || [];
+    return pageHead('What the panel would probe', t.timedOut ? 'Time ran out. ' + (d ? 'Your call was recorded as it stood.' : 'No call was made — the panel would start there.') : 'Call recorded in ' + fmtClock(t.elapsed) + '.') +
+      (d ? '<p><a class="btn primary" href="' + hrefFor('decision', { id: d.id }) + '">Open the decision in Decision Studio</a></p><p class="small muted">A default revisit date 30 days out was set. Change it in the studio.</p>' : '') +
+      '<div data-testid="probes">' + probes.map((o) => objectionCardHtml(o)).join('') + '</div>' +
+      '<p><button type="button" data-action="endTimed">Done</button></p>';
+  }
+  const rem = timedRemaining();
+  const can = t.chosen && String(t.assumptions || '').trim();
+  return pageHead('Decide under time pressure', c ? c.title : '') +
+    '<div class="card row" style="justify-content:space-between"><div><div class="muted small">Time left</div><div id="timer" class="timer' + (rem < 60000 ? ' low' : '') + '" role="timer" aria-live="off">' + fmtClock(rem) + '</div></div>' +
+    '<div class="muted small" style="max-width:420px">State your assumptions and pick an option. Then see what the panel would probe.</div></div>' +
+    (c ? '<section class="card"><h2>Context</h2><p>' + escMultiline(c.context) + '</p></section>' : '') +
+    '<section class="card"><h2>Your call</h2><fieldset style="border:none;padding:0"><legend class="sr-only">Options</legend>' + (c ? c.options.map((o) => '<label class="inline" style="display:flex"><input type="radio" name="timed-opt" data-input="timedField" data-field="chosen" value="' + esc(o.id) + '"' + (t.chosen === o.id ? ' checked' : '') + '> <span><strong>' + esc(o.name) + '</strong>' + (o.summary ? ' — ' + esc(o.summary) : '') + '</span></label>').join('') : '') + '</fieldset>' +
+    '<label for="timed-assumptions">Assumptions <span class="hint">one per line — required</span></label><textarea id="timed-assumptions" data-input="timedField" data-field="assumptions">' + esc(t.assumptions || '') + '</textarea>' +
+    '<label for="timed-rationale">One-paragraph rationale</label><textarea id="timed-rationale" data-input="timedField" data-field="rationale">' + esc(t.rationale || '') + '</textarea>' +
+    '<div class="row" style="margin-top:.75rem"><button type="button" class="primary" id="timed-submit" data-action="submitTimed"' + (can ? '' : ' disabled') + '>Make the call</button><button type="button" data-action="endTimed">Abandon</button></div></section>';
+}
+
+function finishTimed(timedOut) {
+  const t = S.ui.timed; if (!t || t.done) return;
+  clearInterval(_timedInterval); _timedInterval = null;
+  const c = libItem('decisions', t.caseId);
+  const assumptions = String(t.assumptions || '').split('\n').map((x) => x.trim()).filter(Boolean);
+  let dec = null;
+  if (c && t.chosen && assumptions.length) {
+    const { d, map } = decisionFromCase(c);
+    d.chosen = map[t.chosen]; d.rationale = t.rationale || '';
+    d.assumptions = assumptions.map((text) => ({ id: uid('as'), text, status: 'holding' }));
+    d.revisitTrigger.type = 'date'; d.revisitTrigger.date = addDays(todayISO(), 30);
+    d.status = 'decided'; d.decidedAt = new Date().toISOString(); d.timed = { seconds: Math.round((Date.now() - t.startedAt) / 1000), timedOut: !!timedOut };
+    d.history.push({ at: d.decidedAt, type: 'decided', note: 'Call made under time pressure in ' + fmtClock(Date.now() - t.startedAt) + '.' });
+    decisions().push(d); save(); dec = d;
+  }
+  const subject = (c ? c.title + ' ' + c.context : '') + ' ' + (t.rationale || '') + ' ' + assumptions.join(' ');
+  t.probes = selectObjections(subject, dec ? dimensionScores(estimateDecision(dec), {}) : null);
+  t.done = true; t.timedOut = !!timedOut; t.elapsed = Date.now() - t.startedAt; t.decId = dec && dec.id;
+  if (S.route === 'timed') render();
+}
+
+function tickTimed() {
+  if (!S.ui.timed || S.ui.timed.done) { clearInterval(_timedInterval); _timedInterval = null; return; }
+  const rem = timedRemaining();
+  const el = document.getElementById('timer');
+  if (el) { el.textContent = fmtClock(rem); el.classList.toggle('low', rem < 60000); }
+  if (rem <= 0) { finishTimed(true); announce('Time is up.'); }
+}
+
+registerFeature({
+  id: 'cases',
+  views: { cases: viewCases, case: viewCase, timed: viewTimed },
+  nav: [{ view: 'cases', group: 'Decide', label: 'Case library', order: 2, also: ['case', 'timed'] }],
+  inputs: {
+    caseFilter(v, ds) { S.ui.caseFilter = S.ui.caseFilter || {}; S.ui.caseFilter[ds.field] = v; return true; },
+    timedField(v, ds) {
+      S.ui.timed[ds.field] = v;
+      const btn = document.getElementById('timed-submit');
+      if (btn) btn.disabled = !(S.ui.timed.chosen && String(S.ui.timed.assumptions || '').trim());
+      return false;
+    },
+  },
+  actions: {
+    startCase(ds) { const c = libItem('decisions', ds.case); const { d } = decisionFromCase(c); decisions().push(d); save(); flash('Case copied into Decision Studio. Weigh it your way.'); go('decision', { id: d.id }); },
+    startTimed(ds) {
+      S.ui.timed = { caseId: ds.case, startedAt: Date.now(), chosen: '', assumptions: '', rationale: '', done: false };
+      clearInterval(_timedInterval); _timedInterval = setInterval(tickTimed, 1000);
+      go('timed');
+    },
+    submitTimed() { const t = S.ui.timed; if (!t || !t.chosen || !String(t.assumptions || '').trim()) { flash('State at least one assumption and pick an option.', 'error'); render(); return; } finishTimed(false); render(); },
+    endTimed() { clearInterval(_timedInterval); _timedInterval = null; S.ui.timed = null; go('cases'); },
+  },
+});

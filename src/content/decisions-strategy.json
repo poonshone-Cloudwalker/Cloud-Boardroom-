@@ -1,0 +1,588 @@
+{
+  "decisions": [
+    {
+      "id": "str-multicloud-default",
+      "title": "Make multi-cloud the default for new workloads?",
+      "persona": "strategy",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "multi-cloud",
+        "portability",
+        "lock-in",
+        "operating model",
+        "brownfield"
+      ],
+      "context": "A financial-services group runs 80% of workloads on one hyperscaler and 20% on a second, inherited through an acquisition. The board risk committee has asked whether concentration on one provider is acceptable. Two business units want to standardise on the second provider for analytics. The platform team is 40 engineers and already stretched supporting two landing zones. Regulators in two operating countries expect a credible exit plan for material outsourcing, not necessarily active multi-cloud.",
+      "options": [
+        {
+          "id": "a",
+          "name": "Multi-cloud by default",
+          "summary": "Every new workload must be deployable to either provider through portable abstractions.",
+          "violates": [
+            "bf-commit",
+            "bf-skills"
+          ]
+        },
+        {
+          "id": "b",
+          "name": "Primary cloud plus documented exit",
+          "summary": "Standardise on the primary provider; maintain a tested exit plan and keep the second for specific capabilities.",
+          "violates": []
+        },
+        {
+          "id": "c",
+          "name": "Defer: keep the current split",
+          "summary": "No new policy for 12 months; let business units choose case by case.",
+          "violates": []
+        }
+      ],
+      "criteria": [
+        {
+          "id": "c1",
+          "name": "Concentration risk reduction",
+          "weight": 30
+        },
+        {
+          "id": "c2",
+          "name": "Engineering cost and velocity",
+          "weight": 30
+        },
+        {
+          "id": "c3",
+          "name": "Regulatory defensibility",
+          "weight": 25
+        },
+        {
+          "id": "c4",
+          "name": "Platform team capacity",
+          "weight": 15
+        }
+      ],
+      "modelJustification": "Option B is the defensible default. Regulators in this scenario ask for a credible, tested exit plan, not active-active portability, and the portability tax of option A falls on a platform team that is already at capacity. Concentration risk is addressed by exit testing, contractual protections and keeping the second provider for named capabilities rather than by making every workload lowest-common-denominator. What would change the answer: a regulator explicitly requiring demonstrated workload portability, or the primary provider having a sustained region-wide outage that breaches tolerance.",
+      "preMortem": "Twelve months later the exit plan was a document nobody had tested, the analytics units built on the second provider anyway without platform support, and the group now runs two half-supported landing zones. Failure mode: choosing B but not funding the exit test and not giving the second provider a clear, bounded role.",
+      "revisitTrigger": {
+        "type": "event",
+        "suggestion": "A regulator issues guidance requiring demonstrated portability, or the primary provider has a region-wide outage exceeding your impact tolerance."
+      },
+      "brownfieldConstraints": [
+        {
+          "id": "bf-commit",
+          "type": "contractual-lock-in",
+          "statement": "A committed-spend agreement with the primary provider runs for another 30 months and penalises any shortfall.",
+          "negotiable": false,
+          "horizonMonths": 30,
+          "owner": "Procurement"
+        },
+        {
+          "id": "bf-acq",
+          "type": "m-and-a",
+          "statement": "The acquired business keeps its analytics team and tooling on the second provider unchanged for 18 months under the integration agreement.",
+          "negotiable": false,
+          "horizonMonths": 18,
+          "owner": "Integration office"
+        },
+        {
+          "id": "bf-skills",
+          "type": "skill-gap",
+          "statement": "The 40-person platform team has deep skills on the primary provider and only two engineers with production experience on the second.",
+          "negotiable": true,
+          "horizonMonths": 12,
+          "owner": "Platform engineering"
+        }
+      ],
+      "optionCount": 3,
+      "criteriaCount": 4,
+      "rubricNotes": {
+        "brownfieldFit": "A strong answer keeps the committed spend whole, gives the acquired analytics estate a bounded role through the integration window, and does not assume the platform team can run two providers at depth."
+      }
+    },
+    {
+      "id": "str-dc-exit-pace",
+      "title": "How fast to exit the last data centre?",
+      "persona": "strategy",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "migration",
+        "data centre",
+        "lease",
+        "rehost",
+        "refactor",
+        "brownfield"
+      ],
+      "context": "A manufacturer's co-location lease ends in 22 months; renewal requires a five-year term. 400 applications remain: 60% commercial off-the-shelf, 25% custom with active teams, 15% custom with no owner. The CFO wants the lease gone. The CIO worries that a lift-and-shift rush will double run cost. A one-year extension is available at a 40% premium.",
+      "options": [
+        {
+          "id": "a",
+          "name": "Rehost everything in 22 months",
+          "summary": "Lift and shift to hit the lease date; optimise afterwards.",
+          "violates": [
+            "bf-cots"
+          ]
+        },
+        {
+          "id": "b",
+          "name": "Hybrid wave plan with a one-year extension",
+          "summary": "Pay the premium for one year; rehost the long tail, re-platform the active custom apps, retire the unowned ones.",
+          "violates": []
+        },
+        {
+          "id": "c",
+          "name": "Renew for five years",
+          "summary": "Renew the lease and migrate opportunistically.",
+          "violates": []
+        }
+      ],
+      "criteria": [
+        {
+          "id": "c1",
+          "name": "Three-year total cost",
+          "weight": 35
+        },
+        {
+          "id": "c2",
+          "name": "Delivery risk",
+          "weight": 30
+        },
+        {
+          "id": "c3",
+          "name": "Long-term run cost",
+          "weight": 20
+        },
+        {
+          "id": "c4",
+          "name": "Strategic flexibility",
+          "weight": 15
+        }
+      ],
+      "modelJustification": "Option A is defensible here, contrary to instinct, if retirement of the unowned 15% runs in parallel and a funded optimisation phase is committed in the same business case. The one-year extension premium often exceeds the temporary inefficiency of rehosted workloads, and renewal locks in five years of cost. Option B is equally defensible if the team cannot sustain the migration pace. The decision hinges on delivery capacity, which is the assumption to test first. What would change the answer: a delivery-capacity assessment showing fewer than 20 applications per month is achievable.",
+      "preMortem": "The rehost hit the date but the optimisation phase was cut in the next budget cycle, leaving cloud run cost 30% above the old data centre. Failure mode: optimisation was a promise, not a funded line item.",
+      "revisitTrigger": {
+        "type": "metric",
+        "suggestion": "Applications migrated per month falls below the rate needed to finish two months before lease end."
+      },
+      "brownfieldConstraints": [
+        {
+          "id": "bf-lease",
+          "type": "contractual-lock-in",
+          "statement": "The co-location lease ends in 22 months; renewal is a five-year term, or a one-year extension at a 40% premium.",
+          "negotiable": false,
+          "horizonMonths": 22,
+          "owner": "Facilities"
+        },
+        {
+          "id": "bf-cots",
+          "type": "legacy-dependency",
+          "statement": "About 240 off-the-shelf applications are licensed to specific physical hosts, and several vendors have not confirmed cloud licensing terms.",
+          "negotiable": true,
+          "horizonMonths": null,
+          "owner": "Procurement"
+        },
+        {
+          "id": "bf-owners",
+          "type": "skill-gap",
+          "statement": "No current team knows the 60 unowned custom applications well enough to migrate them safely.",
+          "negotiable": true,
+          "horizonMonths": 6,
+          "owner": "Application portfolio office"
+        }
+      ],
+      "optionCount": 3,
+      "criteriaCount": 4,
+      "rubricNotes": {
+        "brownfieldFit": "A strong answer plans around the lease date, sequences off-the-shelf applications by confirmed licensing terms, and retires or re-owns the 60 unowned applications instead of assuming they migrate themselves."
+      }
+    },
+    {
+      "id": "str-genai-platform",
+      "title": "Central GenAI platform or let teams use provider APIs directly?",
+      "persona": "strategy",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "generative AI",
+        "llm",
+        "gateway",
+        "data governance",
+        "platform",
+        "brownfield"
+      ],
+      "context": "Thirty product teams want to use large language models. Some already call vendor APIs with personal credit cards. Legal is concerned about data leaving approved boundaries. Finance cannot see spend. The platform group proposes a central gateway with routing, logging, redaction and quotas. Product leaders fear a central team becomes a bottleneck.",
+      "options": [
+        {
+          "id": "a",
+          "name": "Central gateway, mandatory",
+          "summary": "All model calls go through a platform-owned gateway with policy, logging and chargeback.",
+          "violates": [
+            "bf-contracts"
+          ]
+        },
+        {
+          "id": "b",
+          "name": "Thin guardrails, direct access",
+          "summary": "Approved vendors and contracts; teams call directly with standard credentials and logging requirements.",
+          "violates": [
+            "bf-dlp"
+          ]
+        },
+        {
+          "id": "c",
+          "name": "Gateway as a paved road",
+          "summary": "Offer the gateway as the easy path with built-in compliance; allow direct access only with an exception.",
+          "violates": []
+        }
+      ],
+      "criteria": [
+        {
+          "id": "c1",
+          "name": "Data protection",
+          "weight": 30
+        },
+        {
+          "id": "c2",
+          "name": "Team velocity",
+          "weight": 25
+        },
+        {
+          "id": "c3",
+          "name": "Spend visibility",
+          "weight": 20
+        },
+        {
+          "id": "c4",
+          "name": "Optionality across model vendors",
+          "weight": 25
+        }
+      ],
+      "modelJustification": "Option C. Making the compliant path the easiest path gets most of the control benefits of a mandate without making the platform team the bottleneck for every experiment. The gateway buys vendor optionality and spend visibility; the exception route keeps velocity for teams with genuine needs and surfaces what the gateway is missing. What would change the answer: a data-protection incident involving an unapproved model call, which would justify moving to option A.",
+      "preMortem": "The gateway lagged vendor features by months, so exceptions became the norm and the paved road was empty. Failure mode: no service-level commitment from the platform team on supporting new model features.",
+      "revisitTrigger": {
+        "type": "metric",
+        "suggestion": "Exception requests exceed 25% of model traffic, or any data-handling incident involving model calls."
+      },
+      "brownfieldConstraints": [
+        {
+          "id": "bf-contracts",
+          "type": "contractual-lock-in",
+          "statement": "Four product teams signed annual model-vendor contracts on their own budgets that run for another nine months.",
+          "negotiable": true,
+          "horizonMonths": 9,
+          "owner": "Procurement"
+        },
+        {
+          "id": "bf-dlp",
+          "type": "legacy-dependency",
+          "statement": "The existing data-loss-prevention proxy cannot inspect model API traffic and will not be replaced this financial year.",
+          "negotiable": false,
+          "horizonMonths": 12,
+          "owner": "Security engineering"
+        },
+        {
+          "id": "bf-team",
+          "type": "skill-gap",
+          "statement": "The platform group has never run a production API gateway, and the proposed gateway team is three people.",
+          "negotiable": true,
+          "horizonMonths": 6,
+          "owner": "Platform"
+        }
+      ],
+      "optionCount": 3,
+      "criteriaCount": 4,
+      "rubricNotes": {
+        "brownfieldFit": "A strong answer honours the four existing vendor contracts until they lapse, compensates for the DLP proxy blind spot, and sizes the gateway to a three-person team."
+      }
+    },
+    {
+      "id": "str-finops-centralise",
+      "title": "Centralise cloud cost ownership or push it to product teams?",
+      "persona": "strategy",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "finops",
+        "cost",
+        "chargeback",
+        "showback",
+        "operating model",
+        "brownfield"
+      ],
+      "context": "Cloud spend grew 45% year on year while revenue grew 12%. A central cloud team owns the bill and negotiates commitments, but product teams make architecture decisions. Tagging coverage is 62%. The CFO wants accountability. Product leaders say they cannot manage what they cannot see.",
+      "options": [
+        {
+          "id": "a",
+          "name": "Central ownership with stricter controls",
+          "summary": "Central team approves large resources and enforces budgets.",
+          "violates": []
+        },
+        {
+          "id": "b",
+          "name": "Showback now, chargeback in two quarters",
+          "summary": "Fix tagging, give teams cost dashboards and unit metrics, then move budgets to product lines.",
+          "violates": []
+        },
+        {
+          "id": "c",
+          "name": "Immediate chargeback",
+          "summary": "Allocate the full bill to product lines next quarter using best-available tagging.",
+          "violates": [
+            "bf-erp",
+            "bf-shared"
+          ]
+        }
+      ],
+      "criteria": [
+        {
+          "id": "c1",
+          "name": "Spend reduction potential",
+          "weight": 30
+        },
+        {
+          "id": "c2",
+          "name": "Accountability where decisions are made",
+          "weight": 30
+        },
+        {
+          "id": "c3",
+          "name": "Fairness and accuracy",
+          "weight": 20
+        },
+        {
+          "id": "c4",
+          "name": "Organisational friction",
+          "weight": 20
+        }
+      ],
+      "modelJustification": "Option B. Cost accountability has to sit where architecture decisions are made, but chargeback on 62% tagging would allocate a third of the bill by guesswork and spend the first two quarters arguing about fairness. Showback with unit metrics changes behaviour first; chargeback follows once allocation is trusted. The central team keeps commitment purchasing, where scale matters. What would change the answer: an immediate spend-reduction target from the board that showback cannot hit in time.",
+      "preMortem": "Dashboards shipped, nobody looked at them, and chargeback slipped indefinitely because tagging stalled at 75%. Failure mode: showback without a named owner per product line and without a date for chargeback.",
+      "revisitTrigger": {
+        "type": "metric",
+        "suggestion": "Tagging coverage reaches 90%, or spend growth exceeds revenue growth for another two quarters."
+      },
+      "brownfieldConstraints": [
+        {
+          "id": "bf-erp",
+          "type": "legacy-dependency",
+          "statement": "The finance ERP takes cost allocations by cost centre only, once a month; product-line budgets do not exist in it until next fiscal year.",
+          "negotiable": false,
+          "horizonMonths": 10,
+          "owner": "Finance systems"
+        },
+        {
+          "id": "bf-shared",
+          "type": "legacy-dependency",
+          "statement": "About 30% of untagged spend sits in shared accounts created by a 2019 migration with no clear owners.",
+          "negotiable": true,
+          "horizonMonths": null,
+          "owner": "Cloud team"
+        },
+        {
+          "id": "bf-analysts",
+          "type": "skill-gap",
+          "statement": "Product teams have no one with cost-analysis experience, and the FinOps function is two analysts.",
+          "negotiable": true,
+          "horizonMonths": 6,
+          "owner": "FinOps"
+        }
+      ],
+      "optionCount": 3,
+      "criteriaCount": 4,
+      "rubricNotes": {
+        "brownfieldFit": "A strong answer works with monthly cost-centre allocation until the ERP supports product lines, has a plan for the ownerless shared accounts, and does not assume teams can analyse cost without help."
+      }
+    },
+    {
+      "id": "str-mainframe-offload",
+      "title": "Offload mainframe read workloads to the cloud?",
+      "persona": "strategy",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "mainframe",
+        "modernisation",
+        "cdc",
+        "data replication",
+        "brownfield"
+      ],
+      "context": "A bank's core ledger runs on a mainframe. 70% of mainframe processing cost comes from read queries by digital channels. A proposal would replicate data to a cloud database using change data capture and serve reads there. Data would be seconds behind the ledger. The ledger itself is not in scope. Regulators require the bank to know the authoritative source for any balance shown.",
+      "options": [
+        {
+          "id": "a",
+          "name": "Offload all channel reads",
+          "summary": "Replicate and serve all digital reads from the cloud copy.",
+          "violates": [
+            "bf-authority"
+          ]
+        },
+        {
+          "id": "b",
+          "name": "Offload non-balance reads first",
+          "summary": "Statements, history and reference data from the cloud copy; balances stay on the mainframe.",
+          "violates": []
+        },
+        {
+          "id": "c",
+          "name": "Optimise on the mainframe",
+          "summary": "Tune queries and caching on-platform; no replication.",
+          "violates": []
+        }
+      ],
+      "criteria": [
+        {
+          "id": "c1",
+          "name": "Cost reduction",
+          "weight": 30
+        },
+        {
+          "id": "c2",
+          "name": "Correctness and regulatory clarity",
+          "weight": 30
+        },
+        {
+          "id": "c3",
+          "name": "Modernisation momentum",
+          "weight": 20
+        },
+        {
+          "id": "c4",
+          "name": "Operational risk",
+          "weight": 20
+        }
+      ],
+      "modelJustification": "Option B. It captures a large part of the read cost while keeping the authoritative balance on the ledger, which avoids the hardest regulatory and customer-trust questions about stale balances. It also builds the replication capability and operational runbooks before the riskier step. What would change the answer: measured replication lag consistently under one second with a clear staleness indicator accepted by compliance, which would open balances to the cloud copy.",
+      "preMortem": "Replication broke silently for six hours and statements showed missing transactions; nobody owned the lag alert. Failure mode: no lag SLO, no staleness signal in the UI.",
+      "revisitTrigger": {
+        "type": "metric",
+        "suggestion": "95th-percentile replication lag over a month, and mainframe processing cost after offload."
+      },
+      "brownfieldConstraints": [
+        {
+          "id": "bf-ledger",
+          "type": "legacy-dependency",
+          "statement": "The core ledger stays on the mainframe for at least five years, and its change-data-capture product is licensed for one target only.",
+          "negotiable": false,
+          "horizonMonths": 60,
+          "owner": "Core banking"
+        },
+        {
+          "id": "bf-authority",
+          "type": "contractual-lock-in",
+          "statement": "Supervisory commitments require balances shown to customers to come from the ledger itself.",
+          "negotiable": false,
+          "horizonMonths": null,
+          "owner": "Compliance"
+        },
+        {
+          "id": "bf-people",
+          "type": "skill-gap",
+          "statement": "Only two engineers understand the ledger data model, and both expect to retire within three years.",
+          "negotiable": true,
+          "horizonMonths": 36,
+          "owner": "Core banking"
+        }
+      ],
+      "optionCount": 3,
+      "criteriaCount": 4,
+      "rubricNotes": {
+        "brownfieldFit": "A strong answer keeps balances on the ledger, uses the single licensed replication target deliberately, and captures the ledger knowledge of two retiring engineers as part of the plan."
+      }
+    },
+    {
+      "id": "str-landing-zone-rebuild",
+      "title": "Rebuild the cloud landing zone or evolve it?",
+      "persona": "strategy",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "landing zone",
+        "account structure",
+        "networking",
+        "governance",
+        "brownfield"
+      ],
+      "context": "The landing zone was built five years ago when the company had ten accounts. It now has 400, with a flat structure, a hub network at capacity and inconsistent guardrails. A new design with workload-based organisational units and a modern network topology is ready. Migrating 400 accounts would take a year of platform effort.",
+      "options": [
+        {
+          "id": "a",
+          "name": "Greenfield and migrate",
+          "summary": "Build the new landing zone and migrate all accounts over 12 months.",
+          "violates": [
+            "bf-subsidiaries",
+            "bf-team"
+          ]
+        },
+        {
+          "id": "b",
+          "name": "New accounts in new zone, migrate by risk",
+          "summary": "All new accounts go to the new design; migrate existing accounts starting with the highest risk.",
+          "violates": []
+        },
+        {
+          "id": "c",
+          "name": "Evolve in place",
+          "summary": "Restructure organisational units and upgrade networking incrementally.",
+          "violates": []
+        }
+      ],
+      "criteria": [
+        {
+          "id": "c1",
+          "name": "Risk reduction",
+          "weight": 30
+        },
+        {
+          "id": "c2",
+          "name": "Platform effort",
+          "weight": 25
+        },
+        {
+          "id": "c3",
+          "name": "Disruption to workloads",
+          "weight": 25
+        },
+        {
+          "id": "c4",
+          "name": "End-state quality",
+          "weight": 20
+        }
+      ],
+      "modelJustification": "Option B. It stops the problem growing on day one, focuses scarce migration effort where risk is highest, and lets low-risk accounts age out or migrate on their own refresh cycles. Full migration spends a year moving accounts whose risk does not justify it. What would change the answer: if the hub network's capacity limit blocks new connectivity within months, network work becomes the first priority regardless.",
+      "preMortem": "Two landing zones ran in parallel for four years, doubling guardrail maintenance. Failure mode: no sunset date for the old zone.",
+      "revisitTrigger": {
+        "type": "metric",
+        "suggestion": "Accounts remaining in the old zone; re-decide if under 50% migrated after 12 months."
+      },
+      "brownfieldConstraints": [
+        {
+          "id": "bf-hub",
+          "type": "legacy-dependency",
+          "statement": "The hub network is at its route-table limit, and 120 accounts depend on it for on-premises connectivity.",
+          "negotiable": false,
+          "horizonMonths": 6,
+          "owner": "Network"
+        },
+        {
+          "id": "bf-subsidiaries",
+          "type": "m-and-a",
+          "statement": "Ninety accounts of two acquired subsidiaries must stay in a separate organisation until the legal-entity merger in 15 months.",
+          "negotiable": false,
+          "horizonMonths": 15,
+          "owner": "Integration office"
+        },
+        {
+          "id": "bf-team",
+          "type": "skill-gap",
+          "statement": "The platform team is six people who also run account vending day to day.",
+          "negotiable": true,
+          "horizonMonths": null,
+          "owner": "Platform"
+        }
+      ],
+      "optionCount": 3,
+      "criteriaCount": 4,
+      "rubricNotes": {
+        "brownfieldFit": "A strong answer fixes the hub capacity first, leaves the subsidiary accounts alone until the legal merger, and scopes migration to what six people can do alongside vending."
+      }
+    }
+  ]
+}

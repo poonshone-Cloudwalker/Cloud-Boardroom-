@@ -1,0 +1,771 @@
+{
+  "controlMappings": [
+    {
+      "id": "map-gv-oc",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Govern",
+      "csfCategory": "GV.OC",
+      "csfName": "Organizational Context",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [],
+      "mappingStatus": "unknown",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "No candidate CIS control proposed. Left empty rather than guessed; check the CIS official mapping to CSF 2.0.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    },
+    {
+      "id": "map-gv-rm",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Govern",
+      "csfCategory": "GV.RM",
+      "csfName": "Risk Management Strategy",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [],
+      "mappingStatus": "unknown",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "No candidate CIS control proposed. Left empty rather than guessed; check the CIS official mapping to CSF 2.0.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    },
+    {
+      "id": "map-gv-rr",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Govern",
+      "csfCategory": "GV.RR",
+      "csfName": "Roles, Responsibilities, and Authorities",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [],
+      "mappingStatus": "unknown",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "No candidate CIS control proposed. Left empty rather than guessed; check the CIS official mapping to CSF 2.0.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    },
+    {
+      "id": "map-gv-po",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Govern",
+      "csfCategory": "GV.PO",
+      "csfName": "Policy",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [],
+      "mappingStatus": "unknown",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "No candidate CIS control proposed. Left empty rather than guessed; check the CIS official mapping to CSF 2.0.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    },
+    {
+      "id": "map-gv-ov",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Govern",
+      "csfCategory": "GV.OV",
+      "csfName": "Oversight",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [],
+      "mappingStatus": "unknown",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "No candidate CIS control proposed. Left empty rather than guessed; check the CIS official mapping to CSF 2.0.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    },
+    {
+      "id": "map-gv-sc",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Govern",
+      "csfCategory": "GV.SC",
+      "csfName": "Cybersecurity Supply Chain Risk Management",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [
+        {
+          "id": "15",
+          "name": "Service Provider Management"
+        }
+      ],
+      "mappingStatus": "candidate",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "CSF category id and name confirmed against NIST publications. CIS links are candidates: confirm against the CIS official mapping to CSF 2.0 before relying on them.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    },
+    {
+      "id": "map-id-am",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Identify",
+      "csfCategory": "ID.AM",
+      "csfName": "Asset Management",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [
+        {
+          "id": "1",
+          "name": "Inventory and Control of Enterprise Assets"
+        },
+        {
+          "id": "2",
+          "name": "Inventory and Control of Software Assets"
+        },
+        {
+          "id": "3",
+          "name": "Data Protection"
+        }
+      ],
+      "mappingStatus": "candidate",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "CSF category id and name confirmed against NIST publications. CIS links are candidates: confirm against the CIS official mapping to CSF 2.0 before relying on them.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    },
+    {
+      "id": "map-id-ra",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Identify",
+      "csfCategory": "ID.RA",
+      "csfName": "Risk Assessment",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [
+        {
+          "id": "7",
+          "name": "Continuous Vulnerability Management"
+        },
+        {
+          "id": "18",
+          "name": "Penetration Testing"
+        }
+      ],
+      "mappingStatus": "candidate",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "CSF category id and name confirmed against NIST publications. CIS links are candidates: confirm against the CIS official mapping to CSF 2.0 before relying on them.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    },
+    {
+      "id": "map-id-im",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Identify",
+      "csfCategory": "ID.IM",
+      "csfName": "Improvement",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [
+        {
+          "id": "17",
+          "name": "Incident Response Management"
+        }
+      ],
+      "mappingStatus": "candidate",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "CSF category id and name confirmed against NIST publications. CIS links are candidates: confirm against the CIS official mapping to CSF 2.0 before relying on them.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    },
+    {
+      "id": "map-pr-aa",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Protect",
+      "csfCategory": "PR.AA",
+      "csfName": "Identity Management, Authentication, and Access Control",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [
+        {
+          "id": "5",
+          "name": "Account Management"
+        },
+        {
+          "id": "6",
+          "name": "Access Control Management"
+        }
+      ],
+      "mappingStatus": "candidate",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "CSF category id and name confirmed against NIST publications. CIS links are candidates: confirm against the CIS official mapping to CSF 2.0 before relying on them.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    },
+    {
+      "id": "map-pr-at",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Protect",
+      "csfCategory": "PR.AT",
+      "csfName": "Awareness and Training",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [
+        {
+          "id": "14",
+          "name": "Security Awareness and Skills Training"
+        }
+      ],
+      "mappingStatus": "candidate",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "CSF category id and name confirmed against NIST publications. CIS links are candidates: confirm against the CIS official mapping to CSF 2.0 before relying on them.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    },
+    {
+      "id": "map-pr-ds",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Protect",
+      "csfCategory": "PR.DS",
+      "csfName": "Data Security",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [
+        {
+          "id": "3",
+          "name": "Data Protection"
+        },
+        {
+          "id": "11",
+          "name": "Data Recovery"
+        }
+      ],
+      "mappingStatus": "candidate",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "CSF category id and name confirmed against NIST publications. CIS links are candidates: confirm against the CIS official mapping to CSF 2.0 before relying on them.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    },
+    {
+      "id": "map-pr-ps",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Protect",
+      "csfCategory": "PR.PS",
+      "csfName": "Platform Security",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [
+        {
+          "id": "4",
+          "name": "Secure Configuration of Enterprise Assets and Software"
+        },
+        {
+          "id": "8",
+          "name": "Audit Log Management"
+        },
+        {
+          "id": "16",
+          "name": "Application Software Security"
+        }
+      ],
+      "mappingStatus": "candidate",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "CSF category id and name confirmed against NIST publications. CIS links are candidates: confirm against the CIS official mapping to CSF 2.0 before relying on them.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    },
+    {
+      "id": "map-pr-ir",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Protect",
+      "csfCategory": "PR.IR",
+      "csfName": "Technology Infrastructure Resilience",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [
+        {
+          "id": "12",
+          "name": "Network Infrastructure Management"
+        }
+      ],
+      "mappingStatus": "candidate",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "CSF category id and name confirmed against NIST publications. CIS links are candidates: confirm against the CIS official mapping to CSF 2.0 before relying on them.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    },
+    {
+      "id": "map-de-cm",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Detect",
+      "csfCategory": "DE.CM",
+      "csfName": "Continuous Monitoring",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [
+        {
+          "id": "8",
+          "name": "Audit Log Management"
+        },
+        {
+          "id": "10",
+          "name": "Malware Defenses"
+        },
+        {
+          "id": "13",
+          "name": "Network Monitoring and Defense"
+        }
+      ],
+      "mappingStatus": "candidate",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "CSF category id and name confirmed against NIST publications. CIS links are candidates: confirm against the CIS official mapping to CSF 2.0 before relying on them.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    },
+    {
+      "id": "map-de-ae",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Detect",
+      "csfCategory": "DE.AE",
+      "csfName": "Adverse Event Analysis",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [
+        {
+          "id": "8",
+          "name": "Audit Log Management"
+        },
+        {
+          "id": "13",
+          "name": "Network Monitoring and Defense"
+        }
+      ],
+      "mappingStatus": "candidate",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "CSF category id and name confirmed against NIST publications. CIS links are candidates: confirm against the CIS official mapping to CSF 2.0 before relying on them.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    },
+    {
+      "id": "map-rs-ma",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Respond",
+      "csfCategory": "RS.MA",
+      "csfName": "Incident Management",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [
+        {
+          "id": "17",
+          "name": "Incident Response Management"
+        }
+      ],
+      "mappingStatus": "candidate",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "CSF category id and name confirmed against NIST publications. CIS links are candidates: confirm against the CIS official mapping to CSF 2.0 before relying on them.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    },
+    {
+      "id": "map-rs-an",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Respond",
+      "csfCategory": "RS.AN",
+      "csfName": "Incident Analysis",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [
+        {
+          "id": "17",
+          "name": "Incident Response Management"
+        }
+      ],
+      "mappingStatus": "candidate",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "CSF category id and name confirmed against NIST publications. CIS links are candidates: confirm against the CIS official mapping to CSF 2.0 before relying on them.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    },
+    {
+      "id": "map-rs-co",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Respond",
+      "csfCategory": "RS.CO",
+      "csfName": "Incident Response Reporting and Communication",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [
+        {
+          "id": "17",
+          "name": "Incident Response Management"
+        }
+      ],
+      "mappingStatus": "candidate",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "CSF category id and name confirmed against NIST publications. CIS links are candidates: confirm against the CIS official mapping to CSF 2.0 before relying on them.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    },
+    {
+      "id": "map-rs-mi",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Respond",
+      "csfCategory": "RS.MI",
+      "csfName": "Incident Mitigation",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [
+        {
+          "id": "17",
+          "name": "Incident Response Management"
+        }
+      ],
+      "mappingStatus": "candidate",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "CSF category id and name confirmed against NIST publications. CIS links are candidates: confirm against the CIS official mapping to CSF 2.0 before relying on them.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    },
+    {
+      "id": "map-rc-rp",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Recover",
+      "csfCategory": "RC.RP",
+      "csfName": "Incident Recovery Plan Execution",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [
+        {
+          "id": "11",
+          "name": "Data Recovery"
+        },
+        {
+          "id": "17",
+          "name": "Incident Response Management"
+        }
+      ],
+      "mappingStatus": "candidate",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "CSF category id and name confirmed against NIST publications. CIS links are candidates: confirm against the CIS official mapping to CSF 2.0 before relying on them.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    },
+    {
+      "id": "map-rc-co",
+      "framework": "NIST CSF 2.0 + CIS Controls v8.1",
+      "csfFunction": "Recover",
+      "csfCategory": "RC.CO",
+      "csfName": "Incident Recovery Communication",
+      "categoryIdConfirmedAt": "2026-12-02",
+      "cisControls": [
+        {
+          "id": "17",
+          "name": "Incident Response Management"
+        }
+      ],
+      "mappingStatus": "candidate",
+      "verified": false,
+      "lastVerified": null,
+      "coverage": null,
+      "evidence": null,
+      "note": "CSF category id and name confirmed against NIST publications. CIS links are candidates: confirm against the CIS official mapping to CSF 2.0 before relying on them.",
+      "sources": [
+        "https://www.nist.gov/cyberframework",
+        "https://www.cisecurity.org/controls/cis-controls-list",
+        "https://www.cisecurity.org/controls/resources"
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "owner": null,
+      "verification": {
+        "categoryIdVerifiedAt": "2026-12-02",
+        "categoryIdSource": "https://www.nist.gov/cyberframework",
+        "cisMappingVerifiedAt": null,
+        "cisMappingSource": null
+      }
+    }
+  ]
+}

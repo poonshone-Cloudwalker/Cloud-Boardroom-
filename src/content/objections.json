@@ -1,0 +1,1609 @@
+{
+  "objections": [
+    {
+      "id": "obj-ciso-data-protection",
+      "persona": "ciso",
+      "objectionType": "data-protection",
+      "prompt": "Where does the sensitive data live at each step, and who can read it?",
+      "followUps": [
+        "Which identities can read it in production today?",
+        "How would you prove that to an auditor next quarter?"
+      ],
+      "tags": [
+        "data",
+        "personal",
+        "customer",
+        "pii",
+        "storage",
+        "database",
+        "residency"
+      ],
+      "targets": [
+        "risk"
+      ],
+      "whatGoodLooksLike": "A data-flow view naming stores, classifications, encryption and the roles with read access, plus how access is reviewed.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "CISO",
+        "budgetAuthority": "Signs off production data access; no budget for new tooling this half.",
+        "fiscalTiming": "Annual external audit fieldwork starts in six weeks.",
+        "riskAppetite": "low",
+        "incentives": [
+          "A clean audit with no repeat findings",
+          "Not being surprised by a regulator"
+        ],
+        "leverage": [
+          "Can block go-live on audit grounds",
+          "Owns the exception register"
+        ],
+        "framingCues": [
+          "audit",
+          "evidence",
+          "data flow",
+          "owner",
+          "review",
+          "classification"
+        ],
+        "compromiseExamples": [
+          "Launch with a reduced data scope and add fields after the audit",
+          "Provide the data-flow evidence before fieldwork, not after"
+        ]
+      }
+    },
+    {
+      "id": "obj-ciso-identity",
+      "persona": "ciso",
+      "objectionType": "identity",
+      "prompt": "What is the blast radius if one of these service identities is compromised?",
+      "followUps": [
+        "Which permissions could you remove tomorrow without breaking anything?",
+        "How do you detect misuse of that identity?"
+      ],
+      "tags": [
+        "identity",
+        "iam",
+        "role",
+        "service account",
+        "credential",
+        "access"
+      ],
+      "targets": [
+        "risk",
+        "reversibility"
+      ],
+      "whatGoodLooksLike": "Least-privilege scope, a named blast radius, detection for anomalous use, and a credential rotation story.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "CISO",
+        "budgetAuthority": "Approves production roles; shares identity budget with IT.",
+        "fiscalTiming": "Identity programme re-plans in the next quarter.",
+        "riskAppetite": "low",
+        "incentives": [
+          "Fewer standing privileges",
+          "Measurable reduction in attack surface"
+        ],
+        "leverage": [
+          "Can require a security sign-off on every role",
+          "Sets the identity roadmap"
+        ],
+        "framingCues": [
+          "least privilege",
+          "blast radius",
+          "scope",
+          "detect",
+          "rotation",
+          "this quarter"
+        ],
+        "compromiseExamples": [
+          "Start with read-only scope and add permissions with evidence",
+          "Time-boxed broad scope with automatic expiry"
+        ]
+      }
+    },
+    {
+      "id": "obj-ciso-exception",
+      "persona": "ciso",
+      "objectionType": "exception",
+      "prompt": "You are asking me to sign a risk acceptance. What makes it bounded?",
+      "followUps": [
+        "When does it expire, and who re-approves it?",
+        "What compensating control are you adding?"
+      ],
+      "tags": [
+        "exception",
+        "risk acceptance",
+        "legacy",
+        "waiver",
+        "tls"
+      ],
+      "targets": [
+        "risk",
+        "ask",
+        "assumptions"
+      ],
+      "whatGoodLooksLike": "Scope, expiry date, named owner, compensating controls, and the trigger that would end the exception early.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "CISO",
+        "budgetAuthority": "Personally signs risk acceptances above medium severity.",
+        "fiscalTiming": "Risk committee reviews open acceptances at quarter end.",
+        "riskAppetite": "low",
+        "incentives": [
+          "A short, owned exception register",
+          "No acceptance that outlives its reason"
+        ],
+        "leverage": [
+          "Can refuse to sign",
+          "Can attach conditions and an expiry"
+        ],
+        "framingCues": [
+          "expiry",
+          "owner",
+          "compensating",
+          "scope",
+          "quarter",
+          "review"
+        ],
+        "compromiseExamples": [
+          "A shorter expiry with a renewal checkpoint",
+          "Narrower scope in exchange for faster approval"
+        ]
+      }
+    },
+    {
+      "id": "obj-ciso-third-party",
+      "persona": "ciso",
+      "objectionType": "third-party",
+      "prompt": "What happens to us if this vendor is breached?",
+      "followUps": [
+        "What data do they receive, and can you minimise it?",
+        "What does the contract say about breach notification and deletion?"
+      ],
+      "tags": [
+        "vendor",
+        "saas",
+        "third-party",
+        "provider",
+        "partner",
+        "supply chain"
+      ],
+      "targets": [
+        "risk"
+      ],
+      "whatGoodLooksLike": "The data the vendor holds, minimisation steps, contract terms, and the exit plan if the vendor fails.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "CISO",
+        "budgetAuthority": "Approves vendors that receive customer data.",
+        "fiscalTiming": "Vendor risk reviews are batched monthly; the next batch closes Friday.",
+        "riskAppetite": "low",
+        "incentives": [
+          "No vendor breach on their watch",
+          "A defensible vendor file for the board"
+        ],
+        "leverage": [
+          "Can delay onboarding until the next batch",
+          "Can set data limits as a condition"
+        ],
+        "framingCues": [
+          "minimise",
+          "pseudonym",
+          "contract",
+          "deletion",
+          "notification",
+          "exit"
+        ],
+        "compromiseExamples": [
+          "Start with pseudonymised data only",
+          "Approve a pilot with a contractual review at attestation"
+        ]
+      }
+    },
+    {
+      "id": "obj-ciso-detection",
+      "persona": "ciso",
+      "objectionType": "detection",
+      "prompt": "How would we know within an hour that this is being attacked?",
+      "followUps": [
+        "Which logs feed detection, and who is paged?",
+        "Have you tested the alert end to end?"
+      ],
+      "tags": [
+        "logging",
+        "monitoring",
+        "detection",
+        "siem",
+        "alert"
+      ],
+      "targets": [
+        "risk"
+      ],
+      "whatGoodLooksLike": "Named signals, the detection rule, who responds out of hours, and evidence the alert fires.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "CISO",
+        "budgetAuthority": "Owns the detection platform and the managed provider contract.",
+        "fiscalTiming": "Managed detection contract renewal is in four months.",
+        "riskAppetite": "moderate",
+        "incentives": [
+          "Detection coverage the board can see",
+          "Lower mean time to contain"
+        ],
+        "leverage": [
+          "Can prioritise detection engineering time",
+          "Can use the renewal to add coverage"
+        ],
+        "framingCues": [
+          "alert",
+          "signal",
+          "on-call",
+          "tested",
+          "coverage",
+          "renewal"
+        ],
+        "compromiseExamples": [
+          "Ship with core alerts now and add detections at renewal",
+          "Provide one tested end-to-end alert before go-live"
+        ]
+      }
+    },
+    {
+      "id": "obj-ciso-recovery",
+      "persona": "ciso",
+      "objectionType": "recovery",
+      "prompt": "If ransomware takes our admin credentials, can we still recover this?",
+      "followUps": [
+        "Are backups administered by different identities?",
+        "When did you last restore from them?"
+      ],
+      "tags": [
+        "backup",
+        "ransomware",
+        "recovery",
+        "restore",
+        "dr"
+      ],
+      "targets": [
+        "risk",
+        "reversibility"
+      ],
+      "whatGoodLooksLike": "Separately administered, retention-locked backups and a dated restore test with timings.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "CISO",
+        "budgetAuthority": "Shares backup budget with infrastructure; approves recovery test scope.",
+        "fiscalTiming": "Cyber insurance renewal questionnaire is due next month.",
+        "riskAppetite": "low",
+        "incentives": [
+          "Answer the insurer honestly",
+          "Prove recovery, not just backups"
+        ],
+        "leverage": [
+          "Insurance terms depend on their answers",
+          "Can mandate a restore test"
+        ],
+        "framingCues": [
+          "restore",
+          "tested",
+          "immutable",
+          "separate",
+          "insurance",
+          "timing"
+        ],
+        "compromiseExamples": [
+          "Restore test of one tier-1 system before the renewal",
+          "Immutable copies for tier-1 data first"
+        ]
+      }
+    },
+    {
+      "id": "obj-ciso-ai-risk",
+      "persona": "ciso",
+      "objectionType": "ai-risk",
+      "prompt": "What stops this AI feature from leaking data a user should not see?",
+      "followUps": [
+        "How do you test for cross-permission answers?",
+        "What is logged about prompts?"
+      ],
+      "tags": [
+        "ai",
+        "llm",
+        "model",
+        "genai",
+        "retrieval",
+        "assistant"
+      ],
+      "targets": [
+        "risk",
+        "assumptions"
+      ],
+      "whatGoodLooksLike": "Permission-aware retrieval or a restricted corpus, tests that assert no cross-permission results, and logging with access controls.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "CISO",
+        "budgetAuthority": "Approves any AI feature that touches internal or customer data.",
+        "fiscalTiming": "Board asked for an AI risk update at the next meeting in five weeks.",
+        "riskAppetite": "low",
+        "incentives": [
+          "A credible AI risk story for the board",
+          "No headline data leak"
+        ],
+        "leverage": [
+          "Can restrict the corpus",
+          "Controls the AI policy exceptions"
+        ],
+        "framingCues": [
+          "permission",
+          "restricted",
+          "corpus",
+          "test",
+          "logged",
+          "board"
+        ],
+        "compromiseExamples": [
+          "Launch on public-to-all content first",
+          "Permission tests published before expanding the corpus"
+        ]
+      }
+    },
+    {
+      "id": "obj-ciso-privileged-access",
+      "persona": "ciso",
+      "objectionType": "privileged-access",
+      "prompt": "Who has standing admin access to this, and why?",
+      "followUps": [
+        "How is emergency access granted and reviewed?",
+        "What would an auditor find in the access logs?"
+      ],
+      "tags": [
+        "admin",
+        "privileged",
+        "root",
+        "break-glass",
+        "access"
+      ],
+      "targets": [
+        "risk"
+      ],
+      "whatGoodLooksLike": "Just-in-time elevation, logged sessions, periodic review and a break-glass process tested in drills.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "CISO",
+        "budgetAuthority": "Owns privileged access tooling and the audit response.",
+        "fiscalTiming": "Audit finding on standing admin access must close by quarter end.",
+        "riskAppetite": "low",
+        "incentives": [
+          "Close the audit finding on time",
+          "Keep incident response fast"
+        ],
+        "leverage": [
+          "Can escalate the finding to the audit committee",
+          "Approves break-glass design"
+        ],
+        "framingCues": [
+          "just in time",
+          "standing",
+          "break-glass",
+          "review",
+          "audit",
+          "quarter end"
+        ],
+        "compromiseExamples": [
+          "Self-elevation for on-call with after-the-fact review",
+          "Close the finding for production first, non-production next quarter"
+        ]
+      }
+    },
+    {
+      "id": "obj-cfo-q4-freeze",
+      "persona": "cfo",
+      "objectionType": "fiscal-timing",
+      "prompt": "We are in a Q4 budget freeze. Why should I approve anything that increases spend this quarter, even if the three-year TCO looks better?",
+      "followUps": [
+        "What is the smallest version that is OpEx-neutral this quarter?",
+        "What does a one-quarter delay actually cost us?"
+      ],
+      "tags": [
+        "cost",
+        "budget",
+        "freeze",
+        "tco",
+        "opex",
+        "quarter"
+      ],
+      "targets": [
+        "cost",
+        "ask",
+        "reversibility"
+      ],
+      "stakeholderContext": {
+        "stakeholder": "CFO",
+        "budgetAuthority": "Approves any new spend over the quarterly run-rate; delegates nothing during the freeze.",
+        "fiscalTiming": "Q4 budget freeze; new fiscal year starts in eight weeks with budgets already submitted.",
+        "riskAppetite": "low",
+        "incentives": [
+          "Hit the full-year operating-expense target",
+          "Avoid surprises in the board pack"
+        ],
+        "leverage": [
+          "Can defer the request to the new fiscal year at no political cost",
+          "Controls commitment purchases that could offset the spend"
+        ],
+        "framingCues": [
+          "opex",
+          "this quarter",
+          "neutral",
+          "offset",
+          "phase",
+          "next fiscal year",
+          "no new spend"
+        ],
+        "compromiseExamples": [
+          "A no-cost design phase now with spend starting on day one of the new fiscal year",
+          "Funding the change from a commitment-discount saving in the same quarter"
+        ]
+      },
+      "whatGoodLooksLike": "Accepts the freeze as real, proposes a version that is spend-neutral this quarter (design-only, or offset by a saving), states the cost of a one-quarter delay in numbers, and moves the full ask to the new fiscal year with a date.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft"
+    },
+    {
+      "id": "obj-cfo-unit-economics",
+      "persona": "cfo",
+      "objectionType": "unit-economics",
+      "prompt": "What does this cost per customer, transaction or unit of value?",
+      "followUps": [
+        "How does that number move with scale?",
+        "What would make it double?"
+      ],
+      "tags": [
+        "cost",
+        "spend",
+        "unit",
+        "customer",
+        "margin",
+        "price"
+      ],
+      "targets": [
+        "cost",
+        "tradeoffs"
+      ],
+      "whatGoodLooksLike": "A unit metric tied to business volume, its trend at scale and the drivers that move it.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "CFO",
+        "budgetAuthority": "Approves investments above the delegated limit.",
+        "fiscalTiming": "Annual plan locks in three weeks.",
+        "riskAppetite": "moderate",
+        "incentives": [
+          "Gross margin improvement",
+          "Numbers that survive the board pack"
+        ],
+        "leverage": [
+          "Sets the plan envelope",
+          "Can ask for a unit-cost target as a condition"
+        ],
+        "framingCues": [
+          "per customer",
+          "unit cost",
+          "margin",
+          "scale",
+          "plan",
+          "driver"
+        ],
+        "compromiseExamples": [
+          "Commit to a unit-cost target instead of a fixed budget",
+          "Fund the first phase only against the unit metric"
+        ]
+      }
+    },
+    {
+      "id": "obj-cfo-business-case",
+      "persona": "cfo",
+      "objectionType": "business-case",
+      "prompt": "What is the payback period, and what assumptions drive it?",
+      "followUps": [
+        "Which assumption, if wrong, kills the case?",
+        "What is the cost of doing nothing?"
+      ],
+      "tags": [
+        "business case",
+        "roi",
+        "investment",
+        "payback",
+        "saving"
+      ],
+      "targets": [
+        "assumptions",
+        "cost"
+      ],
+      "whatGoodLooksLike": "Payback with explicit assumptions, sensitivity to the key ones, and the do-nothing cost.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "CFO",
+        "budgetAuthority": "Chairs the investment committee.",
+        "fiscalTiming": "Investment committee meets in ten days; papers due in five.",
+        "riskAppetite": "moderate",
+        "incentives": [
+          "Projects that pay back inside two years",
+          "No write-offs"
+        ],
+        "leverage": [
+          "Can defer the paper to next quarter",
+          "Can ask for a stage gate"
+        ],
+        "framingCues": [
+          "payback",
+          "assumption",
+          "sensitivity",
+          "do nothing",
+          "stage gate",
+          "quarter"
+        ],
+        "compromiseExamples": [
+          "Stage-gated funding with a kill criterion",
+          "Smaller first tranche with payback evidence"
+        ]
+      }
+    },
+    {
+      "id": "obj-cfo-commitment",
+      "persona": "cfo",
+      "objectionType": "commitment",
+      "prompt": "You want a multi-year commitment. What happens if the architecture changes?",
+      "followUps": [
+        "How much of the baseline are you confident survives?",
+        "What is the stranded-cost exposure?"
+      ],
+      "tags": [
+        "commitment",
+        "reserved",
+        "savings plan",
+        "contract",
+        "term",
+        "license"
+      ],
+      "targets": [
+        "reversibility",
+        "cost"
+      ],
+      "whatGoodLooksLike": "A committed floor justified by forecast confidence, exposure if wrong, and review points.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "CFO",
+        "budgetAuthority": "Signs all multi-year commitments.",
+        "fiscalTiming": "Year-end cash forecast is tight; commitments signed now hit next year's budget.",
+        "riskAppetite": "low",
+        "incentives": [
+          "Predictable cash outflow",
+          "No stranded spend"
+        ],
+        "leverage": [
+          "Can cap the commitment size",
+          "Can choose term length"
+        ],
+        "framingCues": [
+          "floor",
+          "stranded",
+          "term",
+          "forecast",
+          "next year",
+          "review"
+        ],
+        "compromiseExamples": [
+          "Commit only the confident floor",
+          "Shorter term now, longer term after the re-architecture"
+        ]
+      }
+    },
+    {
+      "id": "obj-cfo-vendor-lock-in",
+      "persona": "cfo",
+      "objectionType": "vendor-lock-in",
+      "prompt": "What does it cost to leave this vendor in three years?",
+      "followUps": [
+        "What leverage do we keep at renewal?",
+        "Is there a credible alternative today?"
+      ],
+      "tags": [
+        "vendor",
+        "lock-in",
+        "proprietary",
+        "contract",
+        "exit"
+      ],
+      "targets": [
+        "reversibility",
+        "cost"
+      ],
+      "whatGoodLooksLike": "An estimated exit cost, the architectural choices that keep it low, and the renewal leverage.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "CFO",
+        "budgetAuthority": "Approves vendor contracts above the delegated limit.",
+        "fiscalTiming": "Main vendor renewal negotiation opens in two months.",
+        "riskAppetite": "moderate",
+        "incentives": [
+          "Leverage at renewal",
+          "Lower total cost"
+        ],
+        "leverage": [
+          "Controls the renewal timetable",
+          "Can require an exit estimate in every contract"
+        ],
+        "framingCues": [
+          "exit cost",
+          "renewal",
+          "leverage",
+          "alternative",
+          "negotiat",
+          "term"
+        ],
+        "compromiseExamples": [
+          "Shorter initial term with renewal options",
+          "Architecture choices that keep the exit cost low, priced explicitly"
+        ]
+      }
+    },
+    {
+      "id": "obj-cfo-run-cost",
+      "persona": "cfo",
+      "objectionType": "run-cost",
+      "prompt": "What does this cost to run, not just to build?",
+      "followUps": [
+        "Who pays for it after the project ends?",
+        "What is the headcount to operate it?"
+      ],
+      "tags": [
+        "operate",
+        "run",
+        "support",
+        "maintenance",
+        "on-call",
+        "toil"
+      ],
+      "targets": [
+        "cost"
+      ],
+      "whatGoodLooksLike": "Ongoing run cost including people, the owning budget and the operating model after launch.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "CFO",
+        "budgetAuthority": "Owns the operating budget; headcount frozen.",
+        "fiscalTiming": "Headcount freeze for the next two quarters.",
+        "riskAppetite": "low",
+        "incentives": [
+          "Flat operating expense",
+          "No hidden headcount asks"
+        ],
+        "leverage": [
+          "Can refuse any plan that needs new hires",
+          "Can move budget between lines"
+        ],
+        "framingCues": [
+          "run cost",
+          "operate",
+          "headcount",
+          "managed",
+          "owner",
+          "freeze"
+        ],
+        "compromiseExamples": [
+          "Managed service instead of new hires",
+          "Fund operations by retiring an existing system"
+        ]
+      }
+    },
+    {
+      "id": "obj-cfo-savings-proof",
+      "persona": "cfo",
+      "objectionType": "savings-proof",
+      "prompt": "How will we know the savings actually happened?",
+      "followUps": [
+        "What is the baseline and who measured it?",
+        "How do you stop costs creeping back?"
+      ],
+      "tags": [
+        "saving",
+        "reduction",
+        "optimis",
+        "finops"
+      ],
+      "targets": [
+        "cost",
+        "ask"
+      ],
+      "whatGoodLooksLike": "A measured baseline, tracking against it, and guardrails that prevent regression.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "CFO",
+        "budgetAuthority": "Reports savings to the board.",
+        "fiscalTiming": "Savings target for the year is already in the board pack.",
+        "riskAppetite": "moderate",
+        "incentives": [
+          "Savings that show up in the ledger",
+          "Credibility with the board"
+        ],
+        "leverage": [
+          "Can refuse to book unproven savings",
+          "Can tie bonuses to measured savings"
+        ],
+        "framingCues": [
+          "baseline",
+          "measured",
+          "ledger",
+          "regression",
+          "owner",
+          "monthly"
+        ],
+        "compromiseExamples": [
+          "Book savings only after one measured month",
+          "Share the savings with the team that delivers them"
+        ]
+      }
+    },
+    {
+      "id": "obj-cfo-phasing",
+      "persona": "cfo",
+      "objectionType": "phasing",
+      "prompt": "Can we fund this in phases and stop after phase one if it does not work?",
+      "followUps": [
+        "What does phase one prove?",
+        "What is the sunk cost if we stop?"
+      ],
+      "tags": [
+        "phase",
+        "pilot",
+        "mvp",
+        "incremental",
+        "wave"
+      ],
+      "targets": [
+        "reversibility",
+        "options"
+      ],
+      "whatGoodLooksLike": "Stage gates with measurable outcomes and the sunk cost at each gate.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "CFO",
+        "budgetAuthority": "Releases funding in tranches.",
+        "fiscalTiming": "Mid-year reforecast in six weeks.",
+        "riskAppetite": "moderate",
+        "incentives": [
+          "Ability to stop bad bets early",
+          "Avoid sunk-cost traps"
+        ],
+        "leverage": [
+          "Can release only the first tranche",
+          "Can require stop criteria"
+        ],
+        "framingCues": [
+          "phase",
+          "tranche",
+          "gate",
+          "stop",
+          "sunk cost",
+          "reforecast"
+        ],
+        "compromiseExamples": [
+          "Phase one funded now, phase two at the reforecast",
+          "Explicit stop criteria at each gate"
+        ]
+      }
+    },
+    {
+      "id": "obj-plt-operability",
+      "persona": "platform-lead",
+      "objectionType": "operability",
+      "prompt": "Who gets paged at 3 a.m. for this, and what do they do?",
+      "followUps": [
+        "Is there a runbook today?",
+        "What are the SLOs?"
+      ],
+      "tags": [
+        "on-call",
+        "operate",
+        "runbook",
+        "slo",
+        "support",
+        "page"
+      ],
+      "targets": [
+        "cost",
+        "risk"
+      ],
+      "whatGoodLooksLike": "A named owning team, SLOs, alerts tied to them and runbooks for the top failure modes.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "Platform lead",
+        "budgetAuthority": "Owns the platform team's capacity, not budget.",
+        "fiscalTiming": "Platform roadmap is fixed for the current quarter.",
+        "riskAppetite": "moderate",
+        "incentives": [
+          "Fewer pages for the platform team",
+          "Services that run on the paved road"
+        ],
+        "leverage": [
+          "Can refuse to take on-call for bespoke components",
+          "Controls roadmap slots"
+        ],
+        "framingCues": [
+          "on-call",
+          "runbook",
+          "slo",
+          "owner",
+          "paved road",
+          "quarter"
+        ],
+        "compromiseExamples": [
+          "App team keeps on-call for bespoke parts this quarter",
+          "Move onto the paved road next quarter in exchange for platform support"
+        ]
+      }
+    },
+    {
+      "id": "obj-plt-paved-road",
+      "persona": "platform-lead",
+      "objectionType": "paved-road",
+      "prompt": "Why does this not use the golden path?",
+      "followUps": [
+        "What would the golden path need to support it?",
+        "Who maintains the bespoke parts?"
+      ],
+      "tags": [
+        "golden path",
+        "platform",
+        "standard",
+        "template",
+        "paved"
+      ],
+      "targets": [
+        "options",
+        "cost"
+      ],
+      "whatGoodLooksLike": "Either use the paved road or explain the gap, who owns the deviation and when it could converge.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "Platform lead",
+        "budgetAuthority": "Decides what the golden path supports.",
+        "fiscalTiming": "Golden-path roadmap for next half is being set now.",
+        "riskAppetite": "moderate",
+        "incentives": [
+          "Adoption of the golden path",
+          "Fewer one-off stacks"
+        ],
+        "leverage": [
+          "Can add the missing capability to the roadmap",
+          "Can decline to support deviations"
+        ],
+        "framingCues": [
+          "golden path",
+          "gap",
+          "roadmap",
+          "deviation",
+          "owner",
+          "converge"
+        ],
+        "compromiseExamples": [
+          "Accept a deviation with a convergence date",
+          "Co-build the missing path capability"
+        ]
+      }
+    },
+    {
+      "id": "obj-plt-failure-modes",
+      "persona": "platform-lead",
+      "objectionType": "failure-modes",
+      "prompt": "What are the top three ways this fails, and what happens to users?",
+      "followUps": [
+        "Which failure is silent?",
+        "How do you test them?"
+      ],
+      "tags": [
+        "failure",
+        "outage",
+        "resilien",
+        "availability",
+        "dr",
+        "failover"
+      ],
+      "targets": [
+        "risk",
+        "reversibility"
+      ],
+      "whatGoodLooksLike": "Named failure modes with user impact, detection for silent ones and tests or drills.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "Platform lead",
+        "budgetAuthority": "Owns shared infrastructure reliability targets.",
+        "fiscalTiming": "Peak season change freeze starts in five weeks.",
+        "riskAppetite": "low",
+        "incentives": [
+          "No incidents in peak season",
+          "Tested failure handling"
+        ],
+        "leverage": [
+          "Can block changes during the freeze",
+          "Owns game-day scheduling"
+        ],
+        "framingCues": [
+          "failure mode",
+          "silent",
+          "tested",
+          "game day",
+          "freeze",
+          "impact"
+        ],
+        "compromiseExamples": [
+          "Ship after a game day before the freeze",
+          "Ship behind a flag and enable after peak"
+        ]
+      }
+    },
+    {
+      "id": "obj-plt-dependencies",
+      "persona": "platform-lead",
+      "objectionType": "dependencies",
+      "prompt": "Which shared services does this depend on, and what tier are they?",
+      "followUps": [
+        "What happens if the identity provider is down?",
+        "Do your dependencies meet your SLO?"
+      ],
+      "tags": [
+        "dependency",
+        "shared",
+        "identity",
+        "dns",
+        "network",
+        "upstream"
+      ],
+      "targets": [
+        "risk",
+        "framing"
+      ],
+      "whatGoodLooksLike": "A dependency map with tiers, and how the design behaves when a lower-tier dependency fails.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "Platform lead",
+        "budgetAuthority": "Owns shared services such as identity, DNS and networking.",
+        "fiscalTiming": "Identity provider upgrade lands next month.",
+        "riskAppetite": "moderate",
+        "incentives": [
+          "Clear dependency tiers",
+          "No surprise load on shared services"
+        ],
+        "leverage": [
+          "Can rate-limit new consumers",
+          "Sets onboarding order"
+        ],
+        "framingCues": [
+          "dependency",
+          "tier",
+          "degrade",
+          "fallback",
+          "upgrade",
+          "load"
+        ],
+        "compromiseExamples": [
+          "Onboard after the identity upgrade",
+          "Add caching so the shared service is not on the hot path"
+        ]
+      }
+    },
+    {
+      "id": "obj-plt-capacity",
+      "persona": "platform-lead",
+      "objectionType": "capacity",
+      "prompt": "How does this behave at peak, and have you load tested it?",
+      "followUps": [
+        "What is the first bottleneck?",
+        "How long does scaling take?"
+      ],
+      "tags": [
+        "peak",
+        "scale",
+        "capacity",
+        "load",
+        "traffic",
+        "autoscal"
+      ],
+      "targets": [
+        "risk",
+        "cost"
+      ],
+      "whatGoodLooksLike": "Load-test results at peak multiples, the first bottleneck and scaling lead time.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "Platform lead",
+        "budgetAuthority": "Owns cluster capacity and quotas.",
+        "fiscalTiming": "Capacity is purchased quarterly; next order closes in three weeks.",
+        "riskAppetite": "moderate",
+        "incentives": [
+          "No capacity emergencies",
+          "Accurate forecasts"
+        ],
+        "leverage": [
+          "Controls quota increases",
+          "Decides the capacity order"
+        ],
+        "framingCues": [
+          "load test",
+          "peak",
+          "bottleneck",
+          "quota",
+          "order",
+          "forecast"
+        ],
+        "compromiseExamples": [
+          "Load test before the order closes",
+          "Start within current quota and scale next quarter"
+        ]
+      }
+    },
+    {
+      "id": "obj-plt-rollback",
+      "persona": "platform-lead",
+      "objectionType": "rollback",
+      "prompt": "How do you roll this back if the release is bad?",
+      "followUps": [
+        "What is not reversible?",
+        "How long does rollback take?"
+      ],
+      "tags": [
+        "rollback",
+        "release",
+        "deploy",
+        "migration",
+        "schema"
+      ],
+      "targets": [
+        "reversibility"
+      ],
+      "whatGoodLooksLike": "A tested rollback, the irreversible steps called out (often data migrations) and timings.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "Platform lead",
+        "budgetAuthority": "Owns release tooling and change policy.",
+        "fiscalTiming": "Change advisory board meets weekly; next on Tuesday.",
+        "riskAppetite": "low",
+        "incentives": [
+          "Reversible changes",
+          "Short incidents"
+        ],
+        "leverage": [
+          "Can require a rollback rehearsal",
+          "Can split the change"
+        ],
+        "framingCues": [
+          "rollback",
+          "rehearse",
+          "irreversible",
+          "split",
+          "timing",
+          "data migration"
+        ],
+        "compromiseExamples": [
+          "Split the irreversible data step into its own change",
+          "Rehearse rollback in staging before Tuesday"
+        ]
+      }
+    },
+    {
+      "id": "obj-plt-data-migration",
+      "persona": "platform-lead",
+      "objectionType": "data-migration",
+      "prompt": "How do you migrate the data, and how do you know it is complete?",
+      "followUps": [
+        "What is the cutover plan?",
+        "What happens if you have to stop halfway?"
+      ],
+      "tags": [
+        "migration",
+        "data",
+        "cutover",
+        "replicat",
+        "move"
+      ],
+      "targets": [
+        "reversibility",
+        "risk"
+      ],
+      "whatGoodLooksLike": "A migration approach with validation, a cutover plan and a safe stopping point.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "Platform lead",
+        "budgetAuthority": "Owns migration tooling and cutover windows.",
+        "fiscalTiming": "Only two cutover windows remain this quarter.",
+        "riskAppetite": "low",
+        "incentives": [
+          "Clean cutovers",
+          "No data loss"
+        ],
+        "leverage": [
+          "Allocates cutover windows",
+          "Can require validation evidence"
+        ],
+        "framingCues": [
+          "validation",
+          "cutover",
+          "window",
+          "checksum",
+          "stop",
+          "dual run"
+        ],
+        "compromiseExamples": [
+          "Dual-run for a cycle before cutover",
+          "Move the lowest-risk tables in the first window"
+        ]
+      }
+    },
+    {
+      "id": "obj-plt-ownership",
+      "persona": "platform-lead",
+      "objectionType": "ownership",
+      "prompt": "Who owns this in a year after the project team disbands?",
+      "followUps": [
+        "Is that team funded?",
+        "What is the handover?"
+      ],
+      "tags": [
+        "owner",
+        "ownership",
+        "handover",
+        "team"
+      ],
+      "targets": [
+        "ask",
+        "cost"
+      ],
+      "whatGoodLooksLike": "A named long-term owner with funding and a handover plan.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "Platform lead",
+        "budgetAuthority": "Accepts or rejects handovers into the platform.",
+        "fiscalTiming": "Team planning for next half closes in four weeks.",
+        "riskAppetite": "moderate",
+        "incentives": [
+          "No orphaned systems",
+          "Funded ownership"
+        ],
+        "leverage": [
+          "Can refuse handover without funding",
+          "Controls run-book standards"
+        ],
+        "framingCues": [
+          "owner",
+          "funded",
+          "handover",
+          "run book",
+          "next half",
+          "support"
+        ],
+        "compromiseExamples": [
+          "Project team owns it for one half, then hands over with funding",
+          "Shared ownership with a named lead"
+        ]
+      }
+    },
+    {
+      "id": "obj-app-user-impact",
+      "persona": "app-owner",
+      "objectionType": "user-impact",
+      "prompt": "What changes for my users, and when?",
+      "followUps": [
+        "Is there downtime?",
+        "How do I explain it to customers?"
+      ],
+      "tags": [
+        "user",
+        "customer",
+        "downtime",
+        "experience",
+        "impact"
+      ],
+      "targets": [
+        "comms",
+        "risk"
+      ],
+      "whatGoodLooksLike": "A plain timeline of user-visible changes, downtime windows and customer messaging.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "App owner",
+        "budgetAuthority": "Owns the product P&L and customer commitments.",
+        "fiscalTiming": "Major customer launch in six weeks.",
+        "riskAppetite": "low",
+        "incentives": [
+          "No customer-visible disruption",
+          "Hitting the launch"
+        ],
+        "leverage": [
+          "Can veto changes before launch",
+          "Controls customer comms"
+        ],
+        "framingCues": [
+          "downtime",
+          "customer",
+          "launch",
+          "window",
+          "after",
+          "communicat"
+        ],
+        "compromiseExamples": [
+          "Schedule the change after the launch",
+          "Use a maintenance window with customer notice"
+        ]
+      }
+    },
+    {
+      "id": "obj-app-delivery",
+      "persona": "app-owner",
+      "objectionType": "delivery",
+      "prompt": "How much of my roadmap does this consume?",
+      "followUps": [
+        "What do my engineers have to change?",
+        "Can it wait until after my launch?"
+      ],
+      "tags": [
+        "roadmap",
+        "launch",
+        "feature",
+        "team",
+        "effort"
+      ],
+      "targets": [
+        "cost",
+        "framing"
+      ],
+      "whatGoodLooksLike": "Estimated effort for the app team, sequencing around their commitments and what the platform does for them.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "App owner",
+        "budgetAuthority": "Owns the team roadmap and headcount.",
+        "fiscalTiming": "Quarterly roadmap committed to sales two weeks ago.",
+        "riskAppetite": "moderate",
+        "incentives": [
+          "Deliver committed features",
+          "Protect team focus"
+        ],
+        "leverage": [
+          "Can push the work to next quarter",
+          "Can trade scope"
+        ],
+        "framingCues": [
+          "roadmap",
+          "effort",
+          "quarter",
+          "trade",
+          "platform does",
+          "sequence"
+        ],
+        "compromiseExamples": [
+          "Platform team does the heavy lifting this quarter",
+          "Fold the change into an already planned release"
+        ]
+      }
+    },
+    {
+      "id": "obj-app-latency",
+      "persona": "app-owner",
+      "objectionType": "latency",
+      "prompt": "Will this make my service slower?",
+      "followUps": [
+        "What is the p99 impact?",
+        "Have you measured it on my workload?"
+      ],
+      "tags": [
+        "latency",
+        "performance",
+        "slow",
+        "p99",
+        "response"
+      ],
+      "targets": [
+        "tradeoffs",
+        "risk"
+      ],
+      "whatGoodLooksLike": "Measured latency impact on representative workloads and mitigations.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "App owner",
+        "budgetAuthority": "Owns the product SLOs customers see.",
+        "fiscalTiming": "Contract renewal with the largest customer depends on the latency SLO next month.",
+        "riskAppetite": "low",
+        "incentives": [
+          "Meeting the customer SLO",
+          "Keeping the renewal"
+        ],
+        "leverage": [
+          "Can block changes that risk the SLO",
+          "Can demand measurement first"
+        ],
+        "framingCues": [
+          "p99",
+          "measured",
+          "latency",
+          "slo",
+          "renewal",
+          "benchmark"
+        ],
+        "compromiseExamples": [
+          "Benchmark on their workload before rollout",
+          "Roll out after the renewal"
+        ]
+      }
+    },
+    {
+      "id": "obj-app-autonomy",
+      "persona": "app-owner",
+      "objectionType": "autonomy",
+      "prompt": "Can I still choose my own tools and release when I want?",
+      "followUps": [
+        "What is mandatory versus recommended?",
+        "How do I get an exception?"
+      ],
+      "tags": [
+        "mandate",
+        "standard",
+        "autonomy",
+        "choice",
+        "policy"
+      ],
+      "targets": [
+        "options",
+        "comms"
+      ],
+      "whatGoodLooksLike": "Clear mandatory outcomes, optional defaults and a fast exception path.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "App owner",
+        "budgetAuthority": "Chooses tools within their budget.",
+        "fiscalTiming": "Team tooling budget resets at the fiscal year in two months.",
+        "riskAppetite": "moderate",
+        "incentives": [
+          "Team autonomy",
+          "Speed"
+        ],
+        "leverage": [
+          "Can keep paying for their own tools",
+          "Can delay adoption"
+        ],
+        "framingCues": [
+          "mandatory",
+          "optional",
+          "exception",
+          "outcome",
+          "fiscal year",
+          "choice"
+        ],
+        "compromiseExamples": [
+          "Mandate outcomes, not tools",
+          "A fast exception path with a review date"
+        ]
+      }
+    },
+    {
+      "id": "obj-app-migration-effort",
+      "persona": "app-owner",
+      "objectionType": "migration-effort",
+      "prompt": "What exactly do I have to migrate, and what tooling helps?",
+      "followUps": [
+        "How long did it take the pilot team?",
+        "What breaks if I do it wrong?"
+      ],
+      "tags": [
+        "migrat",
+        "move",
+        "rewrite",
+        "refactor",
+        "port"
+      ],
+      "targets": [
+        "cost",
+        "risk"
+      ],
+      "whatGoodLooksLike": "A concrete migration checklist, pilot evidence and safety nets.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "App owner",
+        "budgetAuthority": "Owns engineering time for their services.",
+        "fiscalTiming": "Feature freeze for the annual release in eight weeks.",
+        "riskAppetite": "moderate",
+        "incentives": [
+          "Low migration cost",
+          "No regressions"
+        ],
+        "leverage": [
+          "Can defer migration past the release",
+          "Can require tooling first"
+        ],
+        "framingCues": [
+          "checklist",
+          "tooling",
+          "pilot",
+          "effort",
+          "freeze",
+          "after the release"
+        ],
+        "compromiseExamples": [
+          "Migrate after the annual release",
+          "Platform team pairs on the first service"
+        ]
+      }
+    },
+    {
+      "id": "obj-app-value",
+      "persona": "app-owner",
+      "objectionType": "value",
+      "prompt": "What do I get out of this?",
+      "followUps": [
+        "Which of my problems does it solve?",
+        "Why should I adopt early?"
+      ],
+      "tags": [
+        "benefit",
+        "value",
+        "adopt",
+        "why"
+      ],
+      "targets": [
+        "framing",
+        "comms"
+      ],
+      "whatGoodLooksLike": "Concrete benefits for the app team, ideally measured with a pilot team.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "App owner",
+        "budgetAuthority": "Decides adoption for their product line.",
+        "fiscalTiming": "Product planning for next quarter starts next week.",
+        "riskAppetite": "moderate",
+        "incentives": [
+          "Visible wins for their product",
+          "Less toil"
+        ],
+        "leverage": [
+          "Can decline early adoption",
+          "Can champion it to peers"
+        ],
+        "framingCues": [
+          "benefit",
+          "pilot",
+          "measured",
+          "toil",
+          "next quarter",
+          "early"
+        ],
+        "compromiseExamples": [
+          "Pilot on one service with measured benefits",
+          "Early adopters get priority support"
+        ]
+      }
+    },
+    {
+      "id": "obj-app-incident-history",
+      "persona": "app-owner",
+      "objectionType": "incident-history",
+      "prompt": "The last platform change caused an outage for us. Why is this different?",
+      "followUps": [
+        "What did you learn from that incident?",
+        "What safeguards are new?"
+      ],
+      "tags": [
+        "outage",
+        "incident",
+        "change",
+        "risk"
+      ],
+      "targets": [
+        "risk",
+        "comms"
+      ],
+      "whatGoodLooksLike": "Acknowledgement of the past incident, the lessons applied and the new safeguards.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "App owner",
+        "budgetAuthority": "Owns customer escalations after incidents.",
+        "fiscalTiming": "Last platform-caused outage was three weeks ago.",
+        "riskAppetite": "low",
+        "incentives": [
+          "No repeat of the last outage",
+          "Restored trust"
+        ],
+        "leverage": [
+          "Can escalate to the CTO",
+          "Can refuse to be first"
+        ],
+        "framingCues": [
+          "lesson",
+          "safeguard",
+          "canary",
+          "not first",
+          "trust",
+          "rollback"
+        ],
+        "compromiseExamples": [
+          "Go after two other teams have adopted it",
+          "Canary on non-critical traffic first"
+        ]
+      }
+    },
+    {
+      "id": "obj-app-timeline",
+      "persona": "app-owner",
+      "objectionType": "timeline",
+      "prompt": "What is the deadline, and what happens if we miss it?",
+      "followUps": [
+        "Is it a hard date?",
+        "Who decides on extensions?"
+      ],
+      "tags": [
+        "deadline",
+        "date",
+        "timeline",
+        "cutover"
+      ],
+      "targets": [
+        "ask",
+        "framing"
+      ],
+      "whatGoodLooksLike": "The date, whether it is hard, the consequence of missing it and the extension process.",
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "stakeholderContext": {
+        "stakeholder": "App owner",
+        "budgetAuthority": "Owns delivery dates for their team.",
+        "fiscalTiming": "Hard regulatory deadline for their product in ten weeks.",
+        "riskAppetite": "low",
+        "incentives": [
+          "Hitting the regulatory date",
+          "No distractions"
+        ],
+        "leverage": [
+          "Can refuse new work before the deadline",
+          "Can negotiate an extension"
+        ],
+        "framingCues": [
+          "deadline",
+          "hard date",
+          "extension",
+          "after",
+          "sequence",
+          "regulatory"
+        ],
+        "compromiseExamples": [
+          "Start after the regulatory deadline",
+          "Grant an extension in exchange for a committed date"
+        ]
+      }
+    }
+  ]
+}

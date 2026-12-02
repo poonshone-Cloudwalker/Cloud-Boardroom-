@@ -1,0 +1,631 @@
+{
+  "architectures": [
+    {
+      "id": "arch-multi-account-landing-zone",
+      "title": "Landing zone for 1,000 accounts across three business units",
+      "persona": "platform",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "landing zone",
+        "governance",
+        "networking",
+        "identity",
+        "brownfield"
+      ],
+      "scenario": "A conglomerate with three business units will grow from 150 to an expected 1,000 cloud accounts over three years. Each unit has its own compliance regime; one handles payment card data. Central security must see everything; units want autonomy over their workloads. Networking must connect to two on-premises data centres.",
+      "constraints": [
+        "Account vending in under one day, self-service",
+        "Payment-card workloads isolated from everything else",
+        "Central audit logging that units cannot disable",
+        "Two on-premises connections with redundant paths",
+        "Units manage their own budgets"
+      ],
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "Requirements and constraints addressed",
+          "weight": 12,
+          "sections": [
+            0
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "Account and network structure",
+          "weight": 20,
+          "sections": [
+            1,
+            2
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "Guardrails and isolation",
+          "weight": 20,
+          "sections": [
+            3
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "Resilience of shared services",
+          "weight": 8,
+          "sections": [
+            4
+          ]
+        },
+        {
+          "id": "r5",
+          "label": "Cost allocation and operations",
+          "weight": 8,
+          "sections": [
+            5
+          ]
+        },
+        {
+          "id": "r6",
+          "label": "Adoption and migration path",
+          "weight": 12,
+          "sections": [
+            6
+          ]
+        },
+        {
+          "id": "r-bf",
+          "label": "Brownfield fit: works within the stated legacy, contractual, M&A and skills constraints",
+          "weight": 20,
+          "sections": [
+            1,
+            2,
+            6
+          ],
+          "kind": "brownfield-fit"
+        }
+      ],
+      "modelAnswer": [
+        "The drivers are scale (1,000 accounts), differing compliance regimes, and the tension between central visibility and unit autonomy. Card-data isolation is the hardest constraint and shapes the hierarchy. Assumptions: the provider's organisation service supports nested organisational units and organisation-wide policies; on-premises connectivity is available in two locations; units accept a central identity provider.",
+        "Organisation root with organisational units for Security (log archive, security tooling), Infrastructure (network hub, shared services), each business unit with workload sub-units for production and non-production, a dedicated card-data unit, a Sandbox unit and a Suspended unit. Account vending through a pipeline that applies baselines (logging, identity, budgets, tags) and registers the account. Hub-and-spoke network per region with a transit hub in the Infrastructure unit; card-data spokes attach to a separate, inspected route domain.",
+        "Organisational units are keyed to workload type and compliance regime rather than to org chart, so reorganisations do not force account moves. A separate route domain for card data trades some routing complexity for a much smaller compliance scope. Self-service vending trades central review for speed, compensated by preventive guardrails. The main alternative, a network per business unit, gives autonomy but multiplies on-premises connections.",
+        "Organisation-level deny policies protect audit logging, restrict regions and block public storage by default. Card-data accounts get stricter policies: no internet egress except through inspection, encryption with customer-managed keys, and separate break-glass roles. Central identity with permission sets; no long-lived users. Log archive account with retention locks, readable by security only. Detective controls aggregate into the security tooling account. Framework mappings should be verified per control.",
+        "The transit hub and on-premises links are shared single points: two connections in different facilities, redundant tunnels, and a documented failover tested twice a year. Vending pipeline failure blocks new accounts but not running workloads, so it is tier 2. Log archive is cross-region replicated. Each unit owns workload DR; the landing zone provides patterns.",
+        "Every account carries mandatory tags for unit, cost centre and environment applied at vending; budgets and alerts are created with the account. Shared-network cost is allocated by attachment and data processed. A platform team of about eight runs vending, baselines and the network hub; units run their workloads. Guardrail changes go through a versioned pipeline with audit mode first.",
+        "Phase 1: build the Security and Infrastructure units and the vending pipeline; move the 150 existing accounts into the new structure starting with card data, because its isolation reduces compliance scope soonest. Phase 2: enforce region and public-storage denies after discovery. Phase 3: self-service vending for all units. Success measures: vending time, share of accounts on baseline, guardrail violations, and card-data scope size."
+      ],
+      "pitfalls": [
+        "Mirroring the org chart in the account hierarchy",
+        "Putting card data on the shared route domain and inheriting the whole estate into compliance scope",
+        "Enforcing deny policies without an audit-mode period",
+        "No owner for the vending pipeline once built",
+        "Treating the transit hub as non-critical"
+      ],
+      "brownfieldConstraints": [
+        {
+          "id": "bf-hub",
+          "type": "legacy-dependency",
+          "statement": "The existing hub network serves 150 accounts and cannot take a maintenance outage longer than 30 minutes.",
+          "negotiable": false,
+          "horizonMonths": null,
+          "owner": "Network"
+        },
+        {
+          "id": "bf-assessment",
+          "type": "contractual-lock-in",
+          "statement": "Card-data workloads are under an annual assessment due in five months, and scope changes need the assessor's agreement.",
+          "negotiable": false,
+          "horizonMonths": 5,
+          "owner": "Compliance"
+        },
+        {
+          "id": "bf-divest",
+          "type": "m-and-a",
+          "statement": "One business unit is being sold within 18 months and must be separable with its accounts intact.",
+          "negotiable": false,
+          "horizonMonths": 18,
+          "owner": "Corporate development"
+        }
+      ]
+    },
+    {
+      "id": "arch-hybrid-ai-platform",
+      "title": "Enterprise generative AI platform with private data",
+      "persona": "strategy",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "generative AI",
+        "rag",
+        "gateway",
+        "governance",
+        "brownfield"
+      ],
+      "scenario": "A professional-services firm wants to give 20,000 staff AI assistants grounded in internal knowledge, and let product teams build AI features. Client documents are confidential and access-controlled per engagement. Legal requires that no client data is used to train external models.",
+      "constraints": [
+        "Answers must respect per-engagement access controls",
+        "No client data used for provider model training",
+        "Support at least two model providers",
+        "Usage and cost visible per business line",
+        "Audit trail of prompts and sources for regulated engagements"
+      ],
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "Problem framing and constraints",
+          "weight": 8,
+          "sections": [
+            0
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "Platform architecture",
+          "weight": 20,
+          "sections": [
+            1,
+            2
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "Access control and data protection",
+          "weight": 24,
+          "sections": [
+            3
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "Reliability and evaluation",
+          "weight": 8,
+          "sections": [
+            4
+          ]
+        },
+        {
+          "id": "r5",
+          "label": "Cost governance",
+          "weight": 12,
+          "sections": [
+            5
+          ]
+        },
+        {
+          "id": "r6",
+          "label": "Adoption",
+          "weight": 8,
+          "sections": [
+            6
+          ]
+        },
+        {
+          "id": "r-bf",
+          "label": "Brownfield fit: works within the stated legacy, contractual, M&A and skills constraints",
+          "weight": 20,
+          "sections": [
+            1,
+            2,
+            6
+          ],
+          "kind": "brownfield-fit"
+        }
+      ],
+      "modelAnswer": [
+        "The core challenge is permission-faithful retrieval at scale: an assistant that can see everything will eventually show someone something they should not. Second is vendor optionality and spend control. Assumptions: provider enterprise terms exclude training on submitted data and this has been confirmed contractually; the document store exposes per-document permissions via API.",
+        "A model gateway routes requests to approved providers, applies redaction, quotas and logging, and attributes cost. A retrieval service maintains indexes with document-level permission metadata, synchronised from the source systems. An orchestration layer composes retrieval and generation for the staff assistant and is offered as an SDK for product teams. Evaluation harness and prompt registry sit alongside.",
+        "Permission metadata in the index with query-time filtering is chosen over per-user indexes, which do not scale to 20,000 users, and over a single unfiltered index, which leaks. The cost is a permission-sync pipeline that becomes a critical dependency. Centralising the gateway trades some product-team freedom for spend visibility and a single control point; teams can request exceptions.",
+        "Retrieval filters by the requesting user's entitlements before any text reaches a model; tests assert no cross-permission results using seeded documents. Prompts and retrieved source identifiers are logged for regulated engagements with restricted access. Redaction before provider calls for designated data classes. Provider contracts confirm no training on submitted data; verify terms before go-live rather than assuming.",
+        "Permission sync lag is the main correctness risk: alert when lag exceeds a threshold and fail closed for affected sources. Gateway is multi-provider so one provider outage degrades rather than stops service. Evaluation suites run on every prompt or model change, measuring groundedness and refusal behaviour against a fixed test set.",
+        "Gateway attributes every call to a business line and use case; showback monthly, quotas per use case. Caching for repeated retrieval and responses where safe. Model routing by task: smaller models for classification and summarisation, larger ones only where evaluation shows they are needed. Platform team of about ten.",
+        "Start with an assistant over firm-wide knowledge every employee can already read, while permission-aware retrieval is built and tested. Then onboard engagement documents for a pilot practice with heavy testing. Open the SDK to product teams with the gateway as the paved road. Success measures: weekly active users, answer groundedness score, permission-test pass rate, cost per active user."
+      ],
+      "pitfalls": [
+        "Indexing everything with a service account and filtering after generation",
+        "Assuming provider data-use terms without checking the contract",
+        "No evaluation harness, so model changes are judged by anecdote",
+        "Permission sync failures failing open",
+        "Letting every team call providers directly and losing spend visibility"
+      ],
+      "brownfieldConstraints": [
+        {
+          "id": "bf-dms",
+          "type": "legacy-dependency",
+          "statement": "Engagement documents live in a document management system whose permission API is rate-limited and cannot be upgraded this year.",
+          "negotiable": false,
+          "horizonMonths": 12,
+          "owner": "Knowledge management"
+        },
+        {
+          "id": "bf-commit",
+          "type": "contractual-lock-in",
+          "statement": "An enterprise agreement commits the firm to one model provider's minimum spend for the next 20 months.",
+          "negotiable": false,
+          "horizonMonths": 20,
+          "owner": "Procurement"
+        },
+        {
+          "id": "bf-skills",
+          "type": "skill-gap",
+          "statement": "No in-house team has run retrieval or evaluation pipelines in production.",
+          "negotiable": true,
+          "horizonMonths": 6,
+          "owner": "Data science"
+        }
+      ]
+    },
+    {
+      "id": "arch-dr-core-banking-adjacent",
+      "title": "Disaster recovery for payment-adjacent services",
+      "persona": "platform",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "disaster recovery",
+        "rto",
+        "rpo",
+        "resilience",
+        "regulation",
+        "brownfield"
+      ],
+      "scenario": "A bank runs 40 cloud-hosted services adjacent to its core ledger: customer notifications, card controls, fraud scoring and statements. A regulator expects defined impact tolerances for important business services and evidence they can be met in severe but plausible scenarios.",
+      "constraints": [
+        "Card controls must recover within 15 minutes",
+        "Fraud scoring degraded mode acceptable for two hours",
+        "Evidence of testing for the regulator",
+        "Dependencies on the on-premises ledger",
+        "Budget increase capped at 30%"
+      ],
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "Impact tolerances and scenarios",
+          "weight": 16,
+          "sections": [
+            0
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "Recovery architecture",
+          "weight": 16,
+          "sections": [
+            1,
+            2
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "Security during recovery",
+          "weight": 8,
+          "sections": [
+            3
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "RTO/RPO justification and testing",
+          "weight": 24,
+          "sections": [
+            4
+          ]
+        },
+        {
+          "id": "r5",
+          "label": "Cost within cap",
+          "weight": 8,
+          "sections": [
+            5
+          ]
+        },
+        {
+          "id": "r6",
+          "label": "Implementation plan",
+          "weight": 8,
+          "sections": [
+            6
+          ]
+        },
+        {
+          "id": "r-bf",
+          "label": "Brownfield fit: works within the stated legacy, contractual, M&A and skills constraints",
+          "weight": 20,
+          "sections": [
+            1,
+            2,
+            6
+          ],
+          "kind": "brownfield-fit"
+        }
+      ],
+      "modelAnswer": [
+        "Start from important business services, not systems: card controls (block a lost card) has a tight tolerance; fraud scoring can degrade to rules for a period; notifications and statements tolerate hours. Severe but plausible scenarios: region loss, provider control-plane failure, corrupted deployment, ransomware. Assumptions: the on-premises ledger has its own resilience; tolerance values are confirmed with business owners.",
+        "Card controls: active in two regions with a replicated state store and health-based routing. Fraud scoring: warm standby with a rules-only degraded mode that runs locally if the model service is unavailable. Notifications and statements: pilot light with infrastructure as code and data backups. Every tier has immutable backups in a separate account.",
+        "Spending is concentrated on card controls because its tolerance justifies active-active; degraded modes buy tolerance cheaply for fraud scoring. A uniform DR tier for all 40 services would exceed the budget cap and still leave card controls under-protected. The trade-off is three patterns to operate and test.",
+        "Recovery roles are separate from production roles and protected by phishing-resistant MFA. Backups are retention-locked and administered separately. Failover must not bypass fraud or authentication controls; degraded modes are reviewed by security.",
+        "Card controls: RTO under 15 minutes justified by active-active with automated health checks; RPO near zero via synchronous-enough replication within the tolerance. Fraud scoring: RTO two hours with degraded mode immediately. Evidence: quarterly failover tests under production-like load, recorded with timings, and an annual scenario test including ransomware recovery from immutable backups.",
+        "Active-active for one critical service, warm standby for a few, pilot light for the rest keeps the increase inside the 30% cap. Unit cost per protected service tracked. Test costs are budgeted explicitly.",
+        "First map each important business service to its systems and dependencies, including the ledger. Implement card controls first, then fraud degraded mode, then backups and pilot light for the rest. Report test evidence to the risk committee quarterly."
+      ],
+      "pitfalls": [
+        "Setting RTOs per system without mapping business services",
+        "Ignoring the dependency on the on-premises ledger",
+        "Failover paths that skip security controls",
+        "Untested DR claimed in regulatory submissions",
+        "Same DR tier for everything"
+      ],
+      "brownfieldConstraints": [
+        {
+          "id": "bf-ledger",
+          "type": "legacy-dependency",
+          "statement": "The on-premises ledger has one data centre and its own four-hour recovery target, which no cloud design can shorten.",
+          "negotiable": false,
+          "horizonMonths": null,
+          "owner": "Core banking"
+        },
+        {
+          "id": "bf-hsm",
+          "type": "legacy-dependency",
+          "statement": "Card controls depend on payment hardware security modules in two on-premises sites only.",
+          "negotiable": false,
+          "horizonMonths": 24,
+          "owner": "Payments"
+        },
+        {
+          "id": "bf-ops",
+          "type": "skill-gap",
+          "statement": "The operations team has never run a regional failover outside a planned test.",
+          "negotiable": true,
+          "horizonMonths": 6,
+          "owner": "Operations"
+        }
+      ]
+    },
+    {
+      "id": "arch-finops-platform",
+      "title": "FinOps operating model and cost platform",
+      "persona": "strategy",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "finops",
+        "unit economics",
+        "showback",
+        "chargeback",
+        "brownfield"
+      ],
+      "scenario": "A SaaS company spends heavily on two clouds plus several SaaS data tools. Gross margin is under pressure. Engineering teams do not see their costs; finance sees only invoices. The CFO wants unit economics per customer segment within two quarters.",
+      "constraints": [
+        "Cost per customer segment within two quarters",
+        "Tagging coverage currently 55%",
+        "Shared infrastructure is half the bill",
+        "No new headcount beyond three FinOps analysts",
+        "Engineering must own optimisation"
+      ],
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "Framing of the margin problem",
+          "weight": 12,
+          "sections": [
+            0
+          ]
+        },
+        {
+          "id": "r2",
+          "label": "Allocation and data architecture",
+          "weight": 20,
+          "sections": [
+            1,
+            2
+          ]
+        },
+        {
+          "id": "r3",
+          "label": "Controls and governance",
+          "weight": 8,
+          "sections": [
+            3
+          ]
+        },
+        {
+          "id": "r4",
+          "label": "Anomaly and forecasting",
+          "weight": 12,
+          "sections": [
+            4
+          ]
+        },
+        {
+          "id": "r5",
+          "label": "Operating model",
+          "weight": 20,
+          "sections": [
+            5
+          ]
+        },
+        {
+          "id": "r6",
+          "label": "Rollout",
+          "weight": 8,
+          "sections": [
+            6
+          ]
+        },
+        {
+          "id": "r-bf",
+          "label": "Brownfield fit: works within the stated legacy, contractual, M&A and skills constraints",
+          "weight": 20,
+          "sections": [
+            1,
+            2,
+            6
+          ],
+          "kind": "brownfield-fit"
+        }
+      ],
+      "modelAnswer": [
+        "The question is margin per customer segment, which needs cost allocated to products and then to customers. Tagging gaps and shared infrastructure are the obstacles. Assumptions: billing exports are available from both clouds; product usage telemetry can attribute usage to customers.",
+        "Billing exports land in the data platform, normalised to a common schema. Allocation rules apply tags first, then account-level ownership, then usage-based splitting of shared infrastructure (for example by requests or storage per tenant). Unit metrics join cost with product telemetry. Dashboards per team, per product and per segment.",
+        "Usage-based allocation of shared costs is chosen over flat splits because flat splits hide the customers that drive cost. Allocation rules are versioned so finance can reproduce past numbers. Precision is good enough when decisions do not change; perfect allocation is not the goal.",
+        "Tag policies enforced at resource creation for new resources; a backlog burn-down for old ones. Budgets and alerts per team. Commitment purchasing stays central. Any rule change is reviewed by finance and engineering.",
+        "Anomaly detection on daily cost per team and per unit metric, routed to the owning team with a 24-hour response expectation. Forecasts by team feed the quarterly plan. Every anomaly closes with a one-line narrative: cause, expected or not, action.",
+        "Three analysts run the platform and coach teams; engineering teams own optimisation through a monthly cost review with a named owner per product. Leadership reviews unit cost trends quarterly. Optimisation wins are celebrated, not just savings targets.",
+        "Month one: billing pipeline and account-level allocation. Month two: unit metrics for the largest product. Quarter two: shared-cost allocation and segment margins. Success measures: allocation coverage, cost per customer by segment, anomaly response time."
+      ],
+      "pitfalls": [
+        "Waiting for 100% tagging before showing anyone numbers",
+        "Flat splitting of shared costs",
+        "FinOps team doing the optimisation instead of engineering",
+        "Savings targets without unit metrics",
+        "Allocation rules that cannot be reproduced"
+      ],
+      "brownfieldConstraints": [
+        {
+          "id": "bf-erp",
+          "type": "legacy-dependency",
+          "statement": "The finance ERP accepts cost allocations by cost centre only, once a month.",
+          "negotiable": false,
+          "horizonMonths": 12,
+          "owner": "Finance systems"
+        },
+        {
+          "id": "bf-shared",
+          "type": "legacy-dependency",
+          "statement": "Half the bill sits in shared accounts created before tagging standards existed.",
+          "negotiable": true,
+          "horizonMonths": null,
+          "owner": "Cloud team"
+        },
+        {
+          "id": "bf-saas",
+          "type": "contractual-lock-in",
+          "statement": "SaaS data tools bill on enterprise contracts with no usage export until they renew.",
+          "negotiable": true,
+          "horizonMonths": 10,
+          "owner": "Procurement"
+        }
+      ]
+    },
+    {
+      "id": "arch-post-merger-identity",
+      "title": "Identity and access after an acquisition, without a big-bang migration",
+      "persona": "security",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "identity",
+        "m&a",
+        "zero trust",
+        "brownfield"
+      ],
+      "scenario": "A 9,000-person company acquired a 2,500-person competitor. Each runs its own identity provider, directory and cloud organisation. The board wants shared tooling and cross-company collaboration within two quarters. The acquired company is under a transitional services agreement with its former parent for email and endpoint management for 12 more months.",
+      "constraints": [
+        "Cross-company access to 30 shared applications within two quarters",
+        "Phishing-resistant MFA for all privileged access",
+        "One audit trail for access decisions across both companies",
+        "No user-visible sign-in outage during the transition"
+      ],
+      "brownfieldConstraints": [
+        {
+          "id": "bf-tsa",
+          "type": "m-and-a",
+          "statement": "Endpoint management and email for the acquired company stay with the former parent under a transitional services agreement for 12 months.",
+          "negotiable": false,
+          "horizonMonths": 12,
+          "owner": "Integration office"
+        },
+        {
+          "id": "bf-ad",
+          "type": "legacy-dependency",
+          "statement": "The acquired company's manufacturing systems authenticate against an on-premises directory that cannot be decommissioned until a plant system upgrade in 18 months.",
+          "negotiable": false,
+          "horizonMonths": 18,
+          "owner": "Plant IT"
+        },
+        {
+          "id": "bf-team",
+          "type": "skill-gap",
+          "statement": "The acquired IT team is six people with no experience of the acquirer's identity provider.",
+          "negotiable": true,
+          "horizonMonths": 6,
+          "owner": "IT operations"
+        }
+      ],
+      "rubric": [
+        {
+          "id": "r1",
+          "label": "Framing of integration goals and constraints",
+          "weight": 10,
+          "sections": [
+            0
+          ],
+          "kind": "framing"
+        },
+        {
+          "id": "r2",
+          "label": "Identity architecture during and after transition",
+          "weight": 25,
+          "sections": [
+            1,
+            2
+          ],
+          "kind": "design"
+        },
+        {
+          "id": "r3",
+          "label": "Brownfield fit: works within the TSA, plant directory and team skills",
+          "weight": 25,
+          "sections": [
+            1,
+            2,
+            6
+          ],
+          "kind": "brownfield-fit"
+        },
+        {
+          "id": "r4",
+          "label": "Access controls, MFA and audit",
+          "weight": 20,
+          "sections": [
+            3
+          ],
+          "kind": "security"
+        },
+        {
+          "id": "r5",
+          "label": "Availability of sign-in paths",
+          "weight": 10,
+          "sections": [
+            4
+          ],
+          "kind": "reliability"
+        },
+        {
+          "id": "r6",
+          "label": "Cost, operations and sequencing",
+          "weight": 10,
+          "sections": [
+            5,
+            6
+          ],
+          "kind": "operations"
+        }
+      ],
+      "modelAnswer": [
+        "The goal is collaboration and one audit trail fast, not one directory fast. Three constraints rule out a big-bang migration: the TSA keeps endpoints and email with the former parent for a year, the plant directory must live for 18 months, and the acquired IT team does not yet know the acquirer's identity provider. Assumptions: both identity providers support standards-based federation; the TSA permits federation with the acquirer.",
+        "Phase 1 federates the two identity providers so acquired staff sign in to the 30 shared applications with their existing accounts, with the acquirer's provider as the policy point for shared apps. Phase 2 provisions acquired users into the acquirer's provider as the authoritative source once the TSA ends, keeping a sync to the plant directory. Phase 3 retires the acquired company's cloud directory after the plant upgrade.",
+        "Federation first trades a period of running two identity systems for zero sign-in disruption and no dependency on the former parent's cooperation for endpoints. The alternative, migrating all accounts in two quarters, would collide with the TSA and the plant directory and put a six-person team through an unfamiliar cutover. The cost accepted is duplicated licensing for about a year.",
+        "Shared applications enforce the acquirer's conditional access, including phishing-resistant MFA for privileged roles in both companies from day one. Access decisions from both providers stream to one log platform for a single audit trail. Guest and federated accounts carry expiry and owner attributes. Framework mappings for these controls are left for verification rather than asserted.",
+        "Each provider remains the fallback for its own users during transition; federation failure degrades shared-app access but not each company's own systems. Break-glass accounts exist per provider with tested procedures. Plant systems keep authenticating locally throughout.",
+        "Duplicated identity licensing for roughly 12 months is the main cost, offset by avoiding a rushed migration. The acquired team is paired with the acquirer's identity engineers for the first six months, with runbooks written jointly.",
+        "Quarter 1: federation and MFA for privileged users. Quarter 2: the 30 shared apps and the unified audit trail. Month 12: provisioning cutover at TSA exit. Month 18 onward: plant directory retirement after the upgrade. Success measures: shared apps reachable by both companies, privileged accounts on phishing-resistant MFA, and audit-trail coverage."
+      ],
+      "pitfalls": [
+        "Planning a full directory migration that collides with the TSA",
+        "Forgetting the plant systems that still need the old directory",
+        "Assuming the acquired team can run the acquirer's identity provider on day one",
+        "Two audit trails that never merge",
+        "Federated guest accounts without expiry"
+      ]
+    }
+  ]
+}

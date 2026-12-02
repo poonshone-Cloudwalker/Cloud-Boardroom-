@@ -1,0 +1,16 @@
+{
+  "name": "cloud-boardroom",
+  "version": "1.0.0",
+  "description": "Offline, local-only decision-and-artifact workspace for principal cloud architects, platform leaders and CISOs. Sibling of CloudWalker.",
+  "private": true,
+  "scripts": {
+    "build": "node build.js",
+    "test": "node tests/run.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.50.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

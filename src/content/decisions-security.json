@@ -1,0 +1,544 @@
+{
+  "decisions": [
+    {
+      "id": "sec-risk-acceptance-legacy-tls",
+      "title": "Accept the risk of a legacy TLS endpoint for a partner?",
+      "persona": "security",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "risk acceptance",
+        "tls",
+        "partner",
+        "exception",
+        "brownfield"
+      ],
+      "context": "A payments partner can only connect using an outdated TLS version until their upgrade in seven months. The partner brings 8% of revenue. Policy forbids the old version. The business asks the CISO to sign a risk acceptance. The endpoint could be isolated behind a dedicated gateway with restricted source addresses.",
+      "options": [
+        {
+          "id": "a",
+          "name": "Refuse",
+          "summary": "Hold the policy; the partner connects when they upgrade.",
+          "violates": [
+            "bf-partner"
+          ]
+        },
+        {
+          "id": "b",
+          "name": "Time-boxed acceptance with compensating controls",
+          "summary": "Dedicated isolated endpoint, allow-listed sources, extra monitoring, expiry at seven months, named owner.",
+          "violates": []
+        },
+        {
+          "id": "c",
+          "name": "Open-ended exception",
+          "summary": "Allow the old version on the main endpoint until the partner upgrades.",
+          "violates": [
+            "bf-lb"
+          ]
+        }
+      ],
+      "criteria": [
+        {
+          "id": "c1",
+          "name": "Residual risk",
+          "weight": 35
+        },
+        {
+          "id": "c2",
+          "name": "Revenue protection",
+          "weight": 25
+        },
+        {
+          "id": "c3",
+          "name": "Policy integrity",
+          "weight": 25
+        },
+        {
+          "id": "c4",
+          "name": "Operational cost",
+          "weight": 15
+        }
+      ],
+      "modelJustification": "Option B. A risk acceptance is defensible when the risk is bounded in scope and time, compensated, owned and visible. Isolating the endpoint confines the weaker protocol to one partner's traffic; expiry and a named owner stop it becoming permanent. Refusing protects the policy at a disproportionate revenue cost; option C spreads the weakness to all traffic. What would change the answer: the partner's upgrade date slipping, or threat intelligence showing active exploitation of the protocol.",
+      "preMortem": "The partner's upgrade slipped twice and the acceptance was renewed by email without review. Failure mode: renewal without re-approval at the original level.",
+      "revisitTrigger": {
+        "type": "date",
+        "suggestion": "Acceptance expiry date, and a 30-day pre-expiry check with the partner."
+      },
+      "brownfieldConstraints": [
+        {
+          "id": "bf-partner",
+          "type": "contractual-lock-in",
+          "statement": "The partner agreement guarantees connectivity on existing terms until the partner's platform upgrade, planned in seven months.",
+          "negotiable": false,
+          "horizonMonths": 7,
+          "owner": "Partnerships"
+        },
+        {
+          "id": "bf-lb",
+          "type": "legacy-dependency",
+          "statement": "The shared ingress load balancer cannot hold a per-listener TLS policy, so any exception on it applies to all traffic.",
+          "negotiable": false,
+          "horizonMonths": 12,
+          "owner": "Network"
+        }
+      ],
+      "optionCount": 3,
+      "criteriaCount": 4,
+      "rubricNotes": {
+        "brownfieldFit": "A strong answer honours the partner agreement and isolates the weak protocol on a separate endpoint, because the shared load balancer cannot scope the exception."
+      }
+    },
+    {
+      "id": "sec-zero-trust-vpn",
+      "title": "Replace the VPN with identity-aware access?",
+      "persona": "security",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "zero trust",
+        "vpn",
+        "identity",
+        "access",
+        "brownfield"
+      ],
+      "context": "Remote staff use a VPN that grants broad network access once connected. A recent phishing test showed credentials could be harvested. The security team proposes an identity-aware proxy that grants per-application access based on identity and device posture. Some legacy thick-client applications need raw network access.",
+      "options": [
+        {
+          "id": "a",
+          "name": "Full replacement in two quarters",
+          "summary": "Move all applications behind the proxy and retire the VPN.",
+          "violates": [
+            "bf-thick",
+            "bf-vpn"
+          ]
+        },
+        {
+          "id": "b",
+          "name": "Proxy for web apps, segmented VPN for legacy",
+          "summary": "Web apps behind the proxy; VPN restricted to legacy app segments with phishing-resistant MFA.",
+          "violates": []
+        },
+        {
+          "id": "c",
+          "name": "Harden the VPN",
+          "summary": "Phishing-resistant MFA and device checks on the existing VPN.",
+          "violates": []
+        }
+      ],
+      "criteria": [
+        {
+          "id": "c1",
+          "name": "Lateral movement risk",
+          "weight": 35
+        },
+        {
+          "id": "c2",
+          "name": "User disruption",
+          "weight": 20
+        },
+        {
+          "id": "c3",
+          "name": "Time to risk reduction",
+          "weight": 25
+        },
+        {
+          "id": "c4",
+          "name": "Cost",
+          "weight": 20
+        }
+      ],
+      "modelJustification": "Option B. It cuts the broad network access that makes harvested credentials dangerous for the majority of applications quickly, while being honest that legacy thick clients need a different control. Phishing-resistant MFA on the residual VPN addresses the immediate credential risk. What would change the answer: if legacy apps are a large share of usage, hardening the VPN first (C) reduces risk sooner.",
+      "preMortem": "The residual VPN kept growing as teams moved apps back to it to avoid proxy onboarding. Failure mode: no governance on what may use the VPN.",
+      "revisitTrigger": {
+        "type": "metric",
+        "suggestion": "Number of applications reachable only via the VPN; should fall every quarter."
+      },
+      "brownfieldConstraints": [
+        {
+          "id": "bf-thick",
+          "type": "legacy-dependency",
+          "statement": "Forty thick-client applications, including plant scheduling, need raw network access and have no replacement planned for two years.",
+          "negotiable": false,
+          "horizonMonths": 24,
+          "owner": "Operations"
+        },
+        {
+          "id": "bf-vpn",
+          "type": "contractual-lock-in",
+          "statement": "The VPN appliance contract runs 16 more months with no early-termination right.",
+          "negotiable": false,
+          "horizonMonths": 16,
+          "owner": "Procurement"
+        },
+        {
+          "id": "bf-desk",
+          "type": "skill-gap",
+          "statement": "The service desk has no runbooks or training for device-posture failures.",
+          "negotiable": true,
+          "horizonMonths": 3,
+          "owner": "Service desk"
+        }
+      ],
+      "optionCount": 3,
+      "criteriaCount": 4,
+      "rubricNotes": {
+        "brownfieldFit": "A strong answer keeps a controlled path for the forty thick clients, uses the VPN contract term rather than paying twice, and prepares the service desk before posture checks block users."
+      }
+    },
+    {
+      "id": "sec-secrets-management",
+      "title": "Centralise secrets management",
+      "persona": "security",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "secrets",
+        "credentials",
+        "rotation",
+        "identity",
+        "brownfield"
+      ],
+      "context": "A code scan found 300 credentials in repositories. Secrets are stored in environment files, CI variables and two different vaults. Rotation is rare. The security team wants one secrets platform. Some workloads could use cloud workload identity and need no static secret at all.",
+      "options": [
+        {
+          "id": "a",
+          "name": "One central vault for everything",
+          "summary": "Migrate every secret to a single vault with rotation.",
+          "violates": [
+            "bf-vault"
+          ]
+        },
+        {
+          "id": "b",
+          "name": "Eliminate first, then vault the rest",
+          "summary": "Replace static credentials with workload identity where possible; vault and rotate what remains; scan to prevent new leaks.",
+          "violates": []
+        },
+        {
+          "id": "c",
+          "name": "Rotate leaked secrets only",
+          "summary": "Rotate the 300 found and add pre-commit scanning.",
+          "violates": []
+        }
+      ],
+      "criteria": [
+        {
+          "id": "c1",
+          "name": "Credential exposure reduction",
+          "weight": 40
+        },
+        {
+          "id": "c2",
+          "name": "Engineering effort",
+          "weight": 20
+        },
+        {
+          "id": "c3",
+          "name": "Operational resilience",
+          "weight": 20
+        },
+        {
+          "id": "c4",
+          "name": "Auditability",
+          "weight": 20
+        }
+      ],
+      "modelJustification": "Option B, with the 300 leaked credentials rotated immediately whatever else is chosen. The safest secret is one that does not exist; workload identity removes whole classes of credential. A vault then handles what must remain, and scanning stops the leak rate. Rotating only the found secrets leaves the cause in place. What would change the answer: if workload identity is unavailable for most runtimes, a central vault becomes the main lever.",
+      "preMortem": "The vault became a single point of failure; an outage stopped all deployments. Failure mode: no high-availability design or cached-credential strategy.",
+      "revisitTrigger": {
+        "type": "metric",
+        "suggestion": "Static credentials detected in new commits per month; should trend to zero."
+      },
+      "brownfieldConstraints": [
+        {
+          "id": "bf-runtime",
+          "type": "legacy-dependency",
+          "statement": "Half the workloads run on an older runtime platform that cannot use workload identity until its replacement in 18 months.",
+          "negotiable": false,
+          "horizonMonths": 18,
+          "owner": "Platform"
+        },
+        {
+          "id": "bf-vault",
+          "type": "m-and-a",
+          "statement": "One of the two existing vaults belongs to an acquired unit with its own CI, not yet integrated.",
+          "negotiable": true,
+          "horizonMonths": 12,
+          "owner": "Integration office"
+        }
+      ],
+      "optionCount": 3,
+      "criteriaCount": 4,
+      "rubricNotes": {
+        "brownfieldFit": "A strong answer applies workload identity only where the runtime supports it, vaults the rest, and integrates the acquired unit's vault on its own timeline."
+      }
+    },
+    {
+      "id": "sec-ransomware-backups",
+      "title": "Immutable backups across the estate?",
+      "persona": "security",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "ransomware",
+        "backup",
+        "immutability",
+        "recovery",
+        "brownfield"
+      ],
+      "context": "A peer company was hit by ransomware that also deleted cloud backups using compromised admin credentials. Your backups are in the same accounts as production and administered by the same roles. Immutable, separately administered backups would add storage and process cost.",
+      "options": [
+        {
+          "id": "a",
+          "name": "Immutable backups for everything",
+          "summary": "Separate backup account, separate admins, retention locks on all data.",
+          "violates": [
+            "bf-erp"
+          ]
+        },
+        {
+          "id": "b",
+          "name": "Immutable for tier-1 data, logically separated for the rest",
+          "summary": "Retention-locked, separately administered copies for critical data; separate account but no lock for the rest.",
+          "violates": []
+        },
+        {
+          "id": "c",
+          "name": "Tighter IAM on existing backups",
+          "summary": "Restrict deletion permissions in the current accounts.",
+          "violates": []
+        }
+      ],
+      "criteria": [
+        {
+          "id": "c1",
+          "name": "Recoverability after compromise",
+          "weight": 40
+        },
+        {
+          "id": "c2",
+          "name": "Cost",
+          "weight": 25
+        },
+        {
+          "id": "c3",
+          "name": "Operational complexity",
+          "weight": 20
+        },
+        {
+          "id": "c4",
+          "name": "Recovery testing",
+          "weight": 15
+        }
+      ],
+      "modelJustification": "Option B. The scenario's lesson is that backups administered by the same identities as production are not a recovery path after an admin compromise. Separate administration plus retention locks on the data you cannot lose restores that path; lighter separation for the rest balances cost. A recovery test is part of the decision, not a follow-up. What would change the answer: if tier-1 data is most of the estate by volume, cost converges and A becomes simpler.",
+      "preMortem": "Immutable backups existed, but restoring 50 TB took nine days because nobody had tested restore throughput. Failure mode: proving backups exist, not that they restore in time.",
+      "revisitTrigger": {
+        "type": "date",
+        "suggestion": "Quarterly restore test of a tier-1 system from the immutable copy."
+      },
+      "brownfieldConstraints": [
+        {
+          "id": "bf-licence",
+          "type": "contractual-lock-in",
+          "statement": "Backups run on a third-party product licensed per protected terabyte until renewal in 11 months; a second copy doubles the licence count.",
+          "negotiable": true,
+          "horizonMonths": 11,
+          "owner": "Procurement"
+        },
+        {
+          "id": "bf-erp",
+          "type": "legacy-dependency",
+          "statement": "The ERP database can only be backed up by its vendor-supported tool, which cannot write to retention-locked storage.",
+          "negotiable": false,
+          "horizonMonths": null,
+          "owner": "ERP team"
+        }
+      ],
+      "optionCount": 3,
+      "criteriaCount": 4,
+      "rubricNotes": {
+        "brownfieldFit": "A strong answer prices the second copy against the licence model and finds another immutability path for the ERP, whose tool cannot write to locked storage."
+      }
+    },
+    {
+      "id": "sec-third-party-saas",
+      "title": "Approve a SaaS vendor with a weak security questionnaire?",
+      "persona": "security",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "third-party risk",
+        "saas",
+        "vendor",
+        "supply chain",
+        "brownfield"
+      ],
+      "context": "Marketing wants a fast-growing SaaS analytics tool. The vendor's questionnaire shows no independent security attestation yet, though they claim one is in progress. The tool would receive customer email addresses and behavioural data. Marketing says competitors already use it.",
+      "options": [
+        {
+          "id": "a",
+          "name": "Reject until attested",
+          "summary": "Wait for an independent attestation.",
+          "violates": [
+            "bf-signed"
+          ]
+        },
+        {
+          "id": "b",
+          "name": "Approve with data minimisation and contract terms",
+          "summary": "Pseudonymised identifiers only, deletion and breach-notification clauses, review at attestation.",
+          "violates": []
+        },
+        {
+          "id": "c",
+          "name": "Approve as requested",
+          "summary": "Accept the vendor's statements.",
+          "violates": []
+        }
+      ],
+      "criteria": [
+        {
+          "id": "c1",
+          "name": "Data exposure",
+          "weight": 35
+        },
+        {
+          "id": "c2",
+          "name": "Business value",
+          "weight": 25
+        },
+        {
+          "id": "c3",
+          "name": "Contractual protection",
+          "weight": 20
+        },
+        {
+          "id": "c4",
+          "name": "Precedent",
+          "weight": 20
+        }
+      ],
+      "modelJustification": "Option B. The risk is driven by what data the vendor receives; pseudonymised identifiers cut the impact of a vendor breach sharply while preserving most analytics value. Contract terms and a review at attestation make the acceptance conditional, not permanent. What would change the answer: if the analytics cannot work without directly identifying data, reject until attested.",
+      "preMortem": "Marketing later uploaded raw email lists through the vendor's import feature. Failure mode: minimisation agreed in principle but not enforced technically.",
+      "revisitTrigger": {
+        "type": "event",
+        "suggestion": "Vendor attestation published, or the vendor's scope of data changes."
+      },
+      "brownfieldConstraints": [
+        {
+          "id": "bf-signed",
+          "type": "contractual-lock-in",
+          "statement": "Marketing signed a 12-month order form with the vendor last week, before the security review.",
+          "negotiable": true,
+          "horizonMonths": 12,
+          "owner": "Marketing"
+        },
+        {
+          "id": "bf-cdp",
+          "type": "legacy-dependency",
+          "statement": "The customer data platform can only export identified records; pseudonymised exports need a change scheduled for next quarter.",
+          "negotiable": true,
+          "horizonMonths": 3,
+          "owner": "Marketing technology"
+        }
+      ],
+      "optionCount": 3,
+      "criteriaCount": 4,
+      "rubricNotes": {
+        "brownfieldFit": "A strong answer deals with the order form already signed and sequences data sharing behind the pseudonymised export change instead of assuming minimisation exists today."
+      }
+    },
+    {
+      "id": "sec-mfa-phishing-resistant",
+      "title": "Require phishing-resistant MFA for all staff?",
+      "persona": "security",
+      "origin": "synthetic-case",
+      "reviewStatus": "draft",
+      "tags": [
+        "mfa",
+        "identity",
+        "phishing",
+        "passkeys",
+        "brownfield"
+      ],
+      "context": "Staff use push-notification MFA. Attackers have used push-fatigue attacks against peers. Phishing-resistant methods (security keys or platform passkeys) would require hardware for some staff and changes to legacy applications that only support older authentication.",
+      "options": [
+        {
+          "id": "a",
+          "name": "All staff, one quarter",
+          "summary": "Issue keys and enforce for everyone.",
+          "violates": [
+            "bf-legacy",
+            "bf-floor"
+          ]
+        },
+        {
+          "id": "b",
+          "name": "Admins and high-risk roles first",
+          "summary": "Enforce for privileged and finance roles now; number matching for others; full rollout over three quarters.",
+          "violates": []
+        },
+        {
+          "id": "c",
+          "name": "Number matching for all",
+          "summary": "Harden push MFA; defer phishing-resistant methods.",
+          "violates": []
+        }
+      ],
+      "criteria": [
+        {
+          "id": "c1",
+          "name": "Account takeover risk",
+          "weight": 40
+        },
+        {
+          "id": "c2",
+          "name": "User disruption",
+          "weight": 20
+        },
+        {
+          "id": "c3",
+          "name": "Cost",
+          "weight": 15
+        },
+        {
+          "id": "c4",
+          "name": "Legacy compatibility",
+          "weight": 25
+        }
+      ],
+      "modelJustification": "Option B. Concentrating phishing-resistant MFA on the accounts whose compromise causes the most damage gives most of the risk reduction quickly, while number matching closes the push-fatigue attack for everyone else meanwhile. The staged rollout gives time to fix legacy applications. What would change the answer: a successful push-fatigue compromise of any non-privileged account, which would justify accelerating to all staff.",
+      "preMortem": "Legacy apps kept a password-only fallback path, which attackers used. Failure mode: strong MFA with an unprotected fallback.",
+      "revisitTrigger": {
+        "type": "metric",
+        "suggestion": "Share of sign-ins using phishing-resistant methods; and any fallback-path authentications."
+      },
+      "brownfieldConstraints": [
+        {
+          "id": "bf-legacy",
+          "type": "legacy-dependency",
+          "statement": "Twelve legacy applications support only password plus one-time code and will not be upgraded for 15 months.",
+          "negotiable": false,
+          "horizonMonths": 15,
+          "owner": "Applications"
+        },
+        {
+          "id": "bf-floor",
+          "type": "legacy-dependency",
+          "statement": "Warehouse staff use shared kiosks and are not allowed personal phones on the floor.",
+          "negotiable": false,
+          "horizonMonths": null,
+          "owner": "Operations"
+        }
+      ],
+      "optionCount": 3,
+      "criteriaCount": 4,
+      "rubricNotes": {
+        "brownfieldFit": "A strong answer plans around the twelve legacy applications and the shared warehouse kiosks rather than assuming every user has a personal device and modern authentication."
+      }
+    }
+  ]
+}

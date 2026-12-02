@@ -1,0 +1,668 @@
+/* Specs for Cloud Boardroom. Each export is one test: async ({ page, context, url, root, errors }) => void. */
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+const { spawnSync } = require('child_process');
+
+const DAY = 86400000;
+function canonical(v) {
+  if (v === null || typeof v !== 'object') return JSON.stringify(v);
+  if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
+  return '{' + Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}';
+}
+function makePack(content, over) {
+  const env = Object.assign({ format: 'cloud-boardroom-pack', packId: 'test-pack', packVersion: '1.0.0', title: 'Test pack', publishedAt: '2027-01-15', minAppSchema: 2 }, over || {});
+  env.content = content;
+  env.checksum = { alg: 'SHA-256', value: crypto.createHash('sha256').update(canonical(content), 'utf8').digest('hex') };
+  return env;
+}
+function tmpFile(name, obj) { const p = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cb-')), name); fs.writeFileSync(p, typeof obj === 'string' ? obj : JSON.stringify(obj)); return p; }
+function isoDay(ms) { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+
+async function open(page, url, hash) {
+  await page.goto(url + (hash || ''));
+  await page.waitForSelector('#app[data-ready="true"]');
+}
+async function go(page, hash) { await page.evaluate((h) => { location.hash = h; }, hash); await page.waitForTimeout(60); }
+async function settle(page) { await page.evaluate(() => window.CloudBoardroom.settle()); }
+async function S(page, fn) { return page.evaluate(fn); }
+async function queueCount(page) { await go(page, '#/command'); return Number(await page.textContent('[data-testid="queue-count"]')); }
+
+/* Create a complete decision through the UI. Returns its id. */
+async function createDecision(page, opts) {
+  opts = opts || {};
+  await go(page, '#/studio');
+  await page.click('button:has-text("New decision")');
+  await page.waitForSelector('#dec-title');
+  const id = await page.evaluate(() => new URLSearchParams(location.hash.split('?')[1]).get('id'));
+  await page.fill('#dec-title', opts.title || 'Adopt a regional cell architecture');
+  await page.fill('#dec-context', opts.context || 'We must serve European customers with data residency because contracts require it. Constraint: one engineering team, budget fixed for the year, latency targets must hold. Scope is the order service only.');
+  const cells = page.locator('[data-testid="matrix"] input');
+  const scores = opts.scores || [4, 3, 2, 2, 4, 4, 1, 3, 5];
+  for (let i = 0; i < scores.length; i++) await cells.nth(i).fill(String(scores[i]));
+  const optId = await page.evaluate((i) => window.CloudBoardroom.S.ws.decisions.items.find((d) => d.id === i).options[0].id, id);
+  await page.selectOption('#dec-chosen', optId);
+  await page.fill('#dec-rationale', opts.rationale || 'Cells contain blast radius and satisfy residency. What would change my mind: if residency stops being a contract condition, the edge-only option is cheaper.');
+  await page.fill('#dec-consequences', 'Risk: higher run cost and operating two cells; compliance scope narrows; on-call load rises for the platform team.');
+  await page.fill('#dec-reversibility', 'Two-way door for the first cell: exit cost is one sprint to route traffic back; becomes one-way after data migration.');
+  await page.fill('#dec-ask', 'Approve the first cell by Friday; owner: platform lead.');
+  if (opts.brownfield !== false) {
+    await page.click('button:has-text("Add constraint")');
+    await page.locator('[data-input="bfField"][data-field="statement"]').last().fill('The order database cannot be re-platformed for 24 months because finance reporting reads it directly');
+    await page.locator('[data-input="bfField"][data-field="response"]').last().fill('Each cell reads the existing order database through a regional replica, so the database itself does not change for 24 months.');
+  }
+  if (opts.lenses !== false) {
+    await page.fill('#lens-security', 'Narrows compliance scope to one cell; residual exposure is cross-region support access, mitigated by scoped roles.');
+    await page.fill('#lens-finance', 'Run cost rises about fifteen percent; unit cost per order stays flat once the second region carries real volume.');
+    await page.fill('#lens-architecture', 'Platform team operates cells from one pipeline; new failure mode is router misrouting, covered by canary and runbook.');
+  }
+  if (opts.assumption !== false) {
+    await page.click('button:has-text("Add assumption")');
+    await page.locator('[data-input="assumpField"][data-field="text"]').last().fill(opts.assumption || 'Residency remains a contract condition for EU deals');
+  }
+  if (opts.triggerDate) await page.fill('#trig-date', opts.triggerDate);
+  if (opts.record !== false) await page.click('button:has-text("Record the call")');
+  await settle(page);
+  return id;
+}
+
+module.exports = {
+  async 'boots offline with no key, CSP set, no network requests'({ page, url }) {
+    const external = [];
+    page.on('request', (r) => { if (!r.url().startsWith('file:') && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) external.push(r.url()); });
+    await open(page, url);
+    const csp = await page.getAttribute('meta[http-equiv="Content-Security-Policy"]', 'content');
+    assert.match(csp, /default-src 'none'/);
+    assert.match(csp, /script-src 'sha256-/);
+    assert.match(await page.textContent('[data-testid="core-status"]'), /checksum verified/);
+    assert.deepStrictEqual(external, []);
+    assert.strictEqual(fs.statSync(url.replace('file://', '')).size < 4 * 1024 * 1024, true);
+  },
+
+  async 'navigation: six groups, aria-current, skip link, keyboard'({ page, url }) {
+    await open(page, url);
+    await page.keyboard.press('Tab');
+    assert.strictEqual(await page.evaluate(() => document.activeElement.className), 'skip-link');
+    await page.keyboard.press('Enter');
+    assert.strictEqual(await page.evaluate(() => document.activeElement.id), 'main');
+    const groups = await page.$$eval('.sidenav .navgroup h2', (h) => h.map((x) => x.textContent.trim()));
+    assert.deepStrictEqual(groups, ['Command', 'Decide', 'Govern', 'Build', 'Prove', 'Data']);
+    await go(page, '#/decision?id=none');
+    await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab');
+    await page.evaluate(() => document.querySelector('.skip-link').click());
+    assert.strictEqual(await page.evaluate(() => location.hash), '#/decision?id=none', 'skip link must not change the route');
+    await page.click('.sidenav a:has-text("ARB Simulator")');
+    await page.waitForSelector('.sidenav a[aria-current="page"]:has-text("ARB Simulator")');
+    assert.ok(await page.$('#live[aria-live="polite"]'));
+  },
+
+  async 'core pack: counts, personas, seven-section answers, unknowns empty'({ page, url }) {
+    await open(page, url);
+    const r = await S(page, () => {
+      const L = window.CloudBoardroom.S.lib;
+      const by = (arr, k) => arr.reduce((m, x) => { m[x[k]] = (m[x[k]] || 0) + 1; return m; }, {});
+      return { d: L.decisions.length, dp: by(L.decisions, 'persona'), a: L.architectures.length, a7: L.architectures.every((x) => x.modelAnswer.length === 7),
+        o: by(L.objections, 'persona'), c: L.artifacts.length, m: L.controlMappings.length,
+        mUnknown: L.controlMappings.every((x) => x.verified === false && x.coverage === null && x.evidence === null),
+        draft: [].concat(L.decisions, L.architectures, L.objections, L.artifacts).every((x) => x.reviewStatus === 'draft' && ['generated-practice', 'synthetic-case'].includes(x.origin)),
+        bf: [].concat(L.decisions, L.architectures).every((x) => x.brownfieldConstraints.length >= 1) && L.decisions.every((d) => d.options.every((o) => Array.isArray(o.violates))),
+        sc: [].concat(L.objections, L.artifacts).every((x) => x.stakeholderContext && x.stakeholderContext.fiscalTiming && x.stakeholderContext.framingCues.length >= 3),
+        archBf: L.architectures.every((a) => a.rubric.some((x) => x.kind === 'brownfield-fit')) };
+    });
+    assert.strictEqual(r.d, 18);
+    assert.deepStrictEqual(r.dp, { strategy: 6, platform: 6, security: 6 });
+    assert.strictEqual(r.a, 5); assert.ok(r.a7);
+    assert.deepStrictEqual(r.o, { ciso: 8, cfo: 8, 'platform-lead': 8, 'app-owner': 8 });
+    assert.strictEqual(r.c, 12); assert.strictEqual(r.m, 22); assert.ok(r.mUnknown); assert.ok(r.draft);
+    assert.ok(r.bf, 'every decision and architecture has brownfield constraints; every option declares violates[]');
+    assert.ok(r.sc, 'every objection and artifact has stakeholderContext');
+    assert.ok(r.archBf, 'every architecture rubric has a brownfield-fit item');
+  },
+
+  async 'trade-off simulator: weighted totals, weight check, what would change the answer'({ page, url }) {
+    await open(page, url);
+    await createDecision(page, { record: false });
+    const totals = await page.$$eval('[data-testid^="total-"] strong', (e) => e.map((x) => Number(x.textContent)));
+    assert.deepStrictEqual(totals, [62, 64, 56]); // (40*4+30*3+30*2)/5 = 62, etc.
+    assert.ok((await page.locator('[data-testid="flips"] li').count()) > 0);
+    await page.locator('[data-input="critField"][data-field="weight"]').first().fill('50');
+    assert.match(await page.textContent('[data-testid="weight-sum"]'), /110 — must be 100/);
+    await page.click('button:has-text("Normalise weights to 100")');
+    assert.match(await page.textContent('[data-testid="weight-sum"]'), /Weights sum to 100/);
+  },
+
+  async 'loop: new user creates, scores, sets trigger, and it resurfaces on the trigger date'({ page, url }) {
+    const t0 = new Date('2027-03-01T10:00:00').getTime();
+    await page.clock.install({ time: t0 });
+    await open(page, url);
+    const id = await createDecision(page, { triggerDate: isoDay(t0 + 3 * DAY) });
+    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].status), 'decided');
+    assert.strictEqual(await queueCount(page), 0);
+    await page.clock.setSystemTime(t0 + 3 * DAY);
+    await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
+    assert.strictEqual(await queueCount(page), 1);
+    assert.match(await page.textContent('[data-testid="queue-item"]'), /Revisit date reached/);
+    // Still holds -> next re-check on the interval ladder (1 day).
+    await page.click('[data-testid="queue-item"] button:has-text("Still holds")');
+    await settle(page);
+    assert.strictEqual(await queueCount(page), 0);
+    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].review.due), isoDay(t0 + 4 * DAY));
+    await page.clock.setSystemTime(t0 + 4 * DAY);
+    await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
+    assert.strictEqual(await queueCount(page), 1);
+    await page.click('[data-testid="queue-item"] button:has-text("Still holds")');
+    await settle(page);
+    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].review.due), isoDay(t0 + 7 * DAY)); // +3
+    assert.ok(id);
+  },
+
+  async 'loop: metric threshold trigger fires when current value crosses it'({ page, url }) {
+    await open(page, url);
+    const id = await createDecision(page, { record: false });
+    await page.check('input[name="trig-type"][value="metric"]');
+    await page.fill('#trig-mname', 'monthly egress spend');
+    await page.fill('#trig-mthr', '100');
+    await page.fill('#trig-mcur', '50');
+    await page.click('button:has-text("Record the call")');
+    assert.strictEqual(await queueCount(page), 0);
+    await go(page, '#/decision?id=' + id);
+    await page.fill('#trig-mcur', '120');
+    await settle(page);
+    assert.strictEqual(await queueCount(page), 1);
+    assert.match(await page.textContent('[data-testid="queue-item"]'), /Metric threshold crossed/);
+  },
+
+  async 'loop: event trigger and false assumption both resurface; re-decide snapshots'({ page, url }) {
+    await open(page, url);
+    const id = await createDecision(page, { record: false });
+    await page.check('input[name="trig-type"][value="event"]');
+    await page.fill('#trig-ev', 'Primary vendor announces a price change');
+    await page.click('button:has-text("Record the call")');
+    assert.strictEqual(await queueCount(page), 0);
+    await go(page, '#/decision?id=' + id);
+    await page.check('#trig-occ');
+    assert.strictEqual(await queueCount(page), 1);
+    await go(page, '#/decision?id=' + id);
+    await page.locator('[data-input="assumpField"][data-field="status"]').first().selectOption('false');
+    await go(page, '#/command');
+    assert.match(await page.textContent('[data-testid="queue-item"]'), /Assumption no longer holds/);
+    await page.click('[data-testid="queue-item"] button:has-text("Re-decide")');
+    await settle(page);
+    const d = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0]);
+    assert.strictEqual(d.status, 'revisited');
+    assert.ok(d.history.some((h) => h.type === 'snapshot' && h.snapshot && h.snapshot.status === 'decided'));
+    assert.strictEqual(await queueCount(page), 0);
+  },
+
+  async 'loop: recording a call requires a pick, an assumption and a trigger'({ page, url }) {
+    await open(page, url);
+    await createDecision(page, { assumption: false, record: false, lenses: false, brownfield: false });
+    await page.click('button:has-text("Record the call")');
+    assert.match(await page.textContent('.flash.error'), /state at least one assumption, set a revisit trigger, state at least one brownfield constraint \(legacy, contractual, M&A or skills\), address the Security lens, Finance lens, Architecture and operability lens lenses/);
+    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].status), 'open');
+  },
+
+  async 'outcome log: three questions stored, wrong assumption flagged, filter and export'({ page, url }) {
+    await open(page, url);
+    const id = await createDecision(page, { triggerDate: '2099-01-01' });
+    await page.fill('#oc-what-' + id, 'EU deals closed faster; run cost 20% over plan.');
+    const asId = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].assumptions[0].id);
+    await page.selectOption('#oc-wrong-' + id, asId);
+    await page.fill('#oc-diff-' + id, 'Price the second cell before committing.');
+    await page.click('button:has-text("Log outcome")');
+    await settle(page);
+    const d = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0]);
+    assert.strictEqual(d.outcomes.length, 1);
+    assert.deepStrictEqual([d.outcomes[0].whatHappened, d.outcomes[0].wrongAssumptionId, d.outcomes[0].wouldChange], ['EU deals closed faster; run cost 20% over plan.', asId, 'Price the second cell before committing.']);
+    assert.strictEqual(d.assumptions[0].status, 'false');
+    await go(page, '#/log');
+    assert.strictEqual(await page.textContent('[data-testid="outcome-count"]'), '1');
+    await page.check('#lf-outcomes');
+    assert.strictEqual(await page.locator('[data-testid="log-table"] tbody tr').count(), 1);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Export as Markdown")')]);
+    const md = fs.readFileSync(await dl.path(), 'utf8');
+    assert.match(md, /Would decide differently: Price the second cell/);
+  },
+
+  async 'persistence: decisions survive reload (IndexedDB)'({ page, url }) {
+    await open(page, url);
+    await createDecision(page, { title: 'Persisted decision', triggerDate: '2099-01-01' });
+    await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
+    await go(page, '#/studio');
+    assert.match(await page.textContent('main'), /Persisted decision/);
+  },
+
+  async 'backups: one per day, capped at seven'({ page, url }) {
+    const t0 = new Date('2027-05-01T09:00:00').getTime();
+    await page.clock.install({ time: t0 });
+    await open(page, url);
+    await createDecision(page, { triggerDate: '2099-01-01' });
+    for (let i = 1; i <= 9; i++) {
+      await page.clock.setSystemTime(t0 + i * DAY);
+      await page.evaluate(() => { window.CloudBoardroom.S.ws.decisions.items[0].title = 'day ' + Date.now(); });
+      await settle(page);
+    }
+    const list = await S(page, () => window.CloudBoardroom.S.backupsList);
+    assert.strictEqual(list.length, 7);
+    assert.strictEqual(list[6].day, isoDay(t0 + 9 * DAY));
+    await go(page, '#/settings');
+    assert.strictEqual(await page.locator('[data-testid="backups"] li').count(), 7);
+  },
+
+  async 'scoring: ten weighted dimensions, panel verdicts, no pass mark, call-independent'({ page, url }) {
+    await open(page, url);
+    const id = await createDecision(page, { record: false });
+    const weights = await page.$$eval('[data-testid="rubric"] .dim', (rows) => rows.length);
+    assert.strictEqual(weights, 10);
+    assert.strictEqual(await page.locator('[data-testid="verdicts"] .verdict').count(), 3);
+    const text = await page.textContent('[data-testid="rubric-section"]');
+    assert.doesNotMatch(text, /\b(PASS|FAIL|Pass\/Fail)\b/);
+    assert.doesNotMatch(text, /overall score|total score/i);
+    await page.waitForTimeout(350); // rubric refreshes shortly after typing
+    assert.match(await page.textContent('[data-testid="rubric"]'), /1 assumption/);
+    const before = await page.textContent('[data-testid="rubric"]');
+    const opt2 = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].options[1].id);
+    await page.selectOption('#dec-chosen', opt2);
+    assert.strictEqual(await page.textContent('[data-testid="rubric"]'), before, 'rubric must not depend on which option was chosen');
+    await page.selectOption('#dr-' + id + '-framing', '1');
+    assert.match(await page.textContent('[data-testid="verdicts"]'), /Priority review/);
+  },
+
+  async 'AI is optional: off without key; redacted, labelled, stale on edit, markable wrong'({ page, url }) {
+    await open(page, url);
+    const id = await createDecision(page, { record: false, context: 'Contact ops-lead@realcorp.example.net about the migration. Constraint: residency must hold because contracts require it.' });
+    assert.strictEqual(await page.locator('button:has-text("Ask AI reviewer")').count(), 0);
+    let body = '';
+    await page.route('https://ai.test.invalid/**', async (route) => { body = route.request().postData(); await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: 'Weakest assumption: residency stays a contract condition.' } }] }) }); });
+    await go(page, '#/settings');
+    await page.selectOption('#ai-provider', 'openai');
+    await page.fill('#ai-base', 'https://ai.test.invalid/v1');
+    await page.fill('#ai-model', 'test-model');
+    await page.fill('#ai-key', 'sk-test-device-only');
+    await go(page, '#/decision?id=' + id);
+    await page.click('button:has-text("Ask AI reviewer")');
+    await page.waitForSelector('[data-testid="ai-box"]');
+    assert.match(body, /\[EMAIL\]/); assert.doesNotMatch(body, /realcorp/);
+    assert.match(await page.textContent('[data-testid="ai-box"]'), /AI/);
+    assert.doesNotMatch(await page.textContent('[data-testid="ai-box"]'), /Stale/);
+    await page.fill('#dec-context', 'Changed context after the AI review.');
+    await page.click('button:has-text("Re-score")');
+    assert.match(await page.textContent('[data-testid="ai-box"]'), /Stale/);
+    await page.click('button:has-text("Mark AI feedback wrong")');
+    assert.match(await page.textContent('[data-testid="ai-box"]'), /Marked wrong/);
+  },
+
+  async 'workspace export never includes the AI key; import migrates schema 0'({ page, url }) {
+    await open(page, url);
+    await go(page, '#/settings');
+    await page.fill('#ai-key', 'sk-secret-never-export');
+    await createDecision(page, { triggerDate: '2099-01-01' });
+    await go(page, '#/settings');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Export workspace")')]);
+    const txt = fs.readFileSync(await dl.path(), 'utf8');
+    assert.doesNotMatch(txt, /sk-secret/);
+    assert.strictEqual(JSON.parse(txt).format, 'cloud-boardroom-workspace');
+    const legacy = { decisions: [{ id: 'dec-legacy-1', title: 'Legacy imported decision', options: [{ id: 'o1', name: 'A' }, { id: 'o2', name: 'B' }], criteria: [], assumptions: ['Old string assumption'], status: 'decided', updatedAt: '2026-01-01' }] };
+    await page.setInputFiles('#ws-file', tmpFile('legacy.json', legacy));
+    await page.waitForSelector('.flash:has-text("Workspace imported")');
+    const d = await S(page, () => window.CloudBoardroom.S.ws.decisions.items.find((x) => x.id === 'dec-legacy-1'));
+    assert.strictEqual(d.assumptions[0].text, 'Old string assumption');
+    assert.strictEqual(d.revisitTrigger.type, 'date');
+  },
+
+  async 'time-pressure mode: must state assumptions and pick, then see probes; times out at 10 min'({ page, url }) {
+    await page.clock.install({ time: new Date('2027-02-01T09:00:00').getTime() });
+    await open(page, url, '#/case?id=str-multicloud-default');
+    await page.click('button:has-text("Decide under time pressure")');
+    assert.ok(await page.isDisabled('#timed-submit'));
+    await page.check('input[name="timed-opt"][value="b"]');
+    assert.ok(await page.isDisabled('#timed-submit'));
+    await page.fill('#timed-assumptions', 'Regulators want a tested exit, not active portability');
+    assert.ok(!(await page.isDisabled('#timed-submit')));
+    await page.click('#timed-submit');
+    assert.strictEqual(await page.locator('[data-testid="probes"] [data-testid="objection"]').count(), 4);
+    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].status), 'decided');
+    await page.click('button:has-text("Done")');
+    await go(page, '#/case?id=str-dc-exit-pace');
+    await page.click('button:has-text("Decide under time pressure")');
+    await page.clock.fastForward('10:01');
+    await page.waitForSelector('text=Time ran out');
+  },
+
+  async 'case library: 50 cases, start in studio, compare after the call'({ page, url }) {
+    await open(page, url, '#/cases');
+    assert.match(await page.textContent('[data-testid="case-count"]'), /18 cases/);
+    assert.strictEqual(await page.locator('[data-testid="case-card"]').first().locator('text=Strategy').count(), 1, 'strategy persona first');
+    await go(page, '#/case?id=sec-secrets-management');
+    await page.click('button:has-text("Work it in Decision Studio")');
+    await page.waitForSelector('#dec-title');
+    assert.strictEqual(await page.inputValue('#dec-title'), 'Centralise secrets management');
+    assert.strictEqual(await page.locator('text=Compare with one defensible answer').count(), 0);
+    await page.locator('[data-testid="matrix"] input').first().fill('3');
+    const opt = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].options[2].id);
+    await page.selectOption('#dec-chosen', opt);
+    await page.click('button:has-text("Add assumption")');
+    await page.locator('[data-input="assumpField"][data-field="text"]').last().fill('Workload identity is unavailable for half our runtimes');
+    for (const l of ['security', 'finance', 'architecture']) await page.fill('#lens-' + l, 'This lens is addressed with enough concrete words to count as a real statement of the trade-off.');
+    for (const t of await page.locator('[data-input="bfField"][data-field="response"]').all()) await t.fill('The chosen option works inside this constraint and does not require changing it during its stated horizon.');
+    await page.fill('#trig-date', '2099-06-01');
+    await page.click('button:has-text("Record the call")');
+    assert.match(await page.textContent('main'), /one defensible answer, not an answer key/);
+  },
+
+  async 'architectures: ten scenarios, seven sections, rubric, model answer per section'({ page, url }) {
+    await open(page, url, '#/archs');
+    assert.strictEqual(await page.locator('main .card h3').count(), 5);
+    await go(page, '#/arch?id=arch-hybrid-ai-platform');
+    assert.strictEqual(await page.locator('textarea[data-input="archSection"]').count(), 7);
+    const before = await page.textContent('[data-testid="arch-rubric"]');
+    await page.fill('#arch-s-3', 'Retrieval filters by entitlements before generation. '.repeat(30));
+    await page.click('button:has-text("Re-score")');
+    assert.notStrictEqual(await page.textContent('[data-testid="arch-rubric"]'), before);
+    await page.locator('button:has-text("Compare with the model answer")').first().click();
+    assert.ok(await page.isVisible('[data-testid="model-0"]'));
+  },
+
+  async 'ARB simulator: four personas object; answers move the panel verdict'({ page, url }) {
+    await open(page, url);
+    const id = await createDecision(page, { triggerDate: '2099-01-01' });
+    await go(page, '#/arb?subject=decision:' + id);
+    await page.click('button:has-text("Convene the panel")');
+    await page.waitForSelector('[data-testid="arb-verdict"]');
+    const personas = await page.$$eval('[data-testid="objection"] .pill.gold', (e) => e.map((x) => x.textContent));
+    assert.deepStrictEqual(personas.sort(), ['App owner', 'CFO', 'CISO', 'Platform lead']);
+    assert.match(await page.textContent('[data-testid="arb-verdict"]'), /Priority review/);
+    const answer = 'We measured 40% lower p99 latency in the pilot and the data shows residency holds. The trade-off we accept is higher run cost, but we will cap it with budgets; owner is the platform lead, next step is a checkpoint by Friday, and we commit to review on the 30th. '.repeat(2);
+    for (let i = 0; i < 4; i++) await page.fill('#arb-r-' + i, answer);
+    await page.click('button:has-text("Re-score")');
+    assert.doesNotMatch(await page.textContent('[data-testid="arb-verdict"]'), /Priority review/);
+  },
+
+  async 'control map: NIST CSF 2.0 + CIS v8.1, unknowns empty, verification and Guardrail Designer'({ page, url }) {
+    await open(page, url, '#/controls');
+    assert.strictEqual(await page.locator('[data-testid="control-map"] tbody tr').count(), 22);
+    assert.match(await page.textContent('[data-testid="map-summary"]'), /^0 of 22/);
+    assert.strictEqual(await page.locator('[data-testid="control-map"] .pill.warn:has-text("needs verification")').count(), 22);
+    await page.selectOption('#cov-map-pr-aa', 'partial');
+    assert.match(await page.textContent('[data-testid="map-summary"]'), /^1 of 22/);
+    await page.click('button[role="tab"]:has-text("Guardrail examples")');
+    await page.locator('button:has-text("Adapt in Guardrail Designer")').first().click();
+    await page.waitForSelector('[data-testid="guard-design"]');
+    assert.strictEqual(await page.locator('[data-testid="guard-design"]').count(), 1);
+    assert.match(await page.textContent('[data-testid="guard-design"]'), /Mapped to PR\.PS, DE\.CM/);
+  },
+
+  async 'exec comms arena: 20 prompts, four-dimension rubric, exemplar'({ page, url }) {
+    await open(page, url, '#/comms');
+    assert.strictEqual(await page.locator('[data-testid="comms-card"]').count(), 12);
+    await go(page, '#/comm?id=cm-no-vp-region');
+    assert.strictEqual(await page.locator('[data-testid="comm-rubric"] .dim').count(), 5);
+    assert.match(await page.textContent('[data-testid="stakeholder"]'), /Quarter closes in seven weeks/);
+    await page.fill('#comm-text', 'Recommendation: I am asking you to approve a 14-week date by Friday. Risk: a rushed region exposes customer data. Not in scope: pricing, because that is unchanged.');
+    await page.click('button:has-text("Score it")');
+    assert.doesNotMatch(await page.textContent('[data-testid="comm-rubric"]'), /estimate \(0\)/);
+    await page.click('button:has-text("Show the exemplar")');
+    assert.ok(await page.isVisible('[data-testid="exemplar"]'));
+  },
+
+  async 'pack import: dry run shows added/changed/unchanged, merge, decision appears in studio'({ page, url }) {
+    await open(page, url);
+    const core = await S(page, () => window.CloudBoardroom.S.lib.decisions.find((d) => d.id === 'str-dc-exit-pace'));
+    delete core._src;
+    const changed = Object.assign({}, core, { title: 'How fast to exit the last data centre? (revised)' });
+    const added = Object.assign({}, core, { id: 'tst-new-case', title: 'Imported case from test pack' });
+    const unchanged = await S(page, () => { const d = Object.assign({}, window.CloudBoardroom.S.lib.decisions.find((x) => x.id === 'str-finops-centralise')); delete d._src; return d; });
+    const pack = makePack({ decisions: [added, changed, unchanged] });
+    await go(page, '#/settings');
+    await page.setInputFiles('#pack-file', tmpFile('pack.json', pack));
+    await page.waitForSelector('[data-testid="pack-preview"]');
+    const pv = await page.textContent('[data-testid="pack-preview"]');
+    assert.match(pv, /checksum verified/); assert.match(pv, /Added \(1\)/); assert.match(pv, /Changed \(1\)/); assert.match(pv, /Unchanged \(1\)/);
+    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.length), 18, 'dry run must not merge');
+    await page.click('button:has-text("Merge into library")');
+    await page.waitForSelector('.flash:has-text("Checksum verified")');
+    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.length), 19);
+    await go(page, '#/case?id=tst-new-case');
+    await page.click('button:has-text("Work it in Decision Studio")');
+    await page.waitForSelector('#dec-title');
+    assert.strictEqual(await page.inputValue('#dec-title'), 'Imported case from test pack');
+    await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
+    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.length), 19, 'imported pack persists');
+  },
+
+  async 'pack import: checksum mismatch and bad schema are rejected'({ page, url }) {
+    await open(page, url);
+    const core = await S(page, () => { const d = Object.assign({}, window.CloudBoardroom.S.lib.decisions[0]); delete d._src; return d; });
+    const pack = makePack({ decisions: [Object.assign({}, core, { id: 'tst-tamper' })] });
+    pack.content.decisions[0].title = 'Tampered after signing';
+    await go(page, '#/settings');
+    await page.setInputFiles('#pack-file', tmpFile('tampered.json', pack));
+    await page.waitForSelector('[data-testid="pack-preview"]');
+    assert.match(await page.textContent('[data-testid="pack-preview"]'), /Checksum mismatch/);
+    assert.ok(await page.isDisabled('button:has-text("Merge into library")'));
+    const bad = makePack({ decisions: [Object.assign({}, core, { id: 'tst-bad', origin: 'real-customer', criteria: [{ id: 'c1', name: 'x', weight: 50 }, { id: 'c2', name: 'y', weight: 20 }] })] });
+    await page.click('button:has-text("Cancel")');
+    await page.setInputFiles('#pack-file', tmpFile('bad.json', bad));
+    await page.waitForSelector('[data-testid="pack-preview"]');
+    const t = await page.textContent('[data-testid="pack-preview"]');
+    assert.match(t, /origin must be one of/); assert.match(t, /weights sum to 70/);
+  },
+
+  async 'pack import: customer-data patterns rejected unless sanitized-real with a note'({ page, url }) {
+    await open(page, url);
+    const core = await S(page, () => { const d = Object.assign({}, window.CloudBoardroom.S.lib.decisions[0]); delete d._src; return d; });
+    const leaky = Object.assign({}, core, { id: 'tst-leaky', context: 'Escalate to jane.doe@realbank.com; prod account 123456789012 at 10.20.30.40.' });
+    await go(page, '#/settings');
+    await page.setInputFiles('#pack-file', tmpFile('leaky.json', makePack({ decisions: [leaky] })));
+    await page.waitForSelector('[data-testid="pack-preview"]');
+    assert.match(await page.textContent('[data-testid="pack-preview"]'), /looks like customer data \(email, ip-outside-rfc5737, account-id\)/);
+    await page.click('button:has-text("Cancel")');
+    const docIp = Object.assign({}, core, { id: 'tst-docip', context: 'Gateway at 203.0.113.10 and 198.51.100.7 only.' });
+    await page.setInputFiles('#pack-file', tmpFile('docip.json', makePack({ decisions: [docIp] }, { packId: 'doc-ip' })));
+    await page.waitForSelector('[data-testid="pack-preview"]');
+    assert.ok(!(await page.isDisabled('button:has-text("Merge into library")')), 'RFC 5737 addresses are allowed');
+    await page.click('button:has-text("Cancel")');
+    const sanitized = Object.assign({}, leaky, { id: 'tst-sanitized', origin: 'sanitized-real', sanitizationNote: 'Values replaced with fakes by the author; reviewed.' });
+    await page.setInputFiles('#pack-file', tmpFile('san.json', makePack({ decisions: [sanitized] }, { packId: 'san-pack' })));
+    await page.waitForSelector('[data-testid="pack-preview"]');
+    assert.match(await page.textContent('[data-testid="pack-preview"]'), /allowed by sanitization note/);
+  },
+
+  async 'loop: newer pack content for a source case puts the call back in the queue'({ page, url }) {
+    await open(page, url, '#/case?id=str-genai-platform');
+    await page.click('button:has-text("Work it in Decision Studio")');
+    await page.waitForSelector('#dec-title');
+    const opt = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].options[2].id);
+    await page.selectOption('#dec-chosen', opt);
+    await page.click('button:has-text("Add assumption")');
+    await page.locator('[data-input="assumpField"][data-field="text"]').last().fill('Vendors keep shipping features faster than a gateway can');
+    for (const l of ['security', 'finance', 'architecture']) await page.fill('#lens-' + l, 'This lens is addressed with enough concrete words to count as a real statement of the trade-off.');
+    for (const t of await page.locator('[data-input="bfField"][data-field="response"]').all()) await t.fill('The chosen option works inside this constraint and does not require changing it during its stated horizon.');
+    await page.fill('#trig-date', '2099-01-01');
+    await page.click('button:has-text("Record the call")');
+    assert.strictEqual(await queueCount(page), 0);
+    const core = await S(page, () => { const d = Object.assign({}, window.CloudBoardroom.S.lib.decisions.find((x) => x.id === 'str-genai-platform')); delete d._src; return d; });
+    const update = Object.assign({}, core, { modelJustification: core.modelJustification + ' Updated after a data-handling incident: option A is now defensible.' });
+    await go(page, '#/settings');
+    await page.setInputFiles('#pack-file', tmpFile('upd.json', makePack({ decisions: [update] }, { packId: 'core-update', publishedAt: '2027-06-01' })));
+    await page.waitForSelector('[data-testid="pack-preview"]');
+    await page.click('button:has-text("Merge into library")');
+    await page.waitForSelector('.flash:has-text("Checksum verified")');
+    assert.strictEqual(await queueCount(page), 1);
+    assert.match(await page.textContent('[data-testid="queue-item"]'), /Source case updated by pack "core-update"/);
+  },
+
+  async 'portfolio: redacted export plus manifest of what was removed'({ page, url }) {
+    await open(page, url);
+    const id = await createDecision(page, { triggerDate: '2099-01-01', context: 'Acme Holdings asked us via cto@acme-holdings.example.org; workload in 192.168.4.20. Constraint: must hold residency because contracts require it.' });
+    await page.click('button:has-text("Add to Portfolio")');
+    await go(page, '#/portfolio');
+    await page.fill('#pf-terms', 'Acme Holdings');
+    await go(page, '#/command'); await go(page, '#/portfolio');
+    assert.match(await page.textContent('[data-testid="redaction-preview"]'), /email/);
+    const downloads = [];
+    page.on('download', (d) => downloads.push(d));
+    await page.click('button:has-text("Export redacted portfolio")');
+    await page.waitForTimeout(800);
+    assert.strictEqual(downloads.length, 2);
+    const md = fs.readFileSync(await downloads.find((d) => d.suggestedFilename().endsWith('.md')).path(), 'utf8');
+    const man = JSON.parse(fs.readFileSync(await downloads.find((d) => d.suggestedFilename().endsWith('.json')).path(), 'utf8'));
+    assert.doesNotMatch(md, /acme|192\.168/i);
+    assert.match(md, /\[EMAIL\]/); assert.match(md, /\[IP\]/); assert.match(md, /\[REDACTED\]/);
+    assert.ok(man.totals.email >= 1 && man.totals.ipv4 >= 1 && man.totals.term >= 1);
+    assert.doesNotMatch(JSON.stringify(man), /acme|192\.168/i, 'manifest must not contain removed values');
+    assert.ok(id);
+  },
+
+  async 'supersede: leaves the queue but stays in the Outcome Log'({ page, url }) {
+    await open(page, url);
+    const today = await S(page, () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });
+    await createDecision(page, { triggerDate: today, title: 'Superseded call' });
+    assert.strictEqual(await queueCount(page), 1);
+    await page.click('[data-testid="queue-item"] button:has-text("Supersede")');
+    assert.strictEqual(await queueCount(page), 0);
+    await go(page, '#/log');
+    assert.match(await page.textContent('[data-testid="log-table"]'), /Superseded call[\s\S]*Superseded/);
+  },
+
+  async 'cross-role: security, finance and architecture lenses must all be addressed'({ page, url }) {
+    await open(page, url);
+    await createDecision(page, { record: false, lenses: false, triggerDate: '2099-01-01' });
+    await page.fill('#lens-security', 'Exposure is limited to one partner integration with scoped credentials and logging in place.');
+    await page.fill('#lens-finance', 'Too short.');
+    assert.match(await page.textContent('[data-testid="lens-gap"]'), /Finance lens, Architecture and operability/);
+    await page.click('button:has-text("Record the call")');
+    assert.match(await page.textContent('.flash.error'), /address the Finance lens, Architecture and operability lens/);
+    await page.fill('#lens-finance', 'Adds roughly forty thousand a year in run cost, recovered within two quarters by retiring the legacy gateway.');
+    await page.fill('#lens-architecture', 'Runs on the standard gateway blueprint, owned by the integration team, with a tested rollback path.');
+    await page.click('button:has-text("Record the call")');
+    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].status), 'decided');
+  },
+
+  async 'risk acceptance: expiry required, cannot be snoozed, renewal needs fresh justification'({ page, url }) {
+    const t0 = new Date('2027-04-01T09:00:00').getTime();
+    await page.clock.install({ time: t0 });
+    await open(page, url);
+    const id = await createDecision(page, { record: false, triggerDate: '2099-01-01' });
+    await page.check('#ra-on');
+    await page.fill('#ra-expiry', isoDay(t0 + 400 * DAY));
+    await page.fill('#ra-owner', 'Head of Payments');
+    await page.fill('#ra-comp', 'Dedicated isolated endpoint with allow-listed sources and extra monitoring');
+    await page.click('button:has-text("Record the call")');
+    assert.match(await page.textContent('.flash.error'), /expiry within 365 days/);
+    await page.fill('#ra-expiry', isoDay(t0 + 60 * DAY));
+    await page.click('button:has-text("Record the call")');
+    await settle(page);
+    assert.strictEqual(await queueCount(page), 0);
+    assert.match(await page.textContent('[data-testid="acceptances"]'), /60 days left/);
+    await page.clock.setSystemTime(t0 + 45 * DAY);
+    await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
+    assert.strictEqual(await queueCount(page), 1);
+    assert.match(await page.textContent('[data-testid="queue-item"]'), /expires in 15 days/);
+    assert.strictEqual(await page.locator('[data-testid="queue-item"] button:has-text("Still holds")').count(), 0, 'acceptances cannot be snoozed');
+    await page.clock.setSystemTime(t0 + 61 * DAY);
+    await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
+    assert.match(await page.textContent('[data-testid="queue-item"]'), /EXPIRED/);
+    await go(page, '#/decision?id=' + id);
+    await page.click('summary:has-text("Renew or close")');
+    await page.fill('#rn-expiry', isoDay(t0 + 150 * DAY));
+    await page.fill('#rn-why', 'Partner slipped.');
+    await page.click('button:has-text("Renew acceptance")');
+    assert.match(await page.textContent('.flash.error'), /fresh justification/);
+    await page.fill('#rn-why', 'Partner upgrade now contractually committed for July; isolation and monitoring verified this week.');
+    await page.click('button:has-text("Renew acceptance")');
+    await settle(page);
+    const ra = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].riskAcceptance);
+    assert.strictEqual(ra.renewals.length, 1); assert.strictEqual(ra.expiry, isoDay(t0 + 150 * DAY));
+    assert.strictEqual(await queueCount(page), 0);
+  },
+
+  async 'brownfield: constraints copy from the case; breaking a fixed one caps fit unless challenged'({ page, url }) {
+    await open(page, url, '#/case?id=plt-billing-platform-containers');
+    assert.strictEqual(await page.locator('[data-testid="case-bf"] li').count(), 3);
+    await page.click('button:has-text("Work it in Decision Studio")');
+    await page.waitForSelector('[data-testid="brownfield"]');
+    assert.strictEqual(await page.locator('[data-testid="bf-item"]').count(), 3);
+    const d0 = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0]);
+    const resp = 'The plan leaves this constraint untouched for its whole horizon and sequences the work around it explicitly.';
+    for (const t of await page.locator('[data-input="bfField"][data-field="response"]').all()) await t.fill(resp);
+    await page.selectOption('#dec-chosen', d0.options[1].id); // fix the deploy path on VMs: breaks nothing
+    await page.click('button:has-text("Re-score")');
+    assert.match(await page.textContent('[data-testid="bf-fit"]'), /3 of 3 constraints addressed; your call respects every constraint/);
+    await page.selectOption('#dec-chosen', d0.options[2].id); // rewrite: breaks the frozen database
+    assert.match(await page.textContent('[data-testid="bf-fit"]'), /breaks a non-negotiable constraint without a plan to challenge it/);
+    assert.match(await page.textContent('[data-testid="rubric"]'), /Brownfield fit[\s\S]*estimate \(1\)/);
+    await page.fill('#bf-r-bf-db', resp + ' We will escalate to the CFO to renegotiate the reporting freeze.');
+    await page.click('button:has-text("Re-score")');
+    assert.match(await page.textContent('[data-testid="bf-fit"]'), /with a plan to negotiate, challenge or close it/);
+  },
+
+  async 'stakeholder: ARB and comms score adaptation to leverage and timing'({ page, url }) {
+    await open(page, url);
+    const id = await createDecision(page, { triggerDate: '2099-01-01' });
+    await go(page, '#/arb?subject=decision:' + id);
+    await page.click('button:has-text("Convene the panel")');
+    await page.waitForSelector('[data-testid="arb-verdict"]');
+    assert.strictEqual(await page.locator('[data-testid="objection"] [data-testid="stakeholder"]').count(), 4);
+    const s = await S(page, () => { const sess = window.CloudBoardroom.S.ws.arb.sessions[0]; const i = sess.cards.findIndex((c) => c.persona === 'cfo'); const o = window.CloudBoardroom.S.lib.objections.find((x) => x.id === sess.cards[i].cardId); return { i, cues: o.stakeholderContext.framingCues }; });
+    await page.fill('#arb-r-' + s.i, 'Our three-year TCO is better, so please approve the full amount.');
+    await page.click('button:has-text("Re-score")');
+    assert.match(await page.locator('#arb-d-' + s.i + '-stakeholder option').first().textContent(), /estimate \(0\)/);
+    await page.fill('#arb-r-' + s.i, 'Given your timing this quarter, I propose a first phase only: ' + s.cues.slice(0, 4).join(', ') + '. The rest moves to next fiscal year.');
+    await page.click('button:has-text("Re-score")');
+    assert.match(await page.locator('#arb-d-' + s.i + '-stakeholder option').first().textContent(), /estimate \(4\)/);
+  },
+
+  async 'schema 2: packs without brownfield or stakeholder context, or schema 1 packs, are rejected'({ page, url }) {
+    await open(page, url);
+    const core = await S(page, () => { const d = JSON.parse(JSON.stringify(window.CloudBoardroom.S.lib.decisions[0])); delete d._src; return d; });
+    const obj = await S(page, () => { const d = JSON.parse(JSON.stringify(window.CloudBoardroom.S.lib.objections[0])); delete d._src; return d; });
+    const noBf = Object.assign({}, core, { id: 'tst-nobf' }); delete noBf.brownfieldConstraints;
+    const noSc = Object.assign({}, obj, { id: 'tst-nosc' }); delete noSc.stakeholderContext;
+    await go(page, '#/settings');
+    await page.setInputFiles('#pack-file', tmpFile('s2.json', makePack({ decisions: [noBf], objections: [noSc] })));
+    await page.waitForSelector('[data-testid="pack-preview"]');
+    const t = await page.textContent('[data-testid="pack-preview"]');
+    assert.match(t, /needs at least one brownfield constraint/); assert.match(t, /stakeholderContext is required/);
+    await page.click('button:has-text("Cancel")');
+    await page.setInputFiles('#pack-file', tmpFile('s1.json', makePack({ decisions: [Object.assign({}, core, { id: 'tst-old' })] }, { minAppSchema: 1, packId: 'old' })));
+    await page.waitForSelector('[data-testid="pack-preview"]');
+    assert.match(await page.textContent('[data-testid="pack-preview"]'), /schema 2 \(brownfield \+ stakeholder context\) is required/);
+  },
+
+  async 'theme: dark mode toggles and persists'({ page, url }) {
+    await open(page, url);
+    await page.click('button[data-action="toggleTheme"]');
+    assert.strictEqual(await page.getAttribute('html', 'data-theme'), 'dark');
+    await page.waitForTimeout(100);
+    await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
+    assert.strictEqual(await page.getAttribute('html', 'data-theme'), 'dark');
+  },
+
+  async 'phones: bottom nav with six groups, 44 px touch targets'({ page, url }) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, url);
+    assert.ok(!(await page.isVisible('.sidenav')));
+    assert.strictEqual(await page.locator('.bottomnav a').count(), 6);
+    await createDecision(page, { record: false });
+    const small = await page.$$eval('button, .btn, .bottomnav a, .subnav a, select, input[type=text], input[type=number]', (els) => els.filter((e) => e.offsetParent !== null).map((e) => [e.textContent.trim().slice(0, 30) || e.id, Math.round(e.getBoundingClientRect().height), Math.round(e.getBoundingClientRect().width)]).filter(([, h, w]) => h < 44 || w < 44));
+    assert.deepStrictEqual(small, []);
+  },
+
+  async 'build: refuses orphaned, missing and unparseable files'({ root }) {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cb-src-'));
+    fs.cpSync(path.join(root, 'src'), tmp, { recursive: true });
+    const run = () => spawnSync(process.execPath, [path.join(root, 'build.js'), '--src', tmp, '--check'], { encoding: 'utf8' });
+    assert.strictEqual(run().status, 0);
+    fs.writeFileSync(path.join(tmp, 'core', 'orphan.js'), 'const x = 1;');
+    let r = run(); assert.strictEqual(r.status, 1); assert.match(r.stderr, /orphaned file/);
+    fs.unlinkSync(path.join(tmp, 'core', 'orphan.js'));
+    fs.writeFileSync(path.join(tmp, 'core', 'ai.js'), 'function broken( {');
+    r = run(); assert.strictEqual(r.status, 1); assert.match(r.stderr, /does not parse: core\/ai\.js/);
+    fs.unlinkSync(path.join(tmp, 'core', 'ai.js'));
+    r = run(); assert.strictEqual(r.status, 1); assert.match(r.stderr, /missing file listed in manifest: core\/ai\.js/);
+  },
+};

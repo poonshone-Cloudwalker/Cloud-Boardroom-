@@ -1,0 +1,48 @@
+{
+  "name": "Cloud Boardroom",
+  "version": "1.1.0",
+  "shell": "shell.html",
+  "corePack": {
+    "packId": "core",
+    "packVersion": "2.0.0",
+    "title": "Cloud Boardroom core pack (v1, schema 2)",
+    "publishedAt": "2026-12-02",
+    "minAppSchema": 2
+  },
+  "css": [
+    "css/tokens.css",
+    "css/app.css"
+  ],
+  "js": [
+    "core/util.js",
+    "core/state.js",
+    "core/store.js",
+    "core/registry.js",
+    "core/redact.js",
+    "core/schema.js",
+    "core/packs.js",
+    "core/retention.js",
+    "core/scoring.js",
+    "core/ai.js",
+    "features/command.js",
+    "features/decisions.js",
+    "features/cases.js",
+    "features/arb.js",
+    "features/controls.js",
+    "features/architectures.js",
+    "features/comms.js",
+    "features/portfolio.js",
+    "features/settings.js",
+    "boot.js"
+  ],
+  "content": [
+    "content/decisions-strategy.json",
+    "content/decisions-platform.json",
+    "content/decisions-security.json",
+    "content/architectures.json",
+    "content/objections.json",
+    "content/guardrails.json",
+    "content/control-map.json",
+    "content/comms.json"
+  ]
+}

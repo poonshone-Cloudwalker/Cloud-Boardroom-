@@ -1,0 +1,421 @@
+{
+  "guardrails": [
+    {
+      "id": "grd-deny-audit-log-disable",
+      "title": "Protect audit logging from being disabled",
+      "type": "preventive",
+      "intent": "Stop any identity outside the security break-glass role from stopping, deleting or reconfiguring audit logging.",
+      "frameworkRefs": {
+        "csf": [
+          "PR.PS",
+          "DE.CM"
+        ],
+        "cis": [
+          "8"
+        ]
+      },
+      "mappingVerified": false,
+      "examples": [
+        {
+          "language": "rego",
+          "code": "package guardrails.audit_logging\n\n# Illustrative policy-as-code. Adapt resource and action names to your provider.\ndeny[msg] {\n  input.action == {\"StopLogging\", \"DeleteTrail\", \"UpdateTrail\"}[_]\n  not input.principal.roles[_] == \"security-breakglass\"\n  msg := sprintf(\"%s may not change audit logging\", [input.principal.id])\n}",
+          "note": "Illustrative. Resource types, action names and syntax vary by provider and policy engine; validate before use."
+        }
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "verification": {
+        "csfCategoriesCheckedAt": "2026-12-02",
+        "csfSource": "https://www.nist.gov/cyberframework",
+        "cisMappingCheckedAt": null,
+        "cisSource": null,
+        "note": "CSF category ids confirmed against NIST. CIS references are candidates until checked against the CIS official mapping to CSF 2.0."
+      }
+    },
+    {
+      "id": "grd-deny-public-storage",
+      "title": "Block public object storage",
+      "type": "preventive",
+      "intent": "Deny storage buckets or containers that allow anonymous public read, unless tagged as an approved public website with an exception id.",
+      "frameworkRefs": {
+        "csf": [
+          "PR.DS",
+          "PR.PS"
+        ],
+        "cis": [
+          "3",
+          "4"
+        ]
+      },
+      "mappingVerified": false,
+      "examples": [
+        {
+          "language": "rego",
+          "code": "package guardrails.storage\n\ndeny[msg] {\n  input.resource.type == \"object_storage_bucket\"\n  input.resource.public_read == true\n  not input.resource.tags[\"exception-id\"]\n  msg := sprintf(\"bucket %s would be public without an approved exception\", [input.resource.name])\n}",
+          "note": "Illustrative. Resource types, action names and syntax vary by provider and policy engine; validate before use."
+        }
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "verification": {
+        "csfCategoriesCheckedAt": "2026-12-02",
+        "csfSource": "https://www.nist.gov/cyberframework",
+        "cisMappingCheckedAt": null,
+        "cisSource": null,
+        "note": "CSF category ids confirmed against NIST. CIS references are candidates until checked against the CIS official mapping to CSF 2.0."
+      }
+    },
+    {
+      "id": "grd-region-allowlist",
+      "title": "Restrict workloads to approved regions",
+      "type": "preventive",
+      "intent": "Allow resource creation only in approved regions, excluding global services, to support residency and reduce attack surface.",
+      "frameworkRefs": {
+        "csf": [
+          "GV.PO",
+          "PR.PS"
+        ],
+        "cis": [
+          "4"
+        ]
+      },
+      "mappingVerified": false,
+      "examples": [
+        {
+          "language": "pseudo",
+          "code": "IF request.region NOT IN approved_regions\nAND request.service NOT IN global_services\nTHEN deny \"Region not approved. Raise an exception with the platform team.\"\n\napproved_regions = <set per organisational unit; keep empty until confirmed>",
+          "note": "Illustrative. Resource types, action names and syntax vary by provider and policy engine; validate before use."
+        }
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "verification": {
+        "csfCategoriesCheckedAt": "2026-12-02",
+        "csfSource": "https://www.nist.gov/cyberframework",
+        "cisMappingCheckedAt": null,
+        "cisSource": null,
+        "note": "CSF category ids confirmed against NIST. CIS references are candidates until checked against the CIS official mapping to CSF 2.0."
+      }
+    },
+    {
+      "id": "grd-require-encryption",
+      "title": "Require encryption at rest with managed keys",
+      "type": "preventive",
+      "intent": "Deny creation of databases, volumes and buckets without encryption at rest; require customer-managed keys for data classified confidential.",
+      "frameworkRefs": {
+        "csf": [
+          "PR.DS"
+        ],
+        "cis": [
+          "3"
+        ]
+      },
+      "mappingVerified": false,
+      "examples": [
+        {
+          "language": "rego",
+          "code": "package guardrails.encryption\n\ndeny[msg] {\n  input.resource.kind == {\"database\", \"volume\", \"bucket\"}[_]\n  not input.resource.encryption.enabled\n  msg := \"encryption at rest is required\"\n}\n\ndeny[msg] {\n  input.resource.tags[\"data-classification\"] == \"confidential\"\n  input.resource.encryption.key_type != \"customer-managed\"\n  msg := \"confidential data requires a customer-managed key\"\n}",
+          "note": "Illustrative. Resource types, action names and syntax vary by provider and policy engine; validate before use."
+        }
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "verification": {
+        "csfCategoriesCheckedAt": "2026-12-02",
+        "csfSource": "https://www.nist.gov/cyberframework",
+        "cisMappingCheckedAt": null,
+        "cisSource": null,
+        "note": "CSF category ids confirmed against NIST. CIS references are candidates until checked against the CIS official mapping to CSF 2.0."
+      }
+    },
+    {
+      "id": "grd-tag-ownership",
+      "title": "Require ownership and classification tags",
+      "type": "preventive",
+      "intent": "Every resource must carry owner, cost-centre and data-classification tags at creation.",
+      "frameworkRefs": {
+        "csf": [
+          "ID.AM",
+          "GV.RR"
+        ],
+        "cis": [
+          "1",
+          "3"
+        ]
+      },
+      "mappingVerified": false,
+      "examples": [
+        {
+          "language": "rego",
+          "code": "package guardrails.tags\n\nrequired := {\"owner\", \"cost-centre\", \"data-classification\"}\n\ndeny[msg] {\n  missing := required - {k | input.resource.tags[k]}\n  count(missing) > 0\n  msg := sprintf(\"missing tags: %v\", [missing])\n}",
+          "note": "Illustrative. Resource types, action names and syntax vary by provider and policy engine; validate before use."
+        }
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "verification": {
+        "csfCategoriesCheckedAt": "2026-12-02",
+        "csfSource": "https://www.nist.gov/cyberframework",
+        "cisMappingCheckedAt": null,
+        "cisSource": null,
+        "note": "CSF category ids confirmed against NIST. CIS references are candidates until checked against the CIS official mapping to CSF 2.0."
+      }
+    },
+    {
+      "id": "grd-detect-root-use",
+      "title": "Detect use of root or break-glass identities",
+      "type": "detective",
+      "intent": "Alert the security on-call within minutes when a root or break-glass identity signs in or makes changes.",
+      "frameworkRefs": {
+        "csf": [
+          "DE.CM",
+          "PR.AA"
+        ],
+        "cis": [
+          "5",
+          "8"
+        ]
+      },
+      "mappingVerified": false,
+      "examples": [
+        {
+          "language": "pseudo",
+          "code": "WHEN audit_event.principal.type IN (\"root\", \"breakglass\")\nTHEN alert(severity = high, route = \"security-oncall\",\n           context = [principal, source_ip_redacted, actions_last_15m])\nAND open_ticket(requires_justification = true)",
+          "note": "Illustrative. Resource types, action names and syntax vary by provider and policy engine; validate before use."
+        }
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "verification": {
+        "csfCategoriesCheckedAt": "2026-12-02",
+        "csfSource": "https://www.nist.gov/cyberframework",
+        "cisMappingCheckedAt": null,
+        "cisSource": null,
+        "note": "CSF category ids confirmed against NIST. CIS references are candidates until checked against the CIS official mapping to CSF 2.0."
+      }
+    },
+    {
+      "id": "grd-detect-iam-wildcard",
+      "title": "Detect wildcard permissions on new roles",
+      "type": "detective",
+      "intent": "Flag new or changed roles granting all actions on all resources; route to the owning team with a fix-by date.",
+      "frameworkRefs": {
+        "csf": [
+          "PR.AA"
+        ],
+        "cis": [
+          "6"
+        ]
+      },
+      "mappingVerified": false,
+      "examples": [
+        {
+          "language": "rego",
+          "code": "package guardrails.iam\n\nwarn[msg] {\n  stmt := input.policy.statements[_]\n  stmt.effect == \"allow\"\n  stmt.actions[_] == \"*\"\n  stmt.resources[_] == \"*\"\n  msg := sprintf(\"role %s grants *:* — scope it down\", [input.role.name])\n}",
+          "note": "Illustrative. Resource types, action names and syntax vary by provider and policy engine; validate before use."
+        }
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "verification": {
+        "csfCategoriesCheckedAt": "2026-12-02",
+        "csfSource": "https://www.nist.gov/cyberframework",
+        "cisMappingCheckedAt": null,
+        "cisSource": null,
+        "note": "CSF category ids confirmed against NIST. CIS references are candidates until checked against the CIS official mapping to CSF 2.0."
+      }
+    },
+    {
+      "id": "grd-detect-unpatched",
+      "title": "Detect unpatched critical vulnerabilities past SLA",
+      "type": "detective",
+      "intent": "Report running workloads with fixable critical vulnerabilities older than the agreed SLA, grouped by owner.",
+      "frameworkRefs": {
+        "csf": [
+          "ID.RA",
+          "PR.PS"
+        ],
+        "cis": [
+          "7"
+        ]
+      },
+      "mappingVerified": false,
+      "examples": [
+        {
+          "language": "pseudo",
+          "code": "FOR each running workload W\n  FOR each finding F in scan(W.image)\n    IF F.severity == \"critical\" AND F.fix_available AND age(F) > sla_days\n    THEN report(owner = W.tags.owner, workload = W.name, finding = F.id)\n\nsla_days = <agree with risk owner; leave unset until approved>",
+          "note": "Illustrative. Resource types, action names and syntax vary by provider and policy engine; validate before use."
+        }
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "verification": {
+        "csfCategoriesCheckedAt": "2026-12-02",
+        "csfSource": "https://www.nist.gov/cyberframework",
+        "cisMappingCheckedAt": null,
+        "cisSource": null,
+        "note": "CSF category ids confirmed against NIST. CIS references are candidates until checked against the CIS official mapping to CSF 2.0."
+      }
+    },
+    {
+      "id": "grd-react-quarantine-key",
+      "title": "Quarantine exposed access keys automatically",
+      "type": "reactive",
+      "intent": "When a credential is detected in a public repository or by provider notification, disable it, notify the owner and open an incident.",
+      "frameworkRefs": {
+        "csf": [
+          "RS.MI",
+          "PR.AA"
+        ],
+        "cis": [
+          "5",
+          "17"
+        ]
+      },
+      "mappingVerified": false,
+      "examples": [
+        {
+          "language": "pseudo",
+          "code": "ON event \"credential_exposed\" (source = secret_scanner | provider_notice)\n  disable(credential.id)\n  attach_deny_all_policy(credential.principal) UNTIL reviewed\n  notify(owner = credential.principal.owner, channel = \"security-oncall\")\n  open_incident(severity = high, playbook = \"exposed-credential\")",
+          "note": "Illustrative. Resource types, action names and syntax vary by provider and policy engine; validate before use."
+        }
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "verification": {
+        "csfCategoriesCheckedAt": "2026-12-02",
+        "csfSource": "https://www.nist.gov/cyberframework",
+        "cisMappingCheckedAt": null,
+        "cisSource": null,
+        "note": "CSF category ids confirmed against NIST. CIS references are candidates until checked against the CIS official mapping to CSF 2.0."
+      }
+    },
+    {
+      "id": "grd-react-public-bucket",
+      "title": "Auto-remediate newly public storage",
+      "type": "reactive",
+      "intent": "If a bucket becomes public without an exception tag, revert public access and notify the owner.",
+      "frameworkRefs": {
+        "csf": [
+          "RS.MI",
+          "PR.DS"
+        ],
+        "cis": [
+          "3"
+        ]
+      },
+      "mappingVerified": false,
+      "examples": [
+        {
+          "language": "pseudo",
+          "code": "ON event \"bucket_acl_changed\" WHERE bucket.public_read == true\n  IF NOT bucket.tags[\"exception-id\"]\n    set bucket.public_access_block = true\n    notify(owner = bucket.tags.owner, reason = \"public access reverted\")\n    log_remediation(bucket.name)",
+          "note": "Illustrative. Resource types, action names and syntax vary by provider and policy engine; validate before use."
+        }
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "verification": {
+        "csfCategoriesCheckedAt": "2026-12-02",
+        "csfSource": "https://www.nist.gov/cyberframework",
+        "cisMappingCheckedAt": null,
+        "cisSource": null,
+        "note": "CSF category ids confirmed against NIST. CIS references are candidates until checked against the CIS official mapping to CSF 2.0."
+      }
+    },
+    {
+      "id": "grd-admission-signed-images",
+      "title": "Admit only signed container images",
+      "type": "preventive",
+      "intent": "Kubernetes admission control rejects images that are not signed by the build pipeline key.",
+      "frameworkRefs": {
+        "csf": [
+          "PR.PS",
+          "GV.SC"
+        ],
+        "cis": [
+          "2",
+          "16"
+        ]
+      },
+      "mappingVerified": false,
+      "examples": [
+        {
+          "language": "rego",
+          "code": "package kubernetes.admission\n\ndeny[msg] {\n  input.request.kind.kind == \"Pod\"\n  img := input.request.object.spec.containers[_].image\n  not data.signatures.verified[img]\n  msg := sprintf(\"image %s is not signed by the build pipeline\", [img])\n}",
+          "note": "Illustrative. Resource types, action names and syntax vary by provider and policy engine; validate before use."
+        }
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "verification": {
+        "csfCategoriesCheckedAt": "2026-12-02",
+        "csfSource": "https://www.nist.gov/cyberframework",
+        "cisMappingCheckedAt": null,
+        "cisSource": null,
+        "note": "CSF category ids confirmed against NIST. CIS references are candidates until checked against the CIS official mapping to CSF 2.0."
+      }
+    },
+    {
+      "id": "grd-detect-backup-coverage",
+      "title": "Detect tier-1 data stores without immutable backups",
+      "type": "detective",
+      "intent": "Report tier-1 data stores lacking a retention-locked backup in the separate backup account, or without a restore test in 90 days.",
+      "frameworkRefs": {
+        "csf": [
+          "RC.RP",
+          "PR.DS"
+        ],
+        "cis": [
+          "11"
+        ]
+      },
+      "mappingVerified": false,
+      "examples": [
+        {
+          "language": "pseudo",
+          "code": "FOR each store S WHERE S.tags.tier == \"1\"\n  IF NOT exists(backup B WHERE B.source == S AND B.account == backup_account AND B.retention_locked)\n     OR last_restore_test(S) > 90 days ago\n  THEN report(owner = S.tags.owner, store = S.name)",
+          "note": "Illustrative. Resource types, action names and syntax vary by provider and policy engine; validate before use."
+        }
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft",
+      "verification": {
+        "csfCategoriesCheckedAt": "2026-12-02",
+        "csfSource": "https://www.nist.gov/cyberframework",
+        "cisMappingCheckedAt": null,
+        "cisSource": null,
+        "note": "CSF category ids confirmed against NIST. CIS references are candidates until checked against the CIS official mapping to CSF 2.0."
+      }
+    },
+    {
+      "id": "grd-legacy-exception-expiry",
+      "title": "Detect guardrail exceptions past their expiry",
+      "type": "detective",
+      "intent": "Brownfield estates run on exceptions. Report every policy exception whose expiry date has passed or is missing, grouped by owner, so exceptions cannot outlive the legacy constraint that justified them.",
+      "frameworkRefs": {
+        "csf": [
+          "GV.PO",
+          "GV.OV"
+        ],
+        "cis": []
+      },
+      "mappingVerified": false,
+      "verification": {
+        "csfCategoriesCheckedAt": "2026-12-02",
+        "csfSource": "https://www.nist.gov/cyberframework",
+        "cisMappingCheckedAt": null,
+        "cisSource": null,
+        "note": "CSF category ids confirmed. No CIS control proposed; left empty rather than guessed."
+      },
+      "examples": [
+        {
+          "language": "pseudo",
+          "code": "FOR each exception E in policy_exceptions\n  IF E.expiry IS NULL\n    report(owner = E.owner, exception = E.id, reason = \"no expiry\")\n  ELSE IF E.expiry < today\n    report(owner = E.owner, exception = E.id, reason = \"expired \" + E.expiry,\n           linked_constraint = E.brownfield_constraint_id)",
+          "note": "Illustrative. Exception sources differ by policy engine; validate before use."
+        }
+      ],
+      "origin": "generated-practice",
+      "reviewStatus": "draft"
+    }
+  ]
+}
