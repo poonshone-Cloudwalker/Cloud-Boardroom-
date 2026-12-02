@@ -5,11 +5,11 @@ const PANEL = { ciso: 'CISO', cfo: 'CFO', 'platform-lead': 'Platform lead', 'app
 /* Shared stakeholder-context panel for ARB cards and comms prompts. */
 function stakeholderHtml(sc) {
   if (!sc) return '';
-  const li = (arr) => (arr || []).map((x) => '<li>' + esc(x) + '</li>').join('');
-  return '<details class="verdict" data-testid="stakeholder" open><summary>Stakeholder context: ' + esc(sc.stakeholder) + ' · risk appetite ' + esc(sc.riskAppetite) + '</summary>' +
-    '<dl class="kv small"><dt>Budget authority</dt><dd>' + esc(sc.budgetAuthority) + '</dd><dt>Fiscal timing</dt><dd>' + esc(sc.fiscalTiming) + '</dd>' +
-    '<dt>Incentives</dt><dd><ul>' + li(sc.incentives) + '</ul></dd><dt>Their leverage</dt><dd><ul>' + li(sc.leverage) + '</ul></dd></dl>' +
-    '<p class="small muted">Scored on how well you adapt your framing and compromise to this leverage and timing.</p></details>';
+  const li = (arr) => (arr || []).map((x) => html`<li>${x}</li>`);
+  return String(html`<details class="verdict" data-testid="stakeholder" open><summary>Stakeholder context: ${sc.stakeholder} · risk appetite ${sc.riskAppetite}</summary>
+    <dl class="kv small"><dt>Budget authority</dt><dd>${sc.budgetAuthority}</dd><dt>Fiscal timing</dt><dd>${sc.fiscalTiming}</dd>
+    <dt>Incentives</dt><dd><ul>${li(sc.incentives)}</ul></dd><dt>Their leverage</dt><dd><ul>${li(sc.leverage)}</ul></dd></dl>
+    <p class="small muted">Scored on how well you adapt your framing and compromise to this leverage and timing.</p></details>`);
 }
 const RESPONSE_RUBRIC = [
   { id: 'addresses', label: 'Addresses the concern' },
@@ -20,10 +20,9 @@ const RESPONSE_RUBRIC = [
 ];
 
 function objectionCardHtml(o, extra) {
-  return '<article class="card" data-testid="objection"><div class="row">' + pill(PANEL[o.persona] || o.persona, 'gold') + pill(o.objectionType) + provenance(o) + '</div>' +
-    '<p style="margin-top:.5rem"><strong>' + esc(o.prompt) + '</strong></p>' +
-    stakeholderHtml(o.stakeholderContext) +
-    (o.followUps && o.followUps.length ? '<div class="small"><span class="muted">Follow-ups they will ask:</span><ul>' + o.followUps.map((f) => '<li>' + esc(f) + '</li>').join('') + '</ul></div>' : '') + (extra || '') + '</article>';
+  return String(html`<article class="card" data-testid="objection"><div class="row">${raw(pill(PANEL[o.persona] || o.persona, 'gold') + pill(o.objectionType) + provenance(o))}</div>
+    <p style="margin-top:.5rem"><strong>${o.prompt}</strong></p>${raw(stakeholderHtml(o.stakeholderContext))}
+    ${o.followUps && o.followUps.length ? html`<div class="small"><span class="muted">Follow-ups they will ask:</span><ul>${o.followUps.map((f) => html`<li>${f}</li>`)}</ul></div>` : ''}${raw(extra || '')}</article>`);
 }
 
 /* Pick one card per persona: tag matches against the subject, plus weakness targeting. */

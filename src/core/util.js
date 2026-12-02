@@ -4,6 +4,27 @@ const APP = { name: 'CLOUD BOARDROOM', schema: 2, version: '1.1.0' };
 function esc(v) {
   return String(v == null ? '' : v).replace(/[&<>"'`]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[c]));
 }
+/* Escape-by-default HTML. Every ${value} in html`...` is escaped unless it is itself html`...` or raw(...).
+ * Arrays are joined; null, undefined and false render as nothing. Forgetting is safe: the default is escaped.
+ *   html`<li>${item.title}</li>`             -> escaped text
+ *   html`<ul>${items.map((x) => html`<li>${x}</li>`)}</ul>` -> nested, still safe
+ *   raw(trustedMarkup)                       -> explicit opt-out, only for markup this code built itself */
+class SafeHtml { constructor(s) { this.s = s; } toString() { return this.s; } }
+function raw(s) { return new SafeHtml(String(s == null ? '' : s)); }
+function htmlValue(v) {
+  if (v instanceof SafeHtml) return v.s;
+  if (Array.isArray(v)) return v.map(htmlValue).join('');
+  if (v == null || v === false) return '';
+  return esc(v);
+}
+function html(strings, ...vals) {
+  let out = strings[0];
+  for (let i = 0; i < vals.length; i++) out += htmlValue(vals[i]) + strings[i + 1];
+  return new SafeHtml(out);
+}
+/* Only https links are ever rendered as links; anything else (javascript:, data:, http:) becomes '#'. */
+function safeUrl(u) { return /^https:\/\/[^\s"'<>]+$/i.test(String(u || '')) ? String(u) : '#'; }
+
 /* Escape, then keep line breaks readable. */
 function escMultiline(v) { return esc(v).replace(/\n/g, '<br>'); }
 

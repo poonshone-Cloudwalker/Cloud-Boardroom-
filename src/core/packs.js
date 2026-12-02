@@ -80,6 +80,7 @@ function validatePack(env, opts) {
         if (typeof it.mappingVerified !== 'boolean') errors.push(where + ': mappingVerified must be true or false');
         validateVerification(it.verification, where, errors, [['csfCategoriesCheckedAt', 'csfSource'], ['cisMappingCheckedAt', 'cisSource']]);
       }
+      for (const u of [].concat(it.sources || [], it.source || [], it.sourceUrl || [])) if (!/^https:\/\/[^\s"'<>]+$/i.test(String(u))) errors.push(where + ': sources must be https URLs (got "' + String(u).slice(0, 40) + '")');
       if (k === 'controlMappings') {
         if (typeof it.verified !== 'boolean') errors.push(where + ': verified must be true or false');
         if (it.verified && !it.lastVerified) errors.push(where + ': verified rows need lastVerified');

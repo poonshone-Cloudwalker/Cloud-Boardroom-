@@ -645,12 +645,56 @@ module.exports = {
     const t = await page.textContent('[data-testid="pack-preview"]');
     assert.match(t, /needs at least one brownfield constraint/); assert.match(t, /stakeholderContext is required/);
     await page.click('button:has-text("Cancel")');
+    const map = await S(page, () => { const d = JSON.parse(JSON.stringify(window.CloudBoardroom.S.lib.controlMappings[0])); delete d._src; return d; });
+    await page.setInputFiles('#pack-file', tmpFile('js.json', makePack({ controlMappings: [Object.assign({}, map, { id: 'map-tst-js', sources: ['javascript:alert(1)'] })] }, { packId: 'jsurl' })));
+    await page.waitForSelector('[data-testid="pack-preview"]');
+    assert.match(await page.textContent('[data-testid="pack-preview"]'), /sources must be https URLs/);
+    await page.click('button:has-text("Cancel")');
     await page.setInputFiles('#pack-file', tmpFile('s1.json', makePack({ decisions: [Object.assign({}, core, { id: 'tst-old' })] }, { minAppSchema: 1, packId: 'old' })));
     await page.waitForSelector('[data-testid="pack-preview"]');
     assert.match(await page.textContent('[data-testid="pack-preview"]'), /schema 2 \(brownfield \+ stakeholder context\) is required/);
   },
 
-  async 'theme: dark mode toggles and persists'({ page, url }) {
+  async 'escaping: hostile text in every content and user field never becomes live HTML'({ page, url }) {
+    const PWN = 'Z"\'><b data-pwn="1">pwn</b><i data-pwn x="';
+    await page.route('https://ai.test.invalid/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: 'AI says ' + PWN } }] }) }));
+    await open(page, url);
+    // Poison every free-text field in the content library.
+    await page.evaluate((P) => {
+      const KEYS = new Set(['title', 'context', 'name', 'summary', 'statement', 'owner', 'modelJustification', 'preMortem', 'prompt', 'exemplar', 'scenario', 'intent', 'code', 'note', 'label', 'whatGoodLooksLike', 'audience', 'csfName', 'stakeholder', 'budgetAuthority', 'fiscalTiming', 'suggestion', 'brownfieldFit', 'objectionType']);
+      const LISTS = new Set(['followUps', 'constraints', 'pitfalls', 'incentives', 'leverage', 'compromiseExamples', 'modelAnswer', 'tags']);
+      const walk = (o) => { if (Array.isArray(o)) return o.forEach(walk); if (!o || typeof o !== 'object') return;
+        for (const k of Object.keys(o)) { const v = o[k];
+          if (typeof v === 'string' && KEYS.has(k)) o[k] = v + P;
+          else if (Array.isArray(v) && LISTS.has(k) && v.every((x) => typeof x === 'string')) o[k] = v.map((x) => x + P);
+          else walk(v); } };
+      walk(window.CloudBoardroom.S.lib);
+    }, PWN);
+    const check = async (where) => { const n = await page.locator('[data-pwn]').count(); assert.strictEqual(n, 0, 'unescaped HTML rendered on ' + where); };
+    // Your own data, through the real UI.
+    await go(page, '#/settings');
+    await page.selectOption('#ai-provider', 'openai'); await page.fill('#ai-base', 'https://ai.test.invalid/v1'); await page.fill('#ai-model', 'm'); await page.fill('#ai-key', 'k');
+    const id = await createDecision(page, { title: 'T' + PWN, context: 'C' + PWN + ' constraint: must hold because contracts require it.', rationale: 'R' + PWN, assumption: 'A' + PWN, triggerDate: '2099-01-01' });
+    await page.fill('#oc-what-' + id, 'W' + PWN); await page.fill('#oc-diff-' + id, 'D' + PWN); await page.click('button:has-text("Log outcome")');
+    await page.click('button:has-text("Ask AI reviewer")'); await page.waitForSelector('[data-testid="ai-box"]');
+    await page.click('button:has-text("Add to Portfolio")');
+    await check('decision');
+    const L = await S(page, () => { const l = window.CloudBoardroom.S.lib; return { c: l.decisions.map((x) => x.id), a: l.architectures.map((x) => x.id), m: l.artifacts.map((x) => x.id) }; });
+    for (const h of ['#/command', '#/studio', '#/log', '#/cases', '#/archs', '#/comms', '#/controls', '#/controls?tab=library', '#/controls?tab=designer', '#/portfolio', '#/settings', '#/arb']) { await go(page, h); await check(h); }
+    for (const c of L.c) { await go(page, '#/case?id=' + c); await page.locator('summary').last().click(); await check('case ' + c); }
+    for (const a of L.a) { await go(page, '#/arch?id=' + a); await page.fill('#arch-s-1', 'S' + PWN); const rv = page.locator('button:has-text("Compare with the model answer")'); while (await rv.count()) await rv.first().click(); await check('arch ' + a); }
+    for (const m of L.m) { await go(page, '#/comm?id=' + m); await page.fill('#comm-text', 'M' + PWN); await page.click('button:has-text("Score it")'); await page.click('button:has-text("Show the exemplar")'); await check('comm ' + m); }
+    await go(page, '#/controls?tab=library'); await page.locator('button:has-text("Adapt in Guardrail Designer")').first().click(); await page.waitForSelector('[data-testid="guard-design"]');
+    await page.locator('[data-input="guardField"][data-field="name"]').first().fill('G' + PWN); await go(page, '#/command'); await go(page, '#/controls?tab=designer'); await check('guardrail designer');
+    await go(page, '#/arb?subject=decision:' + id); await page.click('button:has-text("Convene the panel")'); await page.waitForSelector('[data-testid="arb-verdict"]');
+    for (let i = 0; i < 4; i++) await page.fill('#arb-r-' + i, 'P' + PWN);
+    await page.click('button:has-text("Re-score")'); await check('arb session');
+    await go(page, '#/portfolio'); await page.fill('#pf-terms', 'Q' + PWN); await go(page, '#/command'); await go(page, '#/portfolio'); await check('portfolio');
+    await go(page, '#/case?id=' + L.c[0]); await page.click('button:has-text("Decide under time pressure")');
+    await page.locator('input[name="timed-opt"]').first().check(); await page.fill('#timed-assumptions', 'X' + PWN); await page.click('#timed-submit'); await check('time-pressure probes');
+  },
+
+    async 'theme: dark mode toggles and persists'({ page, url }) {
     await open(page, url);
     await page.click('button[data-action="toggleTheme"]');
     assert.strictEqual(await page.getAttribute('html', 'data-theme'), 'dark');

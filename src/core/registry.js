@@ -146,8 +146,8 @@ function wireEvents() {
 }
 
 /* Small view helpers shared by features. */
-function pageHead(title, lead) { return '<h1>' + esc(title) + '</h1>' + (lead ? '<p class="muted">' + esc(lead) + '</p>' : ''); }
-function pill(text, kind) { return '<span class="pill ' + esc(kind || '') + '">' + esc(text) + '</span>'; }
+function pageHead(title, lead) { return String(html`<h1>${title}</h1>${lead ? html`<p class="muted">${lead}</p>` : ''}`); }
+function pill(text, kind) { return String(html`<span class="pill ${kind || ''}">${text}</span>`); }
 /* Provenance badge: one consistent origin + review status + (optional) verified date + source link
  * on every library item, so a principal/CISO can see at a glance what a case or control is and is not.
  * opts.verified=false omits the verified-date pill; opts.sources=false omits source links; opts.pack=true
@@ -168,11 +168,11 @@ function provenance(item, opts) {
     else if (item.reviewStatus === 'reviewed' || item.reviewStatus === 'published') { if (item.reviewedAt) parts.push(pill('reviewed ' + fmtDate(item.reviewedAt), 'ok')); }
   }
   if (opts.sources !== false) {
-    const srcs = Array.isArray(item.sources) ? item.sources : (item.source || item.sourceUrl ? [item.source || item.sourceUrl] : []);
-    if (srcs.length) parts.push('<span class="prov-src">' + srcs.slice(0, 1).map((u) => '<a href="' + esc(u) + '" rel="noopener noreferrer" target="_blank">source</a>').join('') + (srcs.length > 1 ? ' <span class="muted">+' + (srcs.length - 1) + '</span>' : '') + '</span>');
+    const srcs = (Array.isArray(item.sources) ? item.sources : (item.source || item.sourceUrl ? [item.source || item.sourceUrl] : [])).filter((u) => safeUrl(u) !== '#');
+    if (srcs.length) parts.push(String(html`<span class="prov-src"><a href="${safeUrl(srcs[0])}" rel="noopener noreferrer" target="_blank">source</a>${srcs.length > 1 ? html` <span class="muted">+${srcs.length - 1}</span>` : ''}</span>`));
   }
   if (opts.pack && item._src) parts.push(pill('pack ' + item._src.packId + ' ' + item._src.packVersion));
-  return '<span class="prov">' + parts.join('') + '</span>';
+  return String(html`<span class="prov">${raw(parts.join(''))}</span>`);
 }
-function emptyState(msg) { return '<div class="empty">' + esc(msg) + '</div>'; }
+function emptyState(msg) { return String(html`<div class="empty">${msg}</div>`); }
 function bar(value, max, kind) { const pct = max ? clamp(Math.round(value / max * 100), 0, 100) : 0; return '<div class="bar ' + esc(kind || '') + '" role="img" aria-label="' + esc(value + ' of ' + max) + '"><span style="width:' + pct + '%"></span></div>'; }

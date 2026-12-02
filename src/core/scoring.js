@@ -181,5 +181,5 @@ function rubricPanel(dims, inputName, idPrefix, extra) {
   return rows;
 }
 function verdictBlock(verdicts) {
-  return verdicts.map((v) => '<div class="verdict ' + esc(v.kind) + '"><strong>' + esc(v.title) + '</strong> ' + pill(v.label, v.kind) + '<div>' + esc(v.text) + '</div></div>').join('');
+  return String(html`${verdicts.map((v) => html`<div class="verdict ${v.kind}"><strong>${v.title}</strong> ${raw(pill(v.label, v.kind))}<div>${v.text}</div></div>`)}`);
 }
