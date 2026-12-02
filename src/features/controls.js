@@ -7,18 +7,21 @@ const GUARD_TYPES = { preventive: 'Preventive', detective: 'Detective', reactive
 function rowState(id) { const r = S.ws.controls.rows; if (!r[id]) r[id] = { coverage: '', evidence: '', owner: '', verified: false, lastVerified: '' }; return r[id]; }
 
 function viewControlMap() {
-  const rows = S.lib.controlMappings;
+  const all = S.lib.controlMappings;
   const st = S.ws.controls.rows;
+  const f = S.ui.controlsFilter || {};
+  const rows = all.filter((r) => !f.verified || (st[r.id] || {}).verified || r.verified);
   const known = rows.filter((r) => (st[r.id] || {}).coverage).length;
   return '<p class="muted">Rows are NIST CSF 2.0 categories with candidate CIS Controls v8.1 links. Candidates are unverified until you confirm them against the official mapping; coverage and evidence start empty and stay empty until you know.</p>' +
-    '<p class="small" data-testid="map-summary">' + known + ' of ' + rows.length + ' categories have a known coverage level. ' + (rows.length - known) + ' unknown.</p>' +
+    '<label class="filter-toggle"><input type="checkbox" data-input="controlsFilter" data-field="verified"' + (f.verified ? ' checked' : '') + '> Verified only</label>' +
+    '<p class="small" data-testid="map-summary">' + known + ' of ' + rows.length + ' shown categories have a known coverage level. ' + (rows.length - known) + ' unknown.</p>' +
     '<div class="table-wrap card"><table data-testid="control-map"><thead><tr><th>CSF 2.0 category</th><th>Candidate CIS v8.1 controls</th><th>Mapping</th><th>Your coverage</th><th>Evidence / owner</th></tr></thead><tbody>' +
     rows.map((r) => {
       const s = st[r.id] || {};
       const verified = s.verified || r.verified;
       return '<tr><td><strong>' + esc(r.csfCategory) + '</strong> ' + esc(r.csfName) + '<div class="small muted">' + esc(r.csfFunction) + '</div></td>' +
         '<td>' + (r.cisControls || []).map((c) => esc('CIS ' + c.id + ' ' + c.name)).join('<br>') + '</td>' +
-        '<td>' + (verified ? pill('verified ' + (s.lastVerified || r.lastVerified || ''), 'ok') : pill('needs verification', 'warn')) +
+        '<td>' + provenance(r, { verified: false, sources: false }) + '<div style="margin:.25rem 0">' + (verified ? pill('verified ' + (s.lastVerified || r.lastVerified || ''), 'ok') : pill('needs verification', 'warn')) + '</div>' +
           '<label class="inline small"><input type="checkbox" data-input="ctlField" data-id="' + esc(r.id) + '" data-field="verified"' + (s.verified ? ' checked' : '') + '> I verified this</label>' +
           ((r.sources || []).length ? '<div class="small">' + r.sources.map((u) => '<a href="' + esc(u) + '" rel="noopener noreferrer" target="_blank">source</a>').join(' · ') + '</div>' : '') + '</td>' +
         '<td><select aria-label="' + esc('Coverage for ' + r.csfCategory) + '" id="cov-' + esc(r.id) + '" data-input="ctlField" data-id="' + esc(r.id) + '" data-field="coverage">' + COVERAGE.map(([k, v]) => '<option value="' + k + '"' + ((s.coverage || '') === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></td>' +
@@ -28,9 +31,9 @@ function viewControlMap() {
 }
 
 function viewGuardrailLib() {
-  return '<div class="grid">' + S.lib.guardrails.map((g) => '<article class="card"><h3>' + esc(g.title) + '</h3><div class="row">' + pill(GUARD_TYPES[g.type] || g.type, g.type === 'preventive' ? 'ok' : g.type === 'detective' ? 'warn' : '') + originPill(g.origin) + '</div>' +
+  return '<div class="grid">' + S.lib.guardrails.map((g) => '<article class="card"><h3>' + esc(g.title) + '</h3><div class="row">' + pill(GUARD_TYPES[g.type] || g.type, g.type === 'preventive' ? 'ok' : g.type === 'detective' ? 'warn' : '') + provenance(g) + '</div>' +
     '<p class="small" style="margin-top:.5rem">' + esc(g.intent) + '</p>' +
-    '<p class="small muted">CSF: ' + esc((g.frameworkRefs.csf || []).join(', ')) + ' · CIS: ' + esc((g.frameworkRefs.cis || []).map((x) => 'CIS ' + x).join(', ')) + ' ' + pill('mapping unverified', 'warn') + '</p>' +
+    '<p class="small muted">CSF: ' + esc((g.frameworkRefs.csf || []).join(', ')) + ' · CIS: ' + esc((g.frameworkRefs.cis || []).map((x) => 'CIS ' + x).join(', ')) + ' ' + (g.mappingVerified ? pill('mapping verified', 'ok') : pill('mapping unverified', 'warn')) + '</p>' +
     (g.examples || []).map((e) => '<details><summary>Example (' + esc(e.language) + ')</summary><pre>' + esc(e.code) + '</pre>' + (e.note ? '<p class="small muted">' + esc(e.note) + '</p>' : '') + '</details>').join('') +
     '<button type="button" data-action="guardFromLib" data-id="' + esc(g.id) + '">Adapt in Guardrail Designer</button></article>').join('') + '</div>';
 }
@@ -73,6 +76,7 @@ registerFeature({
   nav: [{ view: 'controls', group: 'Govern', label: 'Guardrails & control map', order: 2 }],
   inputs: {
     ctlField(v, ds) { const s = rowState(ds.id); s[ds.field] = v; if (ds.field === 'verified') s.lastVerified = v ? todayISO() : ''; save(); return ds.field === 'verified' || ds.field === 'coverage'; },
+    controlsFilter(v, ds) { S.ui.controlsFilter = S.ui.controlsFilter || {}; S.ui.controlsFilter[ds.field] = v; return true; },
     guardField(v, ds) { const g = S.ws.controls.designs.find((x) => x.id === ds.id); g[ds.field] = v; save(); return ['type', 'enforcement'].includes(ds.field); },
     guardCsf(v, ds) { const g = S.ws.controls.designs.find((x) => x.id === ds.id); g.csf = v ? Array.from(new Set(g.csf.concat(ds.cat))) : g.csf.filter((c) => c !== ds.cat); save(); return true; },
   },

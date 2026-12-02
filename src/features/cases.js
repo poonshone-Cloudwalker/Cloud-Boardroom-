@@ -5,16 +5,16 @@ let _timedInterval = null;
 function viewCases() {
   const f = S.ui.caseFilter || { persona: '', q: '' };
   const q = (f.q || '').toLowerCase();
-  const list = S.lib.decisions.filter((c) => (!f.persona || c.persona === f.persona) && (!q || (c.title + ' ' + c.context + ' ' + (c.tags || []).join(' ')).toLowerCase().includes(q)));
+  const list = S.lib.decisions.filter((c) => (!f.persona || c.persona === f.persona) && (!q || (c.title + ' ' + c.context + ' ' + (c.tags || []).join(' ')).toLowerCase().includes(q)) && (!f.verified || c.reviewStatus === 'reviewed' || c.reviewStatus === 'published'));
   const order = { strategy: 0, platform: 1, security: 2 };
   list.sort((a, b) => order[a.persona] - order[b.persona]);
   const started = new Set(decisions().map((d) => d.sourceCaseId));
   return pageHead('Case library', S.lib.decisions.length + ' decision cases. Each has a model justification and a pre-mortem — one defensible answer, never an answer key.') +
     '<div class="card"><div class="grid"><div><label for="cf-q">Search</label><input id="cf-q" type="search" data-input="caseFilter" data-field="q" value="' + esc(f.q || '') + '"></div>' +
-    '<div><label for="cf-p">Persona</label><select id="cf-p" data-input="caseFilter" data-field="persona"><option value="">All</option>' + Object.entries(PERSONA_LABELS).map(([k, v]) => '<option value="' + k + '"' + (f.persona === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div></div>' +
+    '<div><label for="cf-p">Persona</label><select id="cf-p" data-input="caseFilter" data-field="persona"><option value="">All</option>' + Object.entries(PERSONA_LABELS).map(([k, v]) => '<option value="' + k + '"' + (f.persona === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div><div><label class="filter-toggle" for="cf-v"><input id="cf-v" type="checkbox" data-input="caseFilter" data-field="verified"' + (f.verified ? ' checked' : '') + '> Verified only</label></div></div>' +
     '<p class="small muted" style="margin-top:.5rem" data-testid="case-count">' + plural(list.length, 'case') + ' shown</p></div>' +
     '<div class="grid">' + list.map((c) => '<article class="card" data-testid="case-card"><h3><a href="' + hrefFor('case', { id: c.id }) + '">' + esc(c.title) + '</a></h3>' +
-      '<div class="row">' + pill(PERSONA_LABELS[c.persona]) + originPill(c.origin) + pill(c.reviewStatus) + (started.has(c.id) ? pill('started', 'ok') : '') + '</div>' +
+      '<div class="row">' + pill(PERSONA_LABELS[c.persona]) + provenance(c) + (started.has(c.id) ? pill('started', 'ok') : '') + '</div>' +
       '<p class="small" style="margin-top:.5rem">' + esc(String(c.context).slice(0, 180)) + '…</p></article>').join('') + '</div>';
 }
 
@@ -23,7 +23,7 @@ function viewCase(p) {
   if (!c) return pageHead('Case not found') + '<p><a href="' + hrefFor('cases') + '">Back to cases</a></p>';
   const mine = decisions().filter((d) => d.sourceCaseId === c.id);
   return '<p><a href="' + hrefFor('cases') + '">← Case library</a></p>' + pageHead(c.title) +
-    '<div class="row" style="margin-bottom:1rem">' + pill(PERSONA_LABELS[c.persona]) + originPill(c.origin) + pill(c.reviewStatus) + (c._src ? pill('pack ' + c._src.packId + ' ' + c._src.packVersion) : '') + '</div>' +
+    '<div class="row" style="margin-bottom:1rem">' + pill(PERSONA_LABELS[c.persona]) + provenance(c, { pack: true }) + '</div>' +
     '<section class="card"><h2>Context</h2><p>' + escMultiline(c.context) + '</p>' +
     '<h3>Options</h3><ul>' + c.options.map((o) => '<li><strong>' + esc(o.name) + '</strong>' + (o.summary ? ' — ' + esc(o.summary) : '') + '</li>').join('') + '</ul>' +
     '<h3>Suggested criteria</h3><p>' + c.criteria.map((x) => esc(x.name) + ' (' + esc(x.weight) + ')').join(' · ') + '</p>' +

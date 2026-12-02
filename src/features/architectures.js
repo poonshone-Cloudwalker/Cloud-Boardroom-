@@ -38,7 +38,7 @@ function viewArchs() {
     '<div class="grid">' + S.lib.architectures.map((a) => {
       const att = S.ws.architectures.attempts[a.id];
       const done = att ? att.sections.filter((x) => x.trim()).length : 0;
-      return '<article class="card"><h3><a href="' + hrefFor('arch', { id: a.id }) + '">' + esc(a.title) + '</a></h3><div class="row">' + pill(PERSONA_LABELS[a.persona] || a.persona) + originPill(a.origin) + pill(a.reviewStatus) + (done ? pill(done + '/7 sections', done === 7 ? 'ok' : 'warn') : '') + '</div>' +
+      return '<article class="card"><h3><a href="' + hrefFor('arch', { id: a.id }) + '">' + esc(a.title) + '</a></h3><div class="row">' + pill(PERSONA_LABELS[a.persona] || a.persona) + provenance(a) + (done ? pill(done + '/7 sections', done === 7 ? 'ok' : 'warn') : '') + '</div>' +
         '<p class="small" style="margin-top:.5rem">' + esc(String(a.scenario).slice(0, 170)) + '…</p></article>';
     }).join('') + '</div>';
 }
@@ -53,7 +53,7 @@ function viewArch(p) {
   const v = min <= 1 ? { kind: 'danger', label: 'Priority review', text: 'The panel would stop at "' + low.label + '".' } : min >= 3 && avg >= 3.2 ? { kind: 'ok', label: 'Likely to pass', text: 'Expect probing on "' + low.label + '".' } : { kind: 'warn', label: 'Borderline', text: 'Strengthen "' + low.label + '" before you present.' };
   const aiHash = artifactHash({ id: a.id, sections: att.sections });
   return '<p><a href="' + hrefFor('archs') + '">← Reference architectures</a></p>' + pageHead(a.title) +
-    '<div class="row" style="margin-bottom:1rem">' + pill(PERSONA_LABELS[a.persona] || a.persona) + originPill(a.origin) + pill(a.reviewStatus) + '</div>' +
+    '<div class="row" style="margin-bottom:1rem">' + pill(PERSONA_LABELS[a.persona] || a.persona) + provenance(a, { pack: true }) + '</div>' +
     '<section class="card"><h2>Scenario</h2><p>' + escMultiline(a.scenario) + '</p><h3>Constraints</h3><ul>' + a.constraints.map((c) => '<li>' + esc(c) + '</li>').join('') + '</ul>' +
       ((a.brownfieldConstraints || []).length ? '<h3>Brownfield constraints <span class="hint">your design must work within these</span></h3><ul data-testid="arch-bf">' + a.brownfieldConstraints.map((b) => '<li>' + pill(BF_TYPE_LABELS[b.type] || b.type) + ' ' + pill(b.negotiable ? 'negotiable' : 'fixed', b.negotiable ? '' : 'warn') + ' ' + esc(b.statement) + '</li>').join('') + '</ul>' : '') + '</section>' +
     ARCH_SECTIONS.map((name, i) => '<section class="card"><h2>' + (i + 1) + '. ' + esc(name) + '</h2><label for="arch-s-' + i + '" class="sr-only">' + esc(name) + '</label><textarea id="arch-s-' + i + '" data-input="archSection" data-id="' + esc(a.id) + '" data-idx="' + i + '">' + esc(att.sections[i] || '') + '</textarea>' +

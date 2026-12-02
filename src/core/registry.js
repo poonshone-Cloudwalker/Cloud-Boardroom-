@@ -149,5 +149,28 @@ function wireEvents() {
 function pageHead(title, lead) { return '<h1>' + esc(title) + '</h1>' + (lead ? '<p class="muted">' + esc(lead) + '</p>' : ''); }
 function pill(text, kind) { return '<span class="pill ' + esc(kind || '') + '">' + esc(text) + '</span>'; }
 function originPill(o) { return pill(o === 'sanitized-real' ? 'sanitized' : o === 'synthetic-case' ? 'synthetic case' : 'generated practice'); }
+/* Provenance badge: one consistent origin + review status + (optional) verified date + source link
+ * on every library item, so a principal/CISO can see at a glance what a case or control is and is not.
+ * opts.verified=false omits the verified-date pill; opts.sources=false omits source links; opts.pack=true
+ * includes the pack id/version when the item came from a content pack. */
+function reviewKind(s) { return s === 'published' || s === 'reviewed' ? 'ok' : 'warn'; }
+function reviewPill(s) { return pill(s, reviewKind(s)); }
+function provenance(item, opts) {
+  opts = opts || {};
+  if (!item) return '';
+  const parts = [originPill(item.origin), reviewPill(item.reviewStatus)];
+  if (opts.verified !== false) {
+    const vd = item.lastVerified || item.lastReviewed || (item.verification && (item.verification.cisMappingVerifiedAt || item.verification.cisMappingCheckedAt || item.verification.categoryIdVerifiedAt || item.verification.csfCategoriesCheckedAt));
+    if (vd) parts.push(pill('verified ' + fmtDate(vd), 'ok'));
+    else if (item.verified === true) parts.push(pill('verified', 'ok'));
+    else if (item.mappingVerified === true) parts.push(pill('mapping verified', 'ok'));
+  }
+  if (opts.sources !== false) {
+    const srcs = Array.isArray(item.sources) ? item.sources : (item.source || item.sourceUrl ? [item.source || item.sourceUrl] : []);
+    if (srcs.length) parts.push('<span class="prov-src">' + srcs.slice(0, 1).map((u) => '<a href="' + esc(u) + '" rel="noopener noreferrer" target="_blank">source</a>').join('') + (srcs.length > 1 ? ' <span class="muted">+' + (srcs.length - 1) + '</span>' : '') + '</span>');
+  }
+  if (opts.pack && item._src) parts.push(pill('pack ' + item._src.packId + ' ' + item._src.packVersion));
+  return '<span class="prov">' + parts.join('') + '</span>';
+}
 function emptyState(msg) { return '<div class="empty">' + esc(msg) + '</div>'; }
 function bar(value, max, kind) { const pct = max ? clamp(Math.round(value / max * 100), 0, 100) : 0; return '<div class="bar ' + esc(kind || '') + '" role="img" aria-label="' + esc(value + ' of ' + max) + '"><span style="width:' + pct + '%"></span></div>'; }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+8e42ma2SrYy5Wln+YHuRQw1fouhSlmHhJ/VhrE8/fM='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sAvMEOEO6KW0TE3/7zNCONmRN8/HJQaK9Mnk/HFp98s='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="CLOUD BOARDROOM — decide better, defend it, learn from your own outcomes. Offline, local-only decision workspace for principal cloud architects, platform leaders and CISOs.">
 <meta name="color-scheme" content="light dark">
@@ -179,6 +179,18 @@ details { margin: .5rem 0; } summary { cursor: pointer; min-height: 44px; displa
 }
 @media print { .sidenav, .bottomnav, .topbar, .skip-link, button { display: none !important; } .layout { display: block; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+
+/* Provenance badge: a compact row of pills + source link on every library item.
+   Reuses .pill; .ok / .warn kinds already defined. */
+.prov { display: inline-flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+.prov .pill { font-size: .74rem; padding: 0 8px; }
+.prov-src { font-size: .78rem; }
+.prov-src a { text-decoration: underline; }
+.prov-src .muted { font-size: .72rem; }
+/* Verified-only filter toggle used on the Case library and Control map. */
+.filter-toggle { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; font-size: .875rem; color: var(--text-2); }
+.filter-toggle input { width: 22px; height: 22px; accent-color: var(--primary-fill); }
 
 </style>
 </head>
@@ -598,6 +610,29 @@ function wireEvents() {
 function pageHead(title, lead) { return '<h1>' + esc(title) + '</h1>' + (lead ? '<p class="muted">' + esc(lead) + '</p>' : ''); }
 function pill(text, kind) { return '<span class="pill ' + esc(kind || '') + '">' + esc(text) + '</span>'; }
 function originPill(o) { return pill(o === 'sanitized-real' ? 'sanitized' : o === 'synthetic-case' ? 'synthetic case' : 'generated practice'); }
+/* Provenance badge: one consistent origin + review status + (optional) verified date + source link
+ * on every library item, so a principal/CISO can see at a glance what a case or control is and is not.
+ * opts.verified=false omits the verified-date pill; opts.sources=false omits source links; opts.pack=true
+ * includes the pack id/version when the item came from a content pack. */
+function reviewKind(s) { return s === 'published' || s === 'reviewed' ? 'ok' : 'warn'; }
+function reviewPill(s) { return pill(s, reviewKind(s)); }
+function provenance(item, opts) {
+  opts = opts || {};
+  if (!item) return '';
+  const parts = [originPill(item.origin), reviewPill(item.reviewStatus)];
+  if (opts.verified !== false) {
+    const vd = item.lastVerified || item.lastReviewed || (item.verification && (item.verification.cisMappingVerifiedAt || item.verification.cisMappingCheckedAt || item.verification.categoryIdVerifiedAt || item.verification.csfCategoriesCheckedAt));
+    if (vd) parts.push(pill('verified ' + fmtDate(vd), 'ok'));
+    else if (item.verified === true) parts.push(pill('verified', 'ok'));
+    else if (item.mappingVerified === true) parts.push(pill('mapping verified', 'ok'));
+  }
+  if (opts.sources !== false) {
+    const srcs = Array.isArray(item.sources) ? item.sources : (item.source || item.sourceUrl ? [item.source || item.sourceUrl] : []);
+    if (srcs.length) parts.push('<span class="prov-src">' + srcs.slice(0, 1).map((u) => '<a href="' + esc(u) + '" rel="noopener noreferrer" target="_blank">source</a>').join('') + (srcs.length > 1 ? ' <span class="muted">+' + (srcs.length - 1) + '</span>' : '') + '</span>');
+  }
+  if (opts.pack && item._src) parts.push(pill('pack ' + item._src.packId + ' ' + item._src.packVersion));
+  return '<span class="prov">' + parts.join('') + '</span>';
+}
 function emptyState(msg) { return '<div class="empty">' + esc(msg) + '</div>'; }
 function bar(value, max, kind) { const pct = max ? clamp(Math.round(value / max * 100), 0, 100) : 0; return '<div class="bar ' + esc(kind || '') + '" role="img" aria-label="' + esc(value + ' of ' + max) + '"><span style="width:' + pct + '%"></span></div>'; }
 
@@ -1723,16 +1758,16 @@ let _timedInterval = null;
 function viewCases() {
   const f = S.ui.caseFilter || { persona: '', q: '' };
   const q = (f.q || '').toLowerCase();
-  const list = S.lib.decisions.filter((c) => (!f.persona || c.persona === f.persona) && (!q || (c.title + ' ' + c.context + ' ' + (c.tags || []).join(' ')).toLowerCase().includes(q)));
+  const list = S.lib.decisions.filter((c) => (!f.persona || c.persona === f.persona) && (!q || (c.title + ' ' + c.context + ' ' + (c.tags || []).join(' ')).toLowerCase().includes(q)) && (!f.verified || c.reviewStatus === 'reviewed' || c.reviewStatus === 'published'));
   const order = { strategy: 0, platform: 1, security: 2 };
   list.sort((a, b) => order[a.persona] - order[b.persona]);
   const started = new Set(decisions().map((d) => d.sourceCaseId));
   return pageHead('Case library', S.lib.decisions.length + ' decision cases. Each has a model justification and a pre-mortem — one defensible answer, never an answer key.') +
     '<div class="card"><div class="grid"><div><label for="cf-q">Search</label><input id="cf-q" type="search" data-input="caseFilter" data-field="q" value="' + esc(f.q || '') + '"></div>' +
-    '<div><label for="cf-p">Persona</label><select id="cf-p" data-input="caseFilter" data-field="persona"><option value="">All</option>' + Object.entries(PERSONA_LABELS).map(([k, v]) => '<option value="' + k + '"' + (f.persona === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div></div>' +
+    '<div><label for="cf-p">Persona</label><select id="cf-p" data-input="caseFilter" data-field="persona"><option value="">All</option>' + Object.entries(PERSONA_LABELS).map(([k, v]) => '<option value="' + k + '"' + (f.persona === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div><div><label class="filter-toggle" for="cf-v"><input id="cf-v" type="checkbox" data-input="caseFilter" data-field="verified"' + (f.verified ? ' checked' : '') + '> Verified only</label></div></div>' +
     '<p class="small muted" style="margin-top:.5rem" data-testid="case-count">' + plural(list.length, 'case') + ' shown</p></div>' +
     '<div class="grid">' + list.map((c) => '<article class="card" data-testid="case-card"><h3><a href="' + hrefFor('case', { id: c.id }) + '">' + esc(c.title) + '</a></h3>' +
-      '<div class="row">' + pill(PERSONA_LABELS[c.persona]) + originPill(c.origin) + pill(c.reviewStatus) + (started.has(c.id) ? pill('started', 'ok') : '') + '</div>' +
+      '<div class="row">' + pill(PERSONA_LABELS[c.persona]) + provenance(c) + (started.has(c.id) ? pill('started', 'ok') : '') + '</div>' +
       '<p class="small" style="margin-top:.5rem">' + esc(String(c.context).slice(0, 180)) + '…</p></article>').join('') + '</div>';
 }
 
@@ -1741,7 +1776,7 @@ function viewCase(p) {
   if (!c) return pageHead('Case not found') + '<p><a href="' + hrefFor('cases') + '">Back to cases</a></p>';
   const mine = decisions().filter((d) => d.sourceCaseId === c.id);
   return '<p><a href="' + hrefFor('cases') + '">← Case library</a></p>' + pageHead(c.title) +
-    '<div class="row" style="margin-bottom:1rem">' + pill(PERSONA_LABELS[c.persona]) + originPill(c.origin) + pill(c.reviewStatus) + (c._src ? pill('pack ' + c._src.packId + ' ' + c._src.packVersion) : '') + '</div>' +
+    '<div class="row" style="margin-bottom:1rem">' + pill(PERSONA_LABELS[c.persona]) + provenance(c, { pack: true }) + '</div>' +
     '<section class="card"><h2>Context</h2><p>' + escMultiline(c.context) + '</p>' +
     '<h3>Options</h3><ul>' + c.options.map((o) => '<li><strong>' + esc(o.name) + '</strong>' + (o.summary ? ' — ' + esc(o.summary) : '') + '</li>').join('') + '</ul>' +
     '<h3>Suggested criteria</h3><p>' + c.criteria.map((x) => esc(x.name) + ' (' + esc(x.weight) + ')').join(' · ') + '</p>' +
@@ -1865,7 +1900,7 @@ const RESPONSE_RUBRIC = [
 ];
 
 function objectionCardHtml(o, extra) {
-  return '<article class="card" data-testid="objection"><div class="row">' + pill(PANEL[o.persona] || o.persona, 'gold') + pill(o.objectionType) + originPill(o.origin) + '</div>' +
+  return '<article class="card" data-testid="objection"><div class="row">' + pill(PANEL[o.persona] || o.persona, 'gold') + pill(o.objectionType) + provenance(o) + '</div>' +
     '<p style="margin-top:.5rem"><strong>' + esc(o.prompt) + '</strong></p>' +
     stakeholderHtml(o.stakeholderContext) +
     (o.followUps && o.followUps.length ? '<div class="small"><span class="muted">Follow-ups they will ask:</span><ul>' + o.followUps.map((f) => '<li>' + esc(f) + '</li>').join('') + '</ul></div>' : '') + (extra || '') + '</article>';
@@ -2007,18 +2042,21 @@ const GUARD_TYPES = { preventive: 'Preventive', detective: 'Detective', reactive
 function rowState(id) { const r = S.ws.controls.rows; if (!r[id]) r[id] = { coverage: '', evidence: '', owner: '', verified: false, lastVerified: '' }; return r[id]; }
 
 function viewControlMap() {
-  const rows = S.lib.controlMappings;
+  const all = S.lib.controlMappings;
   const st = S.ws.controls.rows;
+  const f = S.ui.controlsFilter || {};
+  const rows = all.filter((r) => !f.verified || (st[r.id] || {}).verified || r.verified);
   const known = rows.filter((r) => (st[r.id] || {}).coverage).length;
   return '<p class="muted">Rows are NIST CSF 2.0 categories with candidate CIS Controls v8.1 links. Candidates are unverified until you confirm them against the official mapping; coverage and evidence start empty and stay empty until you know.</p>' +
-    '<p class="small" data-testid="map-summary">' + known + ' of ' + rows.length + ' categories have a known coverage level. ' + (rows.length - known) + ' unknown.</p>' +
+    '<label class="filter-toggle"><input type="checkbox" data-input="controlsFilter" data-field="verified"' + (f.verified ? ' checked' : '') + '> Verified only</label>' +
+    '<p class="small" data-testid="map-summary">' + known + ' of ' + rows.length + ' shown categories have a known coverage level. ' + (rows.length - known) + ' unknown.</p>' +
     '<div class="table-wrap card"><table data-testid="control-map"><thead><tr><th>CSF 2.0 category</th><th>Candidate CIS v8.1 controls</th><th>Mapping</th><th>Your coverage</th><th>Evidence / owner</th></tr></thead><tbody>' +
     rows.map((r) => {
       const s = st[r.id] || {};
       const verified = s.verified || r.verified;
       return '<tr><td><strong>' + esc(r.csfCategory) + '</strong> ' + esc(r.csfName) + '<div class="small muted">' + esc(r.csfFunction) + '</div></td>' +
         '<td>' + (r.cisControls || []).map((c) => esc('CIS ' + c.id + ' ' + c.name)).join('<br>') + '</td>' +
-        '<td>' + (verified ? pill('verified ' + (s.lastVerified || r.lastVerified || ''), 'ok') : pill('needs verification', 'warn')) +
+        '<td>' + provenance(r, { verified: false, sources: false }) + '<div style="margin:.25rem 0">' + (verified ? pill('verified ' + (s.lastVerified || r.lastVerified || ''), 'ok') : pill('needs verification', 'warn')) + '</div>' +
           '<label class="inline small"><input type="checkbox" data-input="ctlField" data-id="' + esc(r.id) + '" data-field="verified"' + (s.verified ? ' checked' : '') + '> I verified this</label>' +
           ((r.sources || []).length ? '<div class="small">' + r.sources.map((u) => '<a href="' + esc(u) + '" rel="noopener noreferrer" target="_blank">source</a>').join(' · ') + '</div>' : '') + '</td>' +
         '<td><select aria-label="' + esc('Coverage for ' + r.csfCategory) + '" id="cov-' + esc(r.id) + '" data-input="ctlField" data-id="' + esc(r.id) + '" data-field="coverage">' + COVERAGE.map(([k, v]) => '<option value="' + k + '"' + ((s.coverage || '') === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></td>' +
@@ -2028,9 +2066,9 @@ function viewControlMap() {
 }
 
 function viewGuardrailLib() {
-  return '<div class="grid">' + S.lib.guardrails.map((g) => '<article class="card"><h3>' + esc(g.title) + '</h3><div class="row">' + pill(GUARD_TYPES[g.type] || g.type, g.type === 'preventive' ? 'ok' : g.type === 'detective' ? 'warn' : '') + originPill(g.origin) + '</div>' +
+  return '<div class="grid">' + S.lib.guardrails.map((g) => '<article class="card"><h3>' + esc(g.title) + '</h3><div class="row">' + pill(GUARD_TYPES[g.type] || g.type, g.type === 'preventive' ? 'ok' : g.type === 'detective' ? 'warn' : '') + provenance(g) + '</div>' +
     '<p class="small" style="margin-top:.5rem">' + esc(g.intent) + '</p>' +
-    '<p class="small muted">CSF: ' + esc((g.frameworkRefs.csf || []).join(', ')) + ' · CIS: ' + esc((g.frameworkRefs.cis || []).map((x) => 'CIS ' + x).join(', ')) + ' ' + pill('mapping unverified', 'warn') + '</p>' +
+    '<p class="small muted">CSF: ' + esc((g.frameworkRefs.csf || []).join(', ')) + ' · CIS: ' + esc((g.frameworkRefs.cis || []).map((x) => 'CIS ' + x).join(', ')) + ' ' + (g.mappingVerified ? pill('mapping verified', 'ok') : pill('mapping unverified', 'warn')) + '</p>' +
     (g.examples || []).map((e) => '<details><summary>Example (' + esc(e.language) + ')</summary><pre>' + esc(e.code) + '</pre>' + (e.note ? '<p class="small muted">' + esc(e.note) + '</p>' : '') + '</details>').join('') +
     '<button type="button" data-action="guardFromLib" data-id="' + esc(g.id) + '">Adapt in Guardrail Designer</button></article>').join('') + '</div>';
 }
@@ -2073,6 +2111,7 @@ registerFeature({
   nav: [{ view: 'controls', group: 'Govern', label: 'Guardrails & control map', order: 2 }],
   inputs: {
     ctlField(v, ds) { const s = rowState(ds.id); s[ds.field] = v; if (ds.field === 'verified') s.lastVerified = v ? todayISO() : ''; save(); return ds.field === 'verified' || ds.field === 'coverage'; },
+    controlsFilter(v, ds) { S.ui.controlsFilter = S.ui.controlsFilter || {}; S.ui.controlsFilter[ds.field] = v; return true; },
     guardField(v, ds) { const g = S.ws.controls.designs.find((x) => x.id === ds.id); g[ds.field] = v; save(); return ['type', 'enforcement'].includes(ds.field); },
     guardCsf(v, ds) { const g = S.ws.controls.designs.find((x) => x.id === ds.id); g.csf = v ? Array.from(new Set(g.csf.concat(ds.cat))) : g.csf.filter((c) => c !== ds.cat); save(); return true; },
   },
@@ -2129,7 +2168,7 @@ function viewArchs() {
     '<div class="grid">' + S.lib.architectures.map((a) => {
       const att = S.ws.architectures.attempts[a.id];
       const done = att ? att.sections.filter((x) => x.trim()).length : 0;
-      return '<article class="card"><h3><a href="' + hrefFor('arch', { id: a.id }) + '">' + esc(a.title) + '</a></h3><div class="row">' + pill(PERSONA_LABELS[a.persona] || a.persona) + originPill(a.origin) + pill(a.reviewStatus) + (done ? pill(done + '/7 sections', done === 7 ? 'ok' : 'warn') : '') + '</div>' +
+      return '<article class="card"><h3><a href="' + hrefFor('arch', { id: a.id }) + '">' + esc(a.title) + '</a></h3><div class="row">' + pill(PERSONA_LABELS[a.persona] || a.persona) + provenance(a) + (done ? pill(done + '/7 sections', done === 7 ? 'ok' : 'warn') : '') + '</div>' +
         '<p class="small" style="margin-top:.5rem">' + esc(String(a.scenario).slice(0, 170)) + '…</p></article>';
     }).join('') + '</div>';
 }
@@ -2144,7 +2183,7 @@ function viewArch(p) {
   const v = min <= 1 ? { kind: 'danger', label: 'Priority review', text: 'The panel would stop at "' + low.label + '".' } : min >= 3 && avg >= 3.2 ? { kind: 'ok', label: 'Likely to pass', text: 'Expect probing on "' + low.label + '".' } : { kind: 'warn', label: 'Borderline', text: 'Strengthen "' + low.label + '" before you present.' };
   const aiHash = artifactHash({ id: a.id, sections: att.sections });
   return '<p><a href="' + hrefFor('archs') + '">← Reference architectures</a></p>' + pageHead(a.title) +
-    '<div class="row" style="margin-bottom:1rem">' + pill(PERSONA_LABELS[a.persona] || a.persona) + originPill(a.origin) + pill(a.reviewStatus) + '</div>' +
+    '<div class="row" style="margin-bottom:1rem">' + pill(PERSONA_LABELS[a.persona] || a.persona) + provenance(a, { pack: true }) + '</div>' +
     '<section class="card"><h2>Scenario</h2><p>' + escMultiline(a.scenario) + '</p><h3>Constraints</h3><ul>' + a.constraints.map((c) => '<li>' + esc(c) + '</li>').join('') + '</ul>' +
       ((a.brownfieldConstraints || []).length ? '<h3>Brownfield constraints <span class="hint">your design must work within these</span></h3><ul data-testid="arch-bf">' + a.brownfieldConstraints.map((b) => '<li>' + pill(BF_TYPE_LABELS[b.type] || b.type) + ' ' + pill(b.negotiable ? 'negotiable' : 'fixed', b.negotiable ? '' : 'warn') + ' ' + esc(b.statement) + '</li>').join('') + '</ul>' : '') + '</section>' +
     ARCH_SECTIONS.map((name, i) => '<section class="card"><h2>' + (i + 1) + '. ' + esc(name) + '</h2><label for="arch-s-' + i + '" class="sr-only">' + esc(name) + '</label><textarea id="arch-s-' + i + '" data-input="archSection" data-id="' + esc(a.id) + '" data-idx="' + i + '">' + esc(att.sections[i] || '') + '</textarea>' +
@@ -2214,7 +2253,7 @@ function viewComms() {
   const list = S.lib.artifacts.filter((a) => !f || a.type === f);
   return pageHead('Executive comms arena', S.lib.artifacts.length + ' prompts with exemplars. Write it, score it on four dimensions, then compare.') +
     '<div class="card"><label for="cm-type">Type</label><select id="cm-type" data-input="commsType"><option value="">All</option>' + Object.entries(COMMS_TYPES).map(([k, v]) => '<option value="' + k + '"' + (f === k ? ' selected' : '') + '>' + esc(v) + '</option>').join('') + '</select></div>' +
-    '<div class="grid">' + list.map((a) => { const at = S.ws.comms.attempts[a.id]; return '<article class="card" data-testid="comms-card"><h3><a href="' + hrefFor('comm', { id: a.id }) + '">' + esc(a.title) + '</a></h3><div class="row">' + pill(COMMS_TYPES[a.type] || a.type) + originPill(a.origin) + (at && at.text ? pill(words(at.text) + ' words', 'ok') : '') + '</div><p class="small" style="margin-top:.5rem">' + esc(String(a.prompt).slice(0, 150)) + '…</p></article>'; }).join('') + '</div>';
+    '<div class="grid">' + list.map((a) => { const at = S.ws.comms.attempts[a.id]; return '<article class="card" data-testid="comms-card"><h3><a href="' + hrefFor('comm', { id: a.id }) + '">' + esc(a.title) + '</a></h3><div class="row">' + pill(COMMS_TYPES[a.type] || a.type) + provenance(a) + (at && at.text ? pill(words(at.text) + ' words', 'ok') : '') + '</div><p class="small" style="margin-top:.5rem">' + esc(String(a.prompt).slice(0, 150)) + '…</p></article>'; }).join('') + '</div>';
 }
 
 function viewComm(p) {
@@ -2229,7 +2268,7 @@ function viewComm(p) {
   const v = min <= 1 ? { kind: 'danger', label: 'Priority review', text: 'An executive would stall on "' + low.label + '".' } : min >= 3 ? { kind: 'ok', label: 'Ready to send', text: 'Lands in one read. Weakest: "' + low.label + '".' } : { kind: 'warn', label: 'Borderline', text: 'Tighten "' + low.label + '".' };
   const aiHash = artifactHash({ id: a.id, text: at.text });
   return '<p><a href="' + hrefFor('comms') + '">← Executive comms arena</a></p>' + pageHead(a.title) +
-    '<div class="row" style="margin-bottom:1rem">' + pill(COMMS_TYPES[a.type] || a.type) + originPill(a.origin) + pill('Audience: ' + a.audience) + pill('Limit ' + (a.wordLimit || 300) + ' words') + '</div>' +
+    '<div class="row" style="margin-bottom:1rem">' + pill(COMMS_TYPES[a.type] || a.type) + provenance(a, { pack: true }) + pill('Audience: ' + a.audience) + pill('Limit ' + (a.wordLimit || 300) + ' words') + '</div>' +
     '<section class="card"><h2>The prompt</h2><p>' + escMultiline(a.prompt) + '</p>' + stakeholderHtml(a.stakeholderContext) + '</section>' +
     '<section class="card"><label for="comm-text">Your draft <span class="hint" id="comm-wc">' + words(at.text) + ' words</span></label><textarea id="comm-text" class="tall" data-input="commText" data-id="' + esc(a.id) + '">' + esc(at.text) + '</textarea>' +
       '<div class="row" style="margin-top:.5rem"><button type="button" data-action="commRescore" data-id="' + esc(a.id) + '">Score it</button><button type="button" data-action="addToPortfolio" data-kind="comm" data-ref="' + esc(a.id) + '">Add to Portfolio</button>' + (aiConfigured() ? '<button type="button" data-action="commAi" data-id="' + esc(a.id) + '">Ask AI reviewer</button>' : '') + '</div></section>' +
