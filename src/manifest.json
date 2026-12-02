@@ -15,6 +15,7 @@
   ],
   "js": [
     "core/util.js",
+    "core/canonical.js",
     "core/state.js",
     "core/store.js",
     "core/registry.js",

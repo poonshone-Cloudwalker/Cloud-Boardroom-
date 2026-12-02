@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mZMYkoNiJnPnyEyVGhRVZ/E0gWAL85F/UwRfT3oeQbA='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XDL8pW+Q6RrHvOnClgZKEJVVuGweeGNbD40emJQqBNw='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="CLOUD BOARDROOM — decide better, defend it, learn from your own outcomes. Offline, local-only decision workspace for principal cloud architects, platform leaders and CISOs.">
 <meta name="color-scheme" content="light dark">
@@ -256,6 +256,31 @@ function fmtDate(iso) { return iso ? String(iso).slice(0, 10) : '—'; }
 function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
 function words(t) { return String(t || '').trim().split(/\s+/).filter(Boolean).length; }
 
+function downloadFile(name, text, type) {
+  const blob = new Blob([text], { type: type || 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function readFileText(file) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsText(file); });
+}
+
+function announce(msg) {
+  const el = document.getElementById('live');
+  if (!el) return;
+  el.textContent = '';
+  setTimeout(() => { el.textContent = msg; }, 30);
+}
+
+/* ---- core/canonical.js ---- */
+/* Integrity primitives: canonical JSON and SHA-256. ONE copy, shared by the app bundle, build.js and the tests.
+ * build.js and tests/specs.js require() this file directly, so a checksum can never be computed two ways.
+ * SHA-256 is implemented in plain JS because file:// pages have no secure context for crypto.subtle;
+ * the parity test checks it against Node's crypto on fixed vectors. */
 /* Canonical JSON: sorted keys, no whitespace. Matches build.js. */
 function canonical(v) {
   if (v === null || typeof v !== 'object') return JSON.stringify(v);
@@ -307,25 +332,8 @@ const sha256 = (function () {
   };
 })();
 
-function downloadFile(name, text, type) {
-  const blob = new Blob([text], { type: type || 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = name; a.rel = 'noopener';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
-}
-
-function readFileText(file) {
-  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsText(file); });
-}
-
-function announce(msg) {
-  const el = document.getElementById('live');
-  if (!el) return;
-  el.textContent = '';
-  setTimeout(() => { el.textContent = msg; }, 30);
-}
+/* Node (build.js, tests) loads this file with require(); in the browser bundle this is a no-op. */
+if (typeof module === 'object' && module && module.exports) module.exports = { canonical, sha256 };
 
 /* ---- core/state.js ---- */
 /* The one state object. User work lives in S.ws (exported, backed up).

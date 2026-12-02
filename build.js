@@ -33,14 +33,6 @@ function walk(dir, base = dir) {
   return out;
 }
 
-/* Canonical JSON: sorted keys, no whitespace. Must match canonical() in src/core/util.js. */
-function canonical(v) {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v);
-  if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
-  return '{' + Object.keys(v).sort().filter((k) => v[k] !== undefined)
-    .map((k) => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}';
-}
-
 function main() {
   const manifestPath = path.join(SRC, 'manifest.json');
   if (!fs.existsSync(manifestPath)) { fail('src/manifest.json is missing'); return finish(); }
@@ -62,6 +54,9 @@ function main() {
   if (errors.length) return finish();
 
   const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
+  // The one canonical() the app uses; the checksum is computed with the app's own sha256 as well.
+  const integrity = require(path.join(SRC, 'core', 'canonical.js'));
+  const canonical = integrity.canonical;
 
   // JS: each file must parse on its own.
   const jsParts = [];
@@ -106,7 +101,7 @@ function main() {
     title: pk.title || 'Core pack',
     publishedAt: pk.publishedAt || '2026-12-02',
     minAppSchema: pk.minAppSchema || 1,
-    checksum: { alg: 'SHA-256', value: crypto.createHash('sha256').update(canonical(content), 'utf8').digest('hex') },
+    checksum: { alg: 'SHA-256', value: integrity.sha256(canonical(content)) },
     content,
   };
   const packJson = JSON.stringify(pack).replace(/</g, '\\u003c');

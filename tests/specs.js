@@ -8,11 +8,7 @@ const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 
 const DAY = 86400000;
-function canonical(v) {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v);
-  if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']';
-  return '{' + Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}';
-}
+const { canonical, sha256: appSha256 } = require('../src/core/canonical.js');
 function makePack(content, over) {
   const env = Object.assign({ format: 'cloud-boardroom-pack', packId: 'test-pack', packVersion: '1.0.0', title: 'Test pack', publishedAt: '2027-01-15', minAppSchema: 2 }, over || {});
   env.content = content;
@@ -694,7 +690,19 @@ module.exports = {
     await page.locator('input[name="timed-opt"]').first().check(); await page.fill('#timed-assumptions', 'X' + PWN); await page.click('#timed-submit'); await check('time-pressure probes');
   },
 
-    async 'theme: dark mode toggles and persists'({ page, url }) {
+    async 'integrity: one canonical/sha256 shared by app, build and tests; matches Node crypto'({ page, url, root }) {
+    for (const f of ['build.js', 'tests/specs.js', 'src/core/util.js']) assert.doesNotMatch(fs.readFileSync(path.join(root, f), 'utf8'), /function canonical\(/, f + ' must not define its own canonical()');
+    const vectors = ['', 'abc', 'é ✓ 🚀 中文', 'x'.repeat(55), 'x'.repeat(56), 'x'.repeat(64), 'x'.repeat(1000), canonical({ b: [1, { d: null, c: 'é' }], a: true })];
+    for (const v of vectors) assert.strictEqual(appSha256(v), crypto.createHash('sha256').update(v, 'utf8').digest('hex'), 'sha256 mismatch for length ' + v.length);
+    assert.strictEqual(canonical({ b: 1, a: { d: 2, c: [3, { f: 4, e: 5 }] } }), '{"a":{"c":[3,{"e":5,"f":4}],"d":2},"b":1}');
+    const pack = JSON.parse(fs.readFileSync(path.join(root, 'dist', 'packs', 'core-pack.json'), 'utf8'));
+    await open(page, url);
+    const inApp = await page.evaluate((c) => window.CloudBoardroom.packChecksum(c), pack.content);
+    assert.strictEqual(inApp, pack.checksum.value, 'browser checksum must equal build checksum');
+    assert.strictEqual(crypto.createHash('sha256').update(canonical(pack.content), 'utf8').digest('hex'), pack.checksum.value);
+  },
+
+  async 'theme: dark mode toggles and persists'({ page, url }) {
     await open(page, url);
     await page.click('button[data-action="toggleTheme"]');
     assert.strictEqual(await page.getAttribute('html', 'data-theme'), 'dark');
