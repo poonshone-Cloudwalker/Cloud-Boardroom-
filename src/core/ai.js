@@ -3,10 +3,27 @@
  * and go stale when the artifact they describe changes (hash comparison). */
 function aiConfigured() { const a = S.device.ai || {}; return !!(a.key && a.model && (a.provider === 'anthropic' || a.baseUrl)); }
 
+/* Pre-send preview: shows exactly what will leave the device (after redaction) and waits for the user.
+ * On by default; can be switched off in Settings & data. Nothing is sent if the user cancels. */
+function aiConfirmSend(text) {
+  if (S.device.ai.previewBeforeSend === false) return Promise.resolve(true);
+  return new Promise((resolve) => { S.ui.aiPreview = { text, resolve }; render(); const b = document.querySelector('[data-action="aiPreviewSend"]'); if (b) b.focus(); });
+}
+function aiPreviewPanel() {
+  const p = S.ui.aiPreview;
+  if (!p) return '';
+  return String(html`<section class="card" role="dialog" aria-modal="false" aria-labelledby="aip-h" data-testid="ai-preview" style="border:2px solid var(--primary)">
+    <h2 id="aip-h">Review what will be sent to the AI provider</h2>
+    <p class="small">This is the exact text, after redaction. Redaction is pattern-based and cannot recognise every person, customer or project name. If anything here should not leave this device, cancel and add it to your redaction terms in Portfolio.</p>
+    <pre data-testid="ai-preview-text" style="max-height:40vh;overflow:auto">${p.text}</pre>
+    <div class="row"><button type="button" class="primary" data-action="aiPreviewSend">Send to provider</button><button type="button" data-action="aiPreviewCancel">Cancel — send nothing</button></div></section>`);
+}
+
 async function aiCall(system, userText) {
   const a = S.device.ai;
   if (!aiConfigured()) throw new Error('AI is not configured. Add a provider, model and key in Settings & data.');
   const red = redactText(userText);
+  if (!(await aiConfirmSend(red.text))) { const e = new Error('AI request cancelled. Nothing was sent.'); e.cancelled = true; throw e; }
   let url, headers, body, pick;
   if (a.provider === 'anthropic') {
     url = a.baseUrl || 'https://api.anthropic.com/v1/messages';

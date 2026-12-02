@@ -176,7 +176,7 @@ function rubricPanel(dims, inputName, idPrefix, extra) {
     const kind = x.score >= 3 ? 'ok' : x.score >= 2 ? 'warn' : 'danger';
     const sel = '<select id="' + esc(idPrefix + '-' + x.id) + '" data-input="' + esc(inputName) + '" data-dim="' + esc(x.id) + '"' + (extra ? ' data-ref="' + esc(extra) + '"' : '') + ' aria-label="Your rating for ' + esc(x.label) + '">' +
       '<option value="">estimate (' + x.score + ')</option>' + RUBRIC_ANCHORS.map((a, i) => '<option value="' + i + '"' + (x.source === 'you' && x.score === i ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select>';
-    return '<div class="dim"><div><strong>' + esc(x.label) + '</strong> <span class="muted small">· weight ' + x.weight + '</span><div class="hint">' + esc(x.source === 'you' ? 'Your rating' : 'Estimate from: ' + (x.why || '')) + '</div></div>' + bar(x.score, 4, kind) + sel + '</div>';
+    return '<div class="dim"><div><strong>' + esc(x.label) + '</strong> <span class="muted small">· weight ' + x.weight + '</span><div class="hint">' + esc(x.source === 'you' ? 'Your rating' : 'Heuristic estimate, not a measurement — from: ' + (x.why || '')) + '</div></div>' + bar(x.score, 4, kind) + sel + '</div>';
   }).join('');
   return rows;
 }

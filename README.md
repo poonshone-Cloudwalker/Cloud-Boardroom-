@@ -63,8 +63,9 @@ Requirements: Node 18+.
 npm install                       # installs Playwright (dev only)
 npx playwright install chromium   # once
 node build.js                     # writes dist/cloud-boardroom.html, dist/index.html, dist/packs/core-pack.json
-node tests/run.js                 # builds, then runs all Playwright tests (34)
+node tests/run.js                 # builds, then runs all Playwright tests (38)
 node tests/run.js pack            # run tests whose name contains "pack"
+npm run check:fresh               # fails if the committed build differs from a fresh one (CI runs this)
 ```
 
 `node build.js` refuses to build when a file listed in `src/manifest.json` is missing, a file in `src/` is not listed (orphaned), an entry is duplicated, any JS or content JSON fails to parse, the concatenated script does not compile, or the output exceeds 4 MB. The Content-Security-Policy is generated with a SHA-256 hash of the script, so no inline handlers or `eval` are possible.
@@ -76,6 +77,10 @@ node tests/run.js pack            # run tests whose name contains "pack"
 - One state object `S`. User work lives in `S.ws` (exported and backed up). Each feature owns one key of `S.ws`. Content from packs lives in `S.lib` (rebuilt on boot). Device-only settings, including the AI key, live in `S.device` and are never exported.
 - Features register with `registerFeature({ id, wsKey, defaults, views, nav, actions, inputs, onBoot, mergeImport })`. Views return HTML strings; `render()` paints them. All output goes through `esc()`.
 - Events are delegated: `data-action` for clicks, `data-input` for inputs.
+- **Escape by default.** Build markup with the `html` tagged template: every `${value}` is escaped unless it is itself `html` or wrapped in `raw()`. Use `raw()` only for markup this code built. Links go through `safeUrl()`, which renders only `https://` URLs. A test fills every free-text field (library and user data) with hostile markup, visits every screen and fails if any of it becomes live HTML.
+- **One integrity module.** `canonical()` and `sha256` live only in `src/core/canonical.js`. The app bundles it; `build.js` and the tests `require()` it. A parity test checks it against Node's crypto.
+- **One build, every output.** `node build.js` writes `dist/cloud-boardroom.html`, `dist/index.html` and the root download copy `cloud-boardroom.html`. CI fails if the committed copies are stale.
+- **Provenance badges.** `provenance(item)` is the only way library items show origin, review status and verification. A green "verified" badge appears only for a verified row or a verified mapping, never for a category-id check.
 - Storage: IndexedDB with one backup per day, seven kept.
 - Accessibility: skip link, live region, `aria-current`, 44 px targets, full keyboard support, light and dark themes, bottom navigation on phones.
 - Fonts: the system font stack only. No web fonts are bundled, so typography varies slightly by device.
@@ -146,6 +151,7 @@ Every item needs `id` (lower-case slug), `origin` (`generated-practice` | `synth
 3. **Consequences over time.** Every decision can log outcomes; the Outcome Log is the flagship artifact.
 4. **Confidentiality by default.** Local-only storage. Redaction runs before any AI call and every export. Cases are labelled synthetic or generated practice and marked draft. Packs with customer-data patterns are rejected.
 5. **Offline-first, AI optional.** AI feedback is labelled AI, can be marked wrong, and is shown as stale once the artifact changes. The key stays on the device and is never exported.
+   The API key is stored **unencrypted** in the browser's storage on this device and is never exported. Redaction is pattern-based (emails, IPs, account ids, ARNs, keys, GUIDs, host names, phone numbers, company names with legal suffixes, your terms) and cannot catch every name, so by default the app shows the exact redacted text and waits for your approval before each request.
 6. **Unknown, not estimated.** Control coverage, evidence and mapping verification start empty.
 7. **Do not invent facts.** NIST CSF 2.0 category ids and names and the CIS Controls v8.1 control list were checked against NIST and CIS publications on 2026-12-02. The CSF-to-CIS links are **candidates** and must be confirmed against CIS's official mapping before you rely on them. No cloud limits or prices are stated as fact.
 8. No push, merge or publish without the owner's approval. Run `node tests/run.js` and require all tests to pass before any pull request.

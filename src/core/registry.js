@@ -93,7 +93,7 @@ function render(routeChanged) {
       '<span class="spacer"></span><span class="badge-offline" title="Everything stays on this device">Local-only' + (S.storage === 'memory' ? ' · not persisted' : '') + '</span>' +
       '<button type="button" data-action="toggleTheme" aria-label="Switch to ' + (S.device.theme === 'dark' ? 'light' : 'dark') + ' theme">' + (S.device.theme === 'dark' ? 'Light' : 'Dark') + '</button></header>' +
       nav.side +
-      '<main id="main" tabindex="-1">' + nav.sub + fl + body + '</main>' +
+      '<main id="main" tabindex="-1">' + nav.sub + fl + aiPreviewPanel() + body + '</main>' +
       nav.bottom +
     '</div>';
   if (keep) {
@@ -125,7 +125,7 @@ function wireEvents() {
     if (!fn) return;
     ev.preventDefault();
     try { await fn(el.dataset, el, ev); }
-    catch (e) { console.error(e); flash(e.message || String(e), 'error'); render(); }
+    catch (e) { if (!e.cancelled) console.error(e); flash(e.message || String(e), e.cancelled ? 'info' : 'error'); render(); }
   });
   const onInput = (ev) => {
     const el = ev.target.closest('[data-input]');

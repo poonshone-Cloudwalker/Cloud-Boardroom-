@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XDL8pW+Q6RrHvOnClgZKEJVVuGweeGNbD40emJQqBNw='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Y5hMRSMyywTp0QoAq1oPQU5UEBIOt5Jmspkh/gz0YkM='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="CLOUD BOARDROOM — decide better, defend it, learn from your own outcomes. Offline, local-only decision workspace for principal cloud architects, platform leaders and CISOs.">
 <meta name="color-scheme" content="light dark">
@@ -346,7 +346,7 @@ const S = {
   lib: { decisions: [], architectures: [], guardrails: [], objections: [], artifacts: [], controlMappings: [] },
   packs: [],            // imported pack envelopes (raw), persisted separately
   packStatus: { core: null },
-  device: { theme: 'light', ai: { provider: 'anthropic', baseUrl: '', model: '', key: '' } },
+  device: { theme: 'light', ai: { provider: 'anthropic', baseUrl: '', model: '', key: '', previewBeforeSend: true } },
   ui: {},
   flash: null,
   storage: 'pending',
@@ -583,7 +583,7 @@ function render(routeChanged) {
       '<span class="spacer"></span><span class="badge-offline" title="Everything stays on this device">Local-only' + (S.storage === 'memory' ? ' · not persisted' : '') + '</span>' +
       '<button type="button" data-action="toggleTheme" aria-label="Switch to ' + (S.device.theme === 'dark' ? 'light' : 'dark') + ' theme">' + (S.device.theme === 'dark' ? 'Light' : 'Dark') + '</button></header>' +
       nav.side +
-      '<main id="main" tabindex="-1">' + nav.sub + fl + body + '</main>' +
+      '<main id="main" tabindex="-1">' + nav.sub + fl + aiPreviewPanel() + body + '</main>' +
       nav.bottom +
     '</div>';
   if (keep) {
@@ -615,7 +615,7 @@ function wireEvents() {
     if (!fn) return;
     ev.preventDefault();
     try { await fn(el.dataset, el, ev); }
-    catch (e) { console.error(e); flash(e.message || String(e), 'error'); render(); }
+    catch (e) { if (!e.cancelled) console.error(e); flash(e.message || String(e), e.cancelled ? 'info' : 'error'); render(); }
   });
   const onInput = (ev) => {
     const el = ev.target.closest('[data-input]');
@@ -674,6 +674,9 @@ const REDACTION_RULES = [
   { id: 'arn', label: 'Cloud resource ARN', re: /\barn:aws[a-z-]*:[a-z0-9-]*:[a-z0-9-]*:\d{0,12}:[^\s"'<>]+/gi, token: '[ARN]' },
   { id: 'access-key', label: 'Access key id', re: /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g, token: '[ACCESS-KEY]' },
   { id: 'guid', label: 'GUID (subscription / tenant id)', re: /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, token: '[GUID]' },
+  { id: 'company', label: 'Company name with a legal suffix', re: /\b(?:[A-Z][\w&'-]*\s){1,3}(?:Inc|Incorporated|Ltd|Limited|LLC|LLP|PLC|plc|GmbH|AG|SA|S\.A\.|BV|NV|Pty|Corp|Corporation|Co\.)(?=[\s.,;:)]|$)\.?/g, token: '[COMPANY]' },
+  { id: 'hostname', label: 'Host or domain name', re: /\b(?![\w.-]*\bexample\.(?:com|org|net)\b)(?:[a-z0-9-]+\.)+(?:com|net|org|io|co|cloud|dev|app|internal|local|corp|gov|edu|uk|de|fr|eu|ca|au|in|jp|cn|us)\b/gi, token: '[HOST]' },
+  { id: 'phone', label: 'Phone number', re: /(?:\+\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/g, token: '[PHONE]' },
   { id: 'ipv4', label: 'IPv4 address', re: /\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b/g, token: '[IP]' },
   { id: 'account-id', label: '12-digit account id', re: /\b\d{12}\b/g, token: '[ACCOUNT-ID]' },
 ];
@@ -1243,7 +1246,7 @@ function rubricPanel(dims, inputName, idPrefix, extra) {
     const kind = x.score >= 3 ? 'ok' : x.score >= 2 ? 'warn' : 'danger';
     const sel = '<select id="' + esc(idPrefix + '-' + x.id) + '" data-input="' + esc(inputName) + '" data-dim="' + esc(x.id) + '"' + (extra ? ' data-ref="' + esc(extra) + '"' : '') + ' aria-label="Your rating for ' + esc(x.label) + '">' +
       '<option value="">estimate (' + x.score + ')</option>' + RUBRIC_ANCHORS.map((a, i) => '<option value="' + i + '"' + (x.source === 'you' && x.score === i ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select>';
-    return '<div class="dim"><div><strong>' + esc(x.label) + '</strong> <span class="muted small">· weight ' + x.weight + '</span><div class="hint">' + esc(x.source === 'you' ? 'Your rating' : 'Estimate from: ' + (x.why || '')) + '</div></div>' + bar(x.score, 4, kind) + sel + '</div>';
+    return '<div class="dim"><div><strong>' + esc(x.label) + '</strong> <span class="muted small">· weight ' + x.weight + '</span><div class="hint">' + esc(x.source === 'you' ? 'Your rating' : 'Heuristic estimate, not a measurement — from: ' + (x.why || '')) + '</div></div>' + bar(x.score, 4, kind) + sel + '</div>';
   }).join('');
   return rows;
 }
@@ -1257,10 +1260,27 @@ function verdictBlock(verdicts) {
  * and go stale when the artifact they describe changes (hash comparison). */
 function aiConfigured() { const a = S.device.ai || {}; return !!(a.key && a.model && (a.provider === 'anthropic' || a.baseUrl)); }
 
+/* Pre-send preview: shows exactly what will leave the device (after redaction) and waits for the user.
+ * On by default; can be switched off in Settings & data. Nothing is sent if the user cancels. */
+function aiConfirmSend(text) {
+  if (S.device.ai.previewBeforeSend === false) return Promise.resolve(true);
+  return new Promise((resolve) => { S.ui.aiPreview = { text, resolve }; render(); const b = document.querySelector('[data-action="aiPreviewSend"]'); if (b) b.focus(); });
+}
+function aiPreviewPanel() {
+  const p = S.ui.aiPreview;
+  if (!p) return '';
+  return String(html`<section class="card" role="dialog" aria-modal="false" aria-labelledby="aip-h" data-testid="ai-preview" style="border:2px solid var(--primary)">
+    <h2 id="aip-h">Review what will be sent to the AI provider</h2>
+    <p class="small">This is the exact text, after redaction. Redaction is pattern-based and cannot recognise every person, customer or project name. If anything here should not leave this device, cancel and add it to your redaction terms in Portfolio.</p>
+    <pre data-testid="ai-preview-text" style="max-height:40vh;overflow:auto">${p.text}</pre>
+    <div class="row"><button type="button" class="primary" data-action="aiPreviewSend">Send to provider</button><button type="button" data-action="aiPreviewCancel">Cancel — send nothing</button></div></section>`);
+}
+
 async function aiCall(system, userText) {
   const a = S.device.ai;
   if (!aiConfigured()) throw new Error('AI is not configured. Add a provider, model and key in Settings & data.');
   const red = redactText(userText);
+  if (!(await aiConfirmSend(red.text))) { const e = new Error('AI request cancelled. Nothing was sent.'); e.cancelled = true; throw e; }
   let url, headers, body, pick;
   if (a.provider === 'anthropic') {
     url = a.baseUrl || 'https://api.anthropic.com/v1/messages';
@@ -1340,6 +1360,8 @@ registerFeature({
   views: { command: viewCommand },
   nav: [{ view: 'command', group: 'Command', label: 'Command center', order: 1, badge: () => redecisionQueue().length }],
   actions: {
+    aiPreviewSend() { const p = S.ui.aiPreview; S.ui.aiPreview = null; if (p) p.resolve(true); flash('Sending to the AI provider…'); render(); },
+    aiPreviewCancel() { const p = S.ui.aiPreview; S.ui.aiPreview = null; if (p) p.resolve(false); render(); },
     skipToMain() { const m = document.getElementById('main'); if (m) m.focus(); },
     toggleTheme() { S.device.theme = S.device.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = S.device.theme; saveDevice(); render(); },
   },
@@ -2015,7 +2037,7 @@ function viewArbSession(p) {
     const dims = responseScores(c);
     const aiHashNow = artifactHash({ prompt: o.prompt, response: c.response || '' });
     const inner = '<label for="arb-r-' + i + '">Your response</label><textarea id="arb-r-' + i + '" data-input="arbResponse" data-session="' + esc(s.id) + '" data-idx="' + i + '">' + esc(c.response || '') + '</textarea>' +
-      '<div style="margin-top:.5rem">' + dims.map((x) => '<div class="dim"><div><strong>' + esc(x.label) + '</strong><div class="hint">' + esc(x.source === 'you' ? 'Your rating' : 'Estimate' + (x.why ? ': ' + x.why : '')) + '</div></div>' + bar(x.score, 4, x.score >= 3 ? 'ok' : x.score >= 2 ? 'warn' : 'danger') +
+      '<div style="margin-top:.5rem">' + dims.map((x) => '<div class="dim"><div><strong>' + esc(x.label) + '</strong><div class="hint">' + esc(x.source === 'you' ? 'Your rating' : 'Heuristic estimate, not a measurement' + (x.why ? ' — ' + x.why : '')) + '</div></div>' + bar(x.score, 4, x.score >= 3 ? 'ok' : x.score >= 2 ? 'warn' : 'danger') +
         '<select id="arb-d-' + i + '-' + x.id + '" aria-label="' + esc('Rating for ' + x.label) + '" data-input="arbRate" data-session="' + esc(s.id) + '" data-idx="' + i + '" data-dim="' + x.id + '"><option value="">estimate (' + x.score + ')</option>' + RUBRIC_ANCHORS.map((a, k) => '<option value="' + k + '"' + (x.source === 'you' && x.score === k ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select></div>').join('') + '</div>' +
       '<div class="verdict ' + verdicts[i].kind + '"><strong>' + esc(PANEL[c.persona]) + ':</strong> ' + pill(verdicts[i].label, verdicts[i].kind) + '</div>' +
       (o.whatGoodLooksLike ? '<details><summary>What a strong answer usually covers</summary><p>' + escMultiline(o.whatGoodLooksLike) + '</p></details>' : '') +
@@ -2466,7 +2488,9 @@ function viewSettings() {
       '<div class="grid"><div><label for="ai-provider">Provider</label><select id="ai-provider" data-input="aiField" data-field="provider"><option value="anthropic"' + (ai.provider === 'anthropic' ? ' selected' : '') + '>Anthropic</option><option value="openai"' + (ai.provider === 'openai' ? ' selected' : '') + '>OpenAI-compatible</option><option value="proxy"' + (ai.provider === 'proxy' ? ' selected' : '') + '>Proxy (OpenAI-compatible)</option></select></div>' +
       '<div><label for="ai-model">Model <span class="hint">as named by your provider</span></label><input type="text" id="ai-model" data-input="aiField" data-field="model" value="' + esc(ai.model) + '"></div>' +
       '<div><label for="ai-base">Endpoint URL <span class="hint">' + (ai.provider === 'anthropic' ? 'optional' : 'required, https') + '</span></label><input type="url" id="ai-base" data-input="aiField" data-field="baseUrl" value="' + esc(ai.baseUrl) + '" placeholder="https://"></div>' +
-      '<div><label for="ai-key">API key</label><input type="password" id="ai-key" autocomplete="off" data-input="aiField" data-field="key" value="' + esc(ai.key) + '"></div></div>' +
+      '<div><label for="ai-key">API key</label><input type="password" id="ai-key" autocomplete="off" data-input="aiField" data-field="key" value="' + esc(ai.key) + '"><p class="hint" data-testid="key-disclosure">Stored <strong>unencrypted</strong> in this browser\'s storage on this device. Anyone with access to this browser profile can read it. Never exported. Use a key with a spending limit, and remove it when you are done.</p></div></div>' +
+      '<p class="small" data-testid="redaction-disclosure"><strong>Redaction is pattern-based.</strong> Before anything is sent it replaces email addresses, IP addresses, 12-digit account ids, ARNs, access keys, GUIDs, host names, phone numbers, company names with a legal suffix, and your own redaction terms. It cannot recognise every person, customer or project name: add those as redaction terms in Portfolio.</p>' +
+      '<label class="inline"><input type="checkbox" id="ai-preview" data-input="aiField" data-field="previewBeforeSend"' + (ai.previewBeforeSend !== false ? ' checked' : '') + '> Show me exactly what will be sent, and wait for my approval, before every AI request (recommended)</label>' +
       '<div class="row" style="margin-top:.5rem">' + (aiConfigured() ? pill('AI on', 'ai') : pill('AI off')) + '<button type="button" data-action="clearAiKey">Remove key from this device</button></div></section>' +
 
     '<section class="card"><h2>Reset</h2>' + (S.ui.confirmReset ? '<p>This deletes every decision, outcome, backup and imported pack on this device. Export first if you want to keep anything.</p><div class="row"><button type="button" class="danger" data-action="resetAll">Delete everything on this device</button><button type="button" data-action="cancelReset">Cancel</button></div>' : '<button type="button" class="danger" data-action="askReset">Reset all data…</button>') + '</section>' +
@@ -2488,7 +2512,7 @@ registerFeature({
   nav: [{ view: 'settings', group: 'Data', label: 'Settings & data', order: 1 }],
   inputs: {
     setTheme(v) { S.device.theme = v; document.documentElement.dataset.theme = v; saveDevice(); return true; },
-    aiField(v, ds) { S.device.ai[ds.field] = v; saveDevice(); return ds.field === 'provider'; },
+    aiField(v, ds) { S.device.ai[ds.field] = v; saveDevice(); return ds.field === 'provider' || ds.field === 'previewBeforeSend'; },
     packFile(v, ds, el) { const f = el.files && el.files[0]; if (f) handlePackFile(f).catch((e) => { flash(e.message, 'error'); render(); }); el.value = ''; return false; },
     wsFile(v, ds, el) {
       const f = el.files && el.files[0]; el.value = '';
@@ -2548,7 +2572,7 @@ async function boot() {
 }
 
 /* Test and debugging hooks: read-only view of state plus a way to wait for saves. No network, no telemetry. */
-window.CloudBoardroom = { S, settle, redecisionQueue, validatePack, packChecksum, canonical, sha256, version: APP.version };
+window.CloudBoardroom = { S, settle, redecisionQueue, validatePack, packChecksum, canonical, sha256, redactText, version: APP.version };
 
 boot().catch((e) => {
   console.error(e);

@@ -25,7 +25,7 @@ async function boot() {
 }
 
 /* Test and debugging hooks: read-only view of state plus a way to wait for saves. No network, no telemetry. */
-window.CloudBoardroom = { S, settle, redecisionQueue, validatePack, packChecksum, canonical, sha256, version: APP.version };
+window.CloudBoardroom = { S, settle, redecisionQueue, validatePack, packChecksum, canonical, sha256, redactText, version: APP.version };
 
 boot().catch((e) => {
   console.error(e);

@@ -4,6 +4,9 @@ const REDACTION_RULES = [
   { id: 'arn', label: 'Cloud resource ARN', re: /\barn:aws[a-z-]*:[a-z0-9-]*:[a-z0-9-]*:\d{0,12}:[^\s"'<>]+/gi, token: '[ARN]' },
   { id: 'access-key', label: 'Access key id', re: /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g, token: '[ACCESS-KEY]' },
   { id: 'guid', label: 'GUID (subscription / tenant id)', re: /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, token: '[GUID]' },
+  { id: 'company', label: 'Company name with a legal suffix', re: /\b(?:[A-Z][\w&'-]*\s){1,3}(?:Inc|Incorporated|Ltd|Limited|LLC|LLP|PLC|plc|GmbH|AG|SA|S\.A\.|BV|NV|Pty|Corp|Corporation|Co\.)(?=[\s.,;:)]|$)\.?/g, token: '[COMPANY]' },
+  { id: 'hostname', label: 'Host or domain name', re: /\b(?![\w.-]*\bexample\.(?:com|org|net)\b)(?:[a-z0-9-]+\.)+(?:com|net|org|io|co|cloud|dev|app|internal|local|corp|gov|edu|uk|de|fr|eu|ca|au|in|jp|cn|us)\b/gi, token: '[HOST]' },
+  { id: 'phone', label: 'Phone number', re: /(?:\+\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/g, token: '[PHONE]' },
   { id: 'ipv4', label: 'IPv4 address', re: /\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b/g, token: '[IP]' },
   { id: 'account-id', label: '12-digit account id', re: /\b\d{12}\b/g, token: '[ACCOUNT-ID]' },
 ];

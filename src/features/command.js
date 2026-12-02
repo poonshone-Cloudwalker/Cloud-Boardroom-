@@ -38,6 +38,8 @@ registerFeature({
   views: { command: viewCommand },
   nav: [{ view: 'command', group: 'Command', label: 'Command center', order: 1, badge: () => redecisionQueue().length }],
   actions: {
+    aiPreviewSend() { const p = S.ui.aiPreview; S.ui.aiPreview = null; if (p) p.resolve(true); flash('Sending to the AI provider…'); render(); },
+    aiPreviewCancel() { const p = S.ui.aiPreview; S.ui.aiPreview = null; if (p) p.resolve(false); render(); },
     skipToMain() { const m = document.getElementById('main'); if (m) m.focus(); },
     toggleTheme() { S.device.theme = S.device.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = S.device.theme; saveDevice(); render(); },
   },

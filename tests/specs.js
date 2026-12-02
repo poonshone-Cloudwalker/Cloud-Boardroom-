@@ -282,6 +282,14 @@ module.exports = {
     await page.fill('#ai-key', 'sk-test-device-only');
     await go(page, '#/decision?id=' + id);
     await page.click('button:has-text("Ask AI reviewer")');
+    await page.waitForSelector('[data-testid="ai-preview"]');
+    assert.strictEqual(body, '', 'nothing is sent before approval');
+    assert.match(await page.textContent('[data-testid="ai-preview-text"]'), /\[EMAIL\]/);
+    await page.click('[data-action="aiPreviewCancel"]');
+    await page.waitForSelector('.flash:has-text("Nothing was sent")');
+    assert.strictEqual(body, '', 'cancel sends nothing');
+    await page.click('button:has-text("Ask AI reviewer")');
+    await page.click('[data-action="aiPreviewSend"]');
     await page.waitForSelector('[data-testid="ai-box"]');
     assert.match(body, /\[EMAIL\]/); assert.doesNotMatch(body, /realcorp/);
     assert.match(await page.textContent('[data-testid="ai-box"]'), /AI/);
@@ -291,6 +299,18 @@ module.exports = {
     assert.match(await page.textContent('[data-testid="ai-box"]'), /Stale/);
     await page.click('button:has-text("Mark AI feedback wrong")');
     assert.match(await page.textContent('[data-testid="ai-box"]'), /Marked wrong/);
+  },
+
+  async 'redaction: hosts, phones and company names are redacted; Settings discloses key storage'({ page, url }) {
+    await open(page, url);
+    const r = await page.evaluate(() => window.CloudBoardroom.redactText('Call Jane at 919-555-0142 about Acme Holdings Inc. on billing.acme-corp.com; see docs.example.com.', []));
+    assert.doesNotMatch(r.text, /919-555|Acme Holdings Inc|acme-corp\.com/);
+    assert.match(r.text, /\[PHONE\]/); assert.match(r.text, /\[COMPANY\]/); assert.match(r.text, /\[HOST\]/);
+    assert.match(r.text, /docs\.example\.com/, 'documentation domains are left alone');
+    await go(page, '#/settings');
+    assert.match(await page.textContent('[data-testid="key-disclosure"]'), /unencrypted/);
+    assert.match(await page.textContent('[data-testid="redaction-disclosure"]'), /pattern-based/);
+    assert.ok(await page.isChecked('#ai-preview'), 'pre-send preview is on by default');
   },
 
   async 'workspace export never includes the AI key; import migrates schema 0'({ page, url }) {
@@ -672,7 +692,7 @@ module.exports = {
     await page.selectOption('#ai-provider', 'openai'); await page.fill('#ai-base', 'https://ai.test.invalid/v1'); await page.fill('#ai-model', 'm'); await page.fill('#ai-key', 'k');
     const id = await createDecision(page, { title: 'T' + PWN, context: 'C' + PWN + ' constraint: must hold because contracts require it.', rationale: 'R' + PWN, assumption: 'A' + PWN, triggerDate: '2099-01-01' });
     await page.fill('#oc-what-' + id, 'W' + PWN); await page.fill('#oc-diff-' + id, 'D' + PWN); await page.click('button:has-text("Log outcome")');
-    await page.click('button:has-text("Ask AI reviewer")'); await page.waitForSelector('[data-testid="ai-box"]');
+    await page.click('button:has-text("Ask AI reviewer")'); await page.waitForSelector('[data-testid="ai-preview"]'); await check('AI send preview'); await page.click('[data-action="aiPreviewSend"]'); await page.waitForSelector('[data-testid="ai-box"]');
     await page.click('button:has-text("Add to Portfolio")');
     await check('decision');
     const L = await S(page, () => { const l = window.CloudBoardroom.S.lib; return { c: l.decisions.map((x) => x.id), a: l.architectures.map((x) => x.id), m: l.artifacts.map((x) => x.id) }; });

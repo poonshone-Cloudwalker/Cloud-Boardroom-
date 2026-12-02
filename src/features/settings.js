@@ -46,7 +46,9 @@ function viewSettings() {
       '<div class="grid"><div><label for="ai-provider">Provider</label><select id="ai-provider" data-input="aiField" data-field="provider"><option value="anthropic"' + (ai.provider === 'anthropic' ? ' selected' : '') + '>Anthropic</option><option value="openai"' + (ai.provider === 'openai' ? ' selected' : '') + '>OpenAI-compatible</option><option value="proxy"' + (ai.provider === 'proxy' ? ' selected' : '') + '>Proxy (OpenAI-compatible)</option></select></div>' +
       '<div><label for="ai-model">Model <span class="hint">as named by your provider</span></label><input type="text" id="ai-model" data-input="aiField" data-field="model" value="' + esc(ai.model) + '"></div>' +
       '<div><label for="ai-base">Endpoint URL <span class="hint">' + (ai.provider === 'anthropic' ? 'optional' : 'required, https') + '</span></label><input type="url" id="ai-base" data-input="aiField" data-field="baseUrl" value="' + esc(ai.baseUrl) + '" placeholder="https://"></div>' +
-      '<div><label for="ai-key">API key</label><input type="password" id="ai-key" autocomplete="off" data-input="aiField" data-field="key" value="' + esc(ai.key) + '"></div></div>' +
+      '<div><label for="ai-key">API key</label><input type="password" id="ai-key" autocomplete="off" data-input="aiField" data-field="key" value="' + esc(ai.key) + '"><p class="hint" data-testid="key-disclosure">Stored <strong>unencrypted</strong> in this browser\'s storage on this device. Anyone with access to this browser profile can read it. Never exported. Use a key with a spending limit, and remove it when you are done.</p></div></div>' +
+      '<p class="small" data-testid="redaction-disclosure"><strong>Redaction is pattern-based.</strong> Before anything is sent it replaces email addresses, IP addresses, 12-digit account ids, ARNs, access keys, GUIDs, host names, phone numbers, company names with a legal suffix, and your own redaction terms. It cannot recognise every person, customer or project name: add those as redaction terms in Portfolio.</p>' +
+      '<label class="inline"><input type="checkbox" id="ai-preview" data-input="aiField" data-field="previewBeforeSend"' + (ai.previewBeforeSend !== false ? ' checked' : '') + '> Show me exactly what will be sent, and wait for my approval, before every AI request (recommended)</label>' +
       '<div class="row" style="margin-top:.5rem">' + (aiConfigured() ? pill('AI on', 'ai') : pill('AI off')) + '<button type="button" data-action="clearAiKey">Remove key from this device</button></div></section>' +
 
     '<section class="card"><h2>Reset</h2>' + (S.ui.confirmReset ? '<p>This deletes every decision, outcome, backup and imported pack on this device. Export first if you want to keep anything.</p><div class="row"><button type="button" class="danger" data-action="resetAll">Delete everything on this device</button><button type="button" data-action="cancelReset">Cancel</button></div>' : '<button type="button" class="danger" data-action="askReset">Reset all data…</button>') + '</section>' +
@@ -68,7 +70,7 @@ registerFeature({
   nav: [{ view: 'settings', group: 'Data', label: 'Settings & data', order: 1 }],
   inputs: {
     setTheme(v) { S.device.theme = v; document.documentElement.dataset.theme = v; saveDevice(); return true; },
-    aiField(v, ds) { S.device.ai[ds.field] = v; saveDevice(); return ds.field === 'provider'; },
+    aiField(v, ds) { S.device.ai[ds.field] = v; saveDevice(); return ds.field === 'provider' || ds.field === 'previewBeforeSend'; },
     packFile(v, ds, el) { const f = el.files && el.files[0]; if (f) handlePackFile(f).catch((e) => { flash(e.message, 'error'); render(); }); el.value = ''; return false; },
     wsFile(v, ds, el) {
       const f = el.files && el.files[0]; el.value = '';

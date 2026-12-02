@@ -8,7 +8,7 @@ const S = {
   lib: { decisions: [], architectures: [], guardrails: [], objections: [], artifacts: [], controlMappings: [] },
   packs: [],            // imported pack envelopes (raw), persisted separately
   packStatus: { core: null },
-  device: { theme: 'light', ai: { provider: 'anthropic', baseUrl: '', model: '', key: '' } },
+  device: { theme: 'light', ai: { provider: 'anthropic', baseUrl: '', model: '', key: '', previewBeforeSend: true } },
   ui: {},
   flash: null,
   storage: 'pending',
