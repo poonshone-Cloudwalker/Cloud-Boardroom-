@@ -139,7 +139,7 @@ Packs are JSON files imported in **Settings & data → Content updates**. Every 
 
 `canonical()` is JSON with object keys sorted and no whitespace (see `build.js`). The checksum covers `content` only. Packs must declare `minAppSchema: 2`; schema-1 packs are rejected. The core pack must contain exactly 18 decisions (6 per persona), 5 architectures, 32 objections (8 per persona) and 12 artifacts; add-on packs are unrestricted. A complete one-of-each example is in `docs/sample-pack.json`.
 
-Every item needs `id` (lower-case slug), `origin` (`generated-practice` | `synthetic-case` | `sanitized-real`) and `reviewStatus` (`draft` | `reviewed` | `published`). `sanitized-real` items also need `sanitizationNote`.
+Every item needs `id` (lower-case slug), `origin` (`generated-practice` | `synthetic-case` | `sanitized-real`) and `reviewStatus` (`draft` | `reviewed` | `published`). `sanitized-real` items also need `sanitizationNote`. Items with `reviewStatus` `reviewed` or `published` also need `reviewedBy`, `reviewedAt` (YYYY-MM-DD) and `reviewedHash` (the fingerprint of the reviewed content, see Content review); `reviewNote` is optional.
 
 | Collection | Required fields |
 |---|---|
