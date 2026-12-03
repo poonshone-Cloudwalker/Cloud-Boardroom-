@@ -32,7 +32,7 @@ function viewComms() {
   const list = S.lib.artifacts.filter((a) => !f || a.type === f);
   return pageHead('Executive comms arena', S.lib.artifacts.length + ' prompts with exemplars. Write it, score it on four dimensions, then compare.') +
     '<div class="card"><label for="cm-type">Type</label><select id="cm-type" data-input="commsType"><option value="">All</option>' + Object.entries(COMMS_TYPES).map(([k, v]) => '<option value="' + k + '"' + (f === k ? ' selected' : '') + '>' + esc(v) + '</option>').join('') + '</select></div>' +
-    '<div class="grid">' + list.map((a) => { const at = S.ws.comms.attempts[a.id]; return '<article class="card" data-testid="comms-card"><h3><a href="' + hrefFor('comm', { id: a.id }) + '">' + esc(a.title) + '</a></h3><div class="row">' + pill(COMMS_TYPES[a.type] || a.type) + provenance(a) + (at && at.text ? pill(words(at.text) + ' words', 'ok') : '') + '</div><p class="small" style="margin-top:.5rem">' + esc(String(a.prompt).slice(0, 150)) + '…</p></article>'; }).join('') + '</div>';
+    '<div class="grid">' + list.map((a) => { const at = S.ws.comms.attempts[a.id]; return '<article class="card" data-testid="comms-card"><h3><a href="' + hrefFor('comm', { id: a.id }) + '">' + esc(a.title) + '</a></h3><div class="row">' + pill(COMMS_TYPES[a.type] || a.type) + levelPills(a) + provenance(a) + (at && at.text ? pill(words(at.text) + ' words', 'ok') : '') + '</div><p class="small" style="margin-top:.5rem">' + esc(String(a.prompt).slice(0, 150)) + '…</p></article>'; }).join('') + '</div>';
 }
 
 function viewComm(p) {
@@ -47,7 +47,7 @@ function viewComm(p) {
   const v = min <= 1 ? { kind: 'danger', label: 'Priority review', text: 'An executive would stall on "' + low.label + '".' } : min >= 3 ? { kind: 'ok', label: 'Ready to send', text: 'Lands in one read. Weakest: "' + low.label + '".' } : { kind: 'warn', label: 'Borderline', text: 'Tighten "' + low.label + '".' };
   const aiHash = artifactHash({ id: a.id, text: at.text });
   return '<p><a href="' + hrefFor('comms') + '">← Executive comms arena</a></p>' + pageHead(a.title) + signoffPanel('artifacts', a) +
-    '<div class="row" style="margin-bottom:1rem">' + pill(COMMS_TYPES[a.type] || a.type) + provenance(a, { pack: true }) + pill('Audience: ' + a.audience) + pill('Limit ' + (a.wordLimit || 300) + ' words') + '</div>' +
+    '<div class="row" style="margin-bottom:1rem">' + pill(COMMS_TYPES[a.type] || a.type) + levelPills(a) + provenance(a, { pack: true, review: false }) + pill('Audience: ' + a.audience) + pill('Limit ' + (a.wordLimit || 300) + ' words') + '</div>' +
     '<section class="card"><h2>The prompt</h2><p>' + escMultiline(a.prompt) + '</p>' + stakeholderHtml(a.stakeholderContext) + '</section>' +
     '<section class="card"><label for="comm-text">Your draft <span class="hint" id="comm-wc">' + words(at.text) + ' words</span></label><textarea id="comm-text" class="tall" data-input="commText" data-id="' + esc(a.id) + '">' + esc(at.text) + '</textarea>' +
       '<div class="row" style="margin-top:.5rem"><button type="button" data-action="commRescore" data-id="' + esc(a.id) + '">Score it</button><button type="button" data-action="addToPortfolio" data-kind="comm" data-ref="' + esc(a.id) + '">Add to Portfolio</button>' + (aiConfigured() ? '<button type="button" data-action="commAi" data-id="' + esc(a.id) + '">Ask AI reviewer</button>' : '') + '</div></section>' +

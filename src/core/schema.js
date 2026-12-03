@@ -91,3 +91,77 @@ function checkCoreTargets(content, errors) {
     }
   }
 }
+
+/* ---- Authoring Addendum (pack schema 2, additive) ----
+ * Optional for compatibility: an item without any Addendum field imports with a warning. An item that
+ * uses any Addendum field must use all of its collection's Addendum fields correctly (errors otherwise).
+ * "Needs human review" warnings never reject; they queue the item for a person to read. */
+const CLOUDS = ['aws', 'gcp', 'azure', 'multi', 'hybrid'];
+const REVERSIBILITY = ['one-way', 'two-way', 'staged'];
+const SENIORITY = ['director', 'vp', 'c-suite', 'board'];
+const ORG_TYPES = ['regulated-bank', 'scale-up', 'public-sector', 'manufacturer', 'healthcare', 'retail'];
+const DEFER_RE = /\b(defer|do nothing|status quo|keep current|wait and see|no change)\b/i;
+const CASE_ADDENDUM = ['hyperscalerContext', 'whoLoses', 'mitigationForLoser', 'accountableRole', 'consultedRoles', 'evidenceAvailable', 'evidenceMissing', 'timePressurePrompt'];
+const STUFFING_PER_100_WORDS = 12; // honest core answers run 0–8 per 100 words; deliberate stuffing runs 40+
+const wordCount = (t) => String(t || '').trim().split(/\s+/).filter(Boolean).length;
+const isStrMin = (v, n) => isStr(v) && wordCount(v) >= n;
+const listOf = (v, min, max, minWords) => Array.isArray(v) && v.length >= min && v.length <= max && v.every((x) => isStrMin(x, minWords || 1));
+function isDeferOption(o) { return o && (o.defer === true || DEFER_RE.test((o.name || '') + ' ' + (o.summary || ''))); }
+
+function scorerKeywordDensity(text) {
+  const t = String(text || '');
+  const n = (t.match(/\b(risk|compliance|control|security|exposure|audit|breach|regulat|threat|blast radius|mitigat|exception|cost|spend|budget|run rate|unit econom|finops|toil|on-?call|operat|headcount|licen[cs]e|egress|approve|decide|sign|fund|agree|endorse|deadline|owner)/gi) || []).length;
+  return wordCount(t) ? (n * 100) / wordCount(t) : 0;
+}
+
+function validateAddendum(k, it, where, errors, warnings) {
+  if (k === 'decisions') {
+    const optFields = (it.options || []).some((o) => o.reversibilityClass !== undefined || o.exitCost !== undefined || o.deferTrigger !== undefined);
+    const used = CASE_ADDENDUM.some((f) => it[f] !== undefined) || optFields || (it.rubricNotes && it.rubricNotes.aiWorkload !== undefined);
+    if (!used) { warnings.push(where + ': written without the Authoring Addendum fields (hyperscaler context, who loses, accountability, evidence, time pressure, reversibility per option)'); }
+    else {
+      const h = it.hyperscalerContext;
+      if (!h || !CLOUDS.includes(h.primaryCloud)) errors.push(where + ': hyperscalerContext.primaryCloud must be one of ' + CLOUDS.join(', '));
+      else {
+        if (h.secondaryCloud != null && !CLOUDS.includes(h.secondaryCloud)) errors.push(where + ': hyperscalerContext.secondaryCloud must be one of ' + CLOUDS.join(', ') + ' or null');
+        if (!isStrMin(h.cloudSpecificHook, 2)) errors.push(where + ': hyperscalerContext.cloudSpecificHook must name the service or constraint that makes the case concrete');
+      }
+      if (!listOf(it.whoLoses, 1, 2, 4)) errors.push(where + ': whoLoses needs 1–2 statements of a role and what it loses (4+ words each)');
+      if (!isStrMin(it.mitigationForLoser, 6)) errors.push(where + ': mitigationForLoser must be one sentence (6+ words)');
+      if (!isStr(it.accountableRole)) errors.push(where + ': accountableRole is required');
+      if (!listOf(it.consultedRoles, 1, 6)) errors.push(where + ': consultedRoles needs 1–6 roles');
+      if (!listOf(it.evidenceAvailable, 1, 3, 2)) errors.push(where + ': evidenceAvailable needs 1–3 items');
+      if (!listOf(it.evidenceMissing, 1, 2, 2)) errors.push(where + ': evidenceMissing needs 1–2 items');
+      if (!isStrMin(it.timePressurePrompt, 8)) errors.push(where + ': timePressurePrompt must be one sentence naming the forcing function (8+ words)');
+      if (!it.rubricNotes || typeof it.rubricNotes.aiWorkload !== 'boolean') errors.push(where + ': rubricNotes.aiWorkload must be true or false');
+      (it.options || []).forEach((o, i) => {
+        const w = where + '.options[' + i + ']';
+        if (!REVERSIBILITY.includes(o.reversibilityClass)) errors.push(w + ': reversibilityClass must be one of ' + REVERSIBILITY.join(', '));
+        if (!isStrMin(o.exitCost, 2)) errors.push(w + ': exitCost must be a short qualitative phrase (no unverifiable figures)');
+        if (isDeferOption(o)) {
+          if (!(Number.isInteger(o.deferWindowMonths) && o.deferWindowMonths > 0)) errors.push(w + ': a defer or do-nothing option needs deferWindowMonths (positive integer)');
+          if (!isStrMin(o.deferTrigger, 6)) errors.push(w + ': a defer or do-nothing option needs deferTrigger naming the event or date when it becomes a decision again');
+        }
+      });
+    }
+    if (scorerKeywordDensity(it.modelJustification) > STUFFING_PER_100_WORDS) warnings.push('Needs human review: ' + where + ' model justification is dense with scorer keywords (' + scorerKeywordDensity(it.modelJustification).toFixed(0) + ' per 100 words); check it is not written for the heuristics');
+  }
+  if (k === 'architectures' && it.hyperscalerContext !== undefined) {
+    const h = it.hyperscalerContext;
+    if (!h || !CLOUDS.includes(h.primaryCloud)) errors.push(where + ': hyperscalerContext.primaryCloud must be one of ' + CLOUDS.join(', '));
+  }
+  if (k === 'objections' || k === 'artifacts') {
+    const has = it.seniority !== undefined || it.orgType !== undefined;
+    if (!has) warnings.push(where + ': written without the Authoring Addendum fields seniority and orgType');
+    else {
+      if (!SENIORITY.includes(it.seniority)) errors.push(where + ': seniority must be one of ' + SENIORITY.join(', '));
+      if (!ORG_TYPES.includes(it.orgType)) errors.push(where + ': orgType must be one of ' + ORG_TYPES.join(', '));
+    }
+    if (k === 'artifacts' && it.stakeholderContext && Array.isArray(it.stakeholderContext.framingCues)) {
+      const ex = String(it.exemplar || '').toLowerCase();
+      const cues = it.stakeholderContext.framingCues.filter((c) => ex.includes(String(c).toLowerCase())).length;
+      const datedAsk = /\b(by|before|on)\s+(\w+day|\d|end|q[1-4]|the next|the \d)/i.test(it.exemplar || '');
+      if (cues >= 5 && !datedAsk) warnings.push('Needs human review: ' + where + ' exemplar uses ' + cues + ' framing cues but has no dated ask; check it is not written for the heuristics');
+    }
+  }
+}

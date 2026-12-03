@@ -1,4 +1,27 @@
 /* Case library (pack decisions) and the 10-minute decision-under-time-pressure mode. */
+const CLOUD_LABELS = { aws: 'AWS', gcp: 'Google Cloud', azure: 'Azure', multi: 'Multi-cloud', hybrid: 'Hybrid' };
+const REV_LABELS = { 'one-way': 'one-way door', 'two-way': 'two-way door', staged: 'staged' };
+/* Option facts from the Authoring Addendum: reversibility, exit cost, defer window and trigger. */
+function optionFacts(o) {
+  const bits = [];
+  if (o.reversibilityClass) bits.push(pill(REV_LABELS[o.reversibilityClass] || o.reversibilityClass, o.reversibilityClass === 'one-way' ? 'warn' : ''));
+  if (o.exitCost) bits.push(String(html`<span class="small muted">Exit cost: ${o.exitCost}</span>`));
+  if (o.deferTrigger) bits.push(String(html`<span class="small muted">Defer up to ${o.deferWindowMonths || '?'} months; becomes a decision again when: ${o.deferTrigger}</span>`));
+  return bits.length ? '<div class="row" style="margin-top:.25rem">' + bits.join(' ') + '</div>' : '';
+}
+/* The organisational picture a case carries: cloud, accountability, evidence, who loses. */
+function caseContextHtml(c) {
+  if (!c) return '';
+  const h = c.hyperscalerContext;
+  const li = (arr) => (arr || []).map((x) => html`<li>${x}</li>`);
+  const parts = [];
+  if (h) parts.push(html`<dt>Cloud</dt><dd>${raw(pill(CLOUD_LABELS[h.primaryCloud] || h.primaryCloud))}${h.secondaryCloud ? raw(' + ' + pill(CLOUD_LABELS[h.secondaryCloud] || h.secondaryCloud)) : ''} ${h.cloudSpecificHook}</dd>`);
+  if (c.accountableRole) parts.push(html`<dt>Accountable</dt><dd>${c.accountableRole}${(c.consultedRoles || []).length ? html` <span class="muted">· consult: ${c.consultedRoles.join(', ')}</span>` : ''}</dd>`);
+  if ((c.evidenceAvailable || []).length) parts.push(html`<dt>Evidence you have</dt><dd><ul>${li(c.evidenceAvailable)}</ul></dd>`);
+  if ((c.evidenceMissing || []).length) parts.push(html`<dt>Evidence you lack</dt><dd><ul>${li(c.evidenceMissing)}</ul></dd>`);
+  if ((c.whoLoses || []).length) parts.push(html`<dt>Who loses</dt><dd><ul>${li(c.whoLoses)}</ul>${c.mitigationForLoser ? html`<span class="small muted">Mitigation: ${c.mitigationForLoser}</span>` : ''}</dd>`);
+  return parts.length ? String(html`<dl class="kv small" data-testid="case-context">${parts}</dl>`) : '';
+}
 const TIMED_MS = 10 * 60 * 1000;
 let _timedInterval = null;
 
@@ -14,7 +37,7 @@ function viewCases() {
     '<div><label for="cf-p">Persona</label><select id="cf-p" data-input="caseFilter" data-field="persona"><option value="">All</option>' + Object.entries(PERSONA_LABELS).map(([k, v]) => '<option value="' + k + '"' + (f.persona === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div><div><label class="filter-toggle" for="cf-v"><input id="cf-v" type="checkbox" data-input="caseFilter" data-field="verified"' + (f.verified ? ' checked' : '') + '> Reviewed only</label></div></div>' +
     '<p class="small muted" style="margin-top:.5rem" data-testid="case-count">' + plural(list.length, 'case') + ' shown</p></div>' +
     '<div class="grid">' + list.map((c) => '<article class="card" data-testid="case-card"><h3><a href="' + hrefFor('case', { id: c.id }) + '">' + esc(c.title) + '</a></h3>' +
-      '<div class="row">' + pill(PERSONA_LABELS[c.persona]) + provenance(c) + (started.has(c.id) ? pill('started', 'ok') : '') + '</div>' +
+      '<div class="row">' + pill(PERSONA_LABELS[c.persona]) + (c.hyperscalerContext ? pill(CLOUD_LABELS[c.hyperscalerContext.primaryCloud] || c.hyperscalerContext.primaryCloud) : '') + provenance(c) + (started.has(c.id) ? pill('started', 'ok') : '') + '</div>' +
       '<p class="small" style="margin-top:.5rem">' + esc(String(c.context).slice(0, 180)) + '…</p></article>').join('') + '</div>';
 }
 
@@ -23,10 +46,11 @@ function viewCase(p) {
   if (!c) return pageHead('Case not found') + '<p><a href="' + hrefFor('cases') + '">Back to cases</a></p>';
   const mine = decisions().filter((d) => d.sourceCaseId === c.id);
   return '<p><a href="' + hrefFor('cases') + '">← Case library</a></p>' + pageHead(c.title) +
-    '<div class="row" style="margin-bottom:1rem">' + pill(PERSONA_LABELS[c.persona]) + provenance(c, { pack: true }) + '</div>' +
+    '<div class="row" style="margin-bottom:1rem">' + pill(PERSONA_LABELS[c.persona]) + provenance(c, { pack: true, review: false }) + '</div>' +
     signoffPanel('decisions', c) +
     '<section class="card"><h2>Context</h2><p>' + escMultiline(c.context) + '</p>' +
-    '<h3>Options</h3><ul>' + c.options.map((o) => '<li><strong>' + esc(o.name) + '</strong>' + (o.summary ? ' — ' + esc(o.summary) : '') + '</li>').join('') + '</ul>' +
+    caseContextHtml(c) +
+    '<h3>Options</h3><ul data-testid="case-options">' + c.options.map((o) => '<li><strong>' + esc(o.name) + '</strong>' + (o.summary ? ' — ' + esc(o.summary) : '') + optionFacts(o) + '</li>').join('') + '</ul>' +
     '<h3>Suggested criteria</h3><p>' + c.criteria.map((x) => esc(x.name) + ' (' + esc(x.weight) + ')').join(' · ') + '</p>' +
     ((c.brownfieldConstraints || []).length ? '<h3>Brownfield constraints</h3><ul data-testid="case-bf">' + c.brownfieldConstraints.map((b) => '<li>' + pill(BF_TYPE_LABELS[b.type] || b.type) + ' ' + pill(b.negotiable ? 'negotiable' : 'fixed', b.negotiable ? '' : 'warn') + ' ' + esc(b.statement) + (b.horizonMonths ? ' <span class="muted small">(' + b.horizonMonths + ' months)</span>' : '') + '</li>').join('') + '</ul>' : '') +
     '<p class="small muted">Suggested revisit trigger: ' + esc((c.revisitTrigger && c.revisitTrigger.suggestion) || '—') + '</p></section>' +
@@ -38,10 +62,12 @@ function viewCase(p) {
 
 function decisionFromCase(c) {
   const map = {};
-  const options = c.options.map((o) => { const id = uid('opt'); map[o.id] = id; return { id, name: o.name, notes: o.summary || '', violates: (o.violates || []).slice() }; });
+  const pick = (o, keys) => { const r = {}; keys.forEach((k) => { if (o[k] !== undefined) r[k] = o[k]; }); return r; };
+  const options = c.options.map((o) => { const id = uid('opt'); map[o.id] = id; return Object.assign({ id, name: o.name, notes: o.summary || '', violates: (o.violates || []).slice() }, pick(o, ['reversibilityClass', 'exitCost', 'defer', 'deferWindowMonths', 'deferTrigger'])); });
+  const caseContext = pick(c, ['hyperscalerContext', 'whoLoses', 'mitigationForLoser', 'accountableRole', 'consultedRoles', 'evidenceAvailable', 'evidenceMissing', 'timePressurePrompt']);
   const brownfield = (c.brownfieldConstraints || []).map((b) => Object.assign({}, b, { response: '' }));
   const criteria = c.criteria.map((x) => ({ id: uid('cr'), name: x.name, weight: x.weight }));
-  return { d: newDecisionObj({ title: c.title, persona: c.persona, context: c.context, options, criteria, brownfield, sourceCaseId: c.id, sourcePublishedAt: (c._src && c._src.publishedAt) || '', tags: c.tags || [] }), map };
+  return { d: newDecisionObj({ title: c.title, persona: c.persona, context: c.context, options, criteria, brownfield, caseContext, sourceCaseId: c.id, sourcePublishedAt: (c._src && c._src.publishedAt) || '', tags: c.tags || [] }), map };
 }
 
 function timedRemaining() { const t = S.ui.timed; return t ? Math.max(0, TIMED_MS - (Date.now() - t.startedAt)) : 0; }
@@ -60,13 +86,15 @@ function viewTimed() {
       '<p><button type="button" data-action="endTimed">Done</button></p>';
   }
   const rem = timedRemaining();
-  const can = t.chosen && String(t.assumptions || '').trim();
+  const can = t.chosen && String(t.assumptions || '').trim() && String(t.check || '').trim();
   return pageHead('Decide under time pressure', c ? c.title : '') +
     '<div class="card row" style="justify-content:space-between"><div><div class="muted small">Time left</div><div id="timer" class="timer' + (rem < 60000 ? ' low' : '') + '" role="timer" aria-live="off">' + fmtClock(rem) + '</div></div>' +
-    '<div class="muted small" style="max-width:420px">State your assumptions and pick an option. Then see what the panel would probe.</div></div>' +
+    (c && c.timePressurePrompt ? '<div style="max-width:520px" data-testid="time-pressure"><strong>' + esc(c.timePressurePrompt) + '</strong><div class="muted small">Pick an option, state your assumptions, and name one thing you would check with 24 more hours.</div></div></div>'
+      : '<div class="muted small" style="max-width:420px">Pick an option, state your assumptions, and name one thing you would check with 24 more hours. Then see what the panel would probe.</div></div>') +
     (c ? '<section class="card"><h2>Context</h2><p>' + escMultiline(c.context) + '</p></section>' : '') +
     '<section class="card"><h2>Your call</h2><fieldset style="border:none;padding:0"><legend class="sr-only">Options</legend>' + (c ? c.options.map((o) => '<label class="inline" style="display:flex"><input type="radio" name="timed-opt" data-input="timedField" data-field="chosen" value="' + esc(o.id) + '"' + (t.chosen === o.id ? ' checked' : '') + '> <span><strong>' + esc(o.name) + '</strong>' + (o.summary ? ' — ' + esc(o.summary) : '') + '</span></label>').join('') : '') + '</fieldset>' +
     '<label for="timed-assumptions">Assumptions <span class="hint">one per line — required</span></label><textarea id="timed-assumptions" data-input="timedField" data-field="assumptions">' + esc(t.assumptions || '') + '</textarea>' +
+    '<label for="timed-check">One thing you would check with 24 more hours <span class="hint">required — it is saved as an open assumption</span></label><input type="text" id="timed-check" data-input="timedField" data-field="check" value="' + esc(t.check || '') + '">' +
     '<label for="timed-rationale">One-paragraph rationale</label><textarea id="timed-rationale" data-input="timedField" data-field="rationale">' + esc(t.rationale || '') + '</textarea>' +
     '<div class="row" style="margin-top:.75rem"><button type="button" class="primary" id="timed-submit" data-action="submitTimed"' + (can ? '' : ' disabled') + '>Make the call</button><button type="button" data-action="endTimed">Abandon</button></div></section>';
 }
@@ -81,8 +109,9 @@ function finishTimed(timedOut) {
     const { d, map } = decisionFromCase(c);
     d.chosen = map[t.chosen]; d.rationale = t.rationale || '';
     d.assumptions = assumptions.map((text) => ({ id: uid('as'), text, status: 'holding' }));
+    if (String(t.check || '').trim()) d.assumptions.push({ id: uid('as'), text: 'To check: ' + t.check.trim(), status: 'unknown' });
     d.revisitTrigger.type = 'date'; d.revisitTrigger.date = addDays(todayISO(), 30);
-    d.status = 'decided'; d.decidedAt = new Date().toISOString(); d.timed = { seconds: Math.round((Date.now() - t.startedAt) / 1000), timedOut: !!timedOut };
+    d.status = 'decided'; d.decidedAt = new Date().toISOString(); d.timed = { seconds: Math.round((Date.now() - t.startedAt) / 1000), timedOut: !!timedOut, checkNext: String(t.check || '').trim() };
     d.history.push({ at: d.decidedAt, type: 'decided', note: 'Call made under time pressure in ' + fmtClock(Date.now() - t.startedAt) + '.' });
     decisions().push(d); save(); dec = d;
   }
@@ -109,7 +138,7 @@ registerFeature({
     timedField(v, ds) {
       S.ui.timed[ds.field] = v;
       const btn = document.getElementById('timed-submit');
-      if (btn) btn.disabled = !(S.ui.timed.chosen && String(S.ui.timed.assumptions || '').trim());
+      if (btn) btn.disabled = !(S.ui.timed.chosen && String(S.ui.timed.assumptions || '').trim() && String(S.ui.timed.check || '').trim());
       return false;
     },
   },
@@ -120,7 +149,7 @@ registerFeature({
       clearInterval(_timedInterval); _timedInterval = setInterval(tickTimed, 1000);
       go('timed');
     },
-    submitTimed() { const t = S.ui.timed; if (!t || !t.chosen || !String(t.assumptions || '').trim()) { flash('State at least one assumption and pick an option.', 'error'); render(); return; } finishTimed(false); render(); },
+    submitTimed() { const t = S.ui.timed; if (!t || !t.chosen || !String(t.assumptions || '').trim() || !String(t.check || '').trim()) { flash('Pick an option, state at least one assumption, and name one thing you would check with 24 more hours.', 'error'); render(); return; } finishTimed(false); render(); },
     endTimed() { clearInterval(_timedInterval); _timedInterval = null; S.ui.timed = null; go('cases'); },
   },
 });

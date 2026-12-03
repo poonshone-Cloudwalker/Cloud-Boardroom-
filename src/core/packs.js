@@ -81,6 +81,7 @@ function validatePack(env, opts) {
         validateVerification(it.verification, where, errors, [['csfCategoriesCheckedAt', 'csfSource'], ['cisMappingCheckedAt', 'cisSource']]);
       }
       for (const u of [].concat(it.sources || [], it.source || [], it.sourceUrl || [])) if (!/^https:\/\/[^\s"'<>]+$/i.test(String(u))) errors.push(where + ': sources must be https URLs (got "' + String(u).slice(0, 40) + '")');
+      validateAddendum(k, it, where, errors, warnings);
       if (it.reviewStatus === 'reviewed' || it.reviewStatus === 'published') {
         if (!isStr(it.reviewedBy)) errors.push(where + ': reviewed items need reviewedBy (the person who signed off)');
         if (!ISO_DATE.test(String(it.reviewedAt || '').slice(0, 10))) errors.push(where + ': reviewed items need reviewedAt (YYYY-MM-DD)');

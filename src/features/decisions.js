@@ -161,6 +161,7 @@ function viewDecision(p) {
       '<label class="inline">Persona <select id="dec-persona" data-input="decField" data-id="' + esc(id) + '" data-field="persona" style="width:auto">' + Object.entries(PERSONA_LABELS).map(([k, v]) => '<option value="' + k + '"' + (d.persona === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label>' +
       (src ? pill('From case: ' + src.title) + provenance(src, { verified: false, sources: false }) : '') + '</div>' +
     (reasons.length ? '<div class="card queue-item" role="region" aria-label="Re-decision reasons"><h2>In the Re-decision Queue</h2><ul>' + reasons.map((r) => '<li>' + esc(r.text) + '</li>').join('') + '</ul>' + queueButtons(d) + '</div>' : '') +
+    (d.caseContext && caseContextHtml(d.caseContext) ? '<details class="card" open data-testid="from-case"><summary>From the case: cloud, accountability, evidence, who loses</summary>' + caseContextHtml(d.caseContext) + '</details>' : '') +
     section(1, 'Context', '<label for="dec-context">Problem, scope and constraints</label><textarea id="dec-context" class="tall" data-input="decField" data-id="' + esc(id) + '" data-field="context">' + esc(d.context) + '</textarea>') +
     section(2, 'Options', opts + '<button type="button" data-action="addOption" data-id="' + esc(id) + '">Add option</button>') +
     section(3, 'Weighted criteria', crits + '<div class="row"><button type="button" data-action="addCriterion" data-id="' + esc(id) + '">Add criterion</button><button type="button" data-action="normalizeWeights" data-id="' + esc(id) + '">Normalise weights to 100</button>' +
@@ -169,6 +170,7 @@ function viewDecision(p) {
     section(5, 'Decision and consequences',
       '<label for="dec-chosen">Your call</label><select id="dec-chosen" data-input="decField" data-id="' + esc(id) + '" data-field="chosen"><option value="">— not decided —</option>' + d.options.map((o) => '<option value="' + esc(o.id) + '"' + (d.chosen === o.id ? ' selected' : '') + '>' + esc(o.name) + '</option>').join('') + '</select>' +
       (d.chosen && best && best.id !== d.chosen && best.total > 0 ? '<p class="small" style="color:var(--warn)">Your call differs from the weighted leader. That can be right; say why in the rationale.</p>' : '') +
+      (function () { const co = d.options.find((o) => o.id === d.chosen); return co && (co.reversibilityClass || co.exitCost) ? '<div data-testid="chosen-facts" class="small">Your call, per the case: ' + optionFacts(co) + '</div>' : ''; })() +
       '<label for="dec-rationale">Rationale <span class="hint">include what would change your mind</span></label><textarea id="dec-rationale" data-input="decField" data-id="' + esc(id) + '" data-field="rationale">' + esc(d.rationale) + '</textarea>' +
       '<label for="dec-consequences">Consequences <span class="hint">risk, cost, operability, who carries it</span></label><textarea id="dec-consequences" data-input="decField" data-id="' + esc(id) + '" data-field="consequences">' + esc(d.consequences) + '</textarea>' +
       '<label for="dec-reversibility">Reversibility <span class="hint">one-way or two-way door, exit cost</span></label><textarea id="dec-reversibility" data-input="decField" data-id="' + esc(id) + '" data-field="reversibility">' + esc(d.reversibility) + '</textarea>' +
@@ -203,7 +205,8 @@ function viewDecision(p) {
           '<label for="rn-why">Why is the risk still acceptable? What changed since the last approval?</label><textarea id="rn-why" data-input="renewField" data-id="' + esc(id) + '" data-field="why">' + esc(((S.ui.renew || {})[id] || {}).why || '') + '</textarea>' +
           '<div class="row" style="margin-top:.5rem"><button type="button" class="primary" data-action="renewAcceptance" data-id="' + esc(id) + '">Renew acceptance</button><button type="button" data-action="closeAcceptance" data-id="' + esc(id) + '">Close: risk remediated or no longer accepted</button></div></details>' : '') : ''), ' data-testid="risk-acceptance"') +
     section(6, 'Assumptions', '<p class="muted small">Every call rests on assumptions. Mark one "No longer true" and the decision returns to the Re-decision Queue.</p>' + (assumptions || emptyState('No assumptions stated yet.')) + '<button type="button" data-action="addAssumption" data-id="' + esc(id) + '">Add assumption</button>') +
-    section(7, 'Revisit trigger', trig + '<p class="small muted" style="margin-top:.5rem" data-testid="trigger-summary">' + esc(triggerSummary(t)) + '</p>') +
+    section(7, 'Revisit trigger', trig +
+      (function () { const co = d.options.find((o) => o.id === d.chosen); return co && co.deferTrigger ? String(html`<div class="verdict warn" data-testid="defer-hint">You chose to defer. Per the case, this becomes a decision again when: <strong>${co.deferTrigger}</strong> (window: ${co.deferWindowMonths || '?'} months). <button type="button" data-action="useDeferTrigger" data-id="${d.id}">Set the revisit date to the end of the window</button></div>`) : ''; })() + '<p class="small muted" style="margin-top:.5rem" data-testid="trigger-summary">' + esc(triggerSummary(t)) + '</p>') +
     '<div class="row" style="margin-bottom:1rem">' +
       (d.status === 'open' ? '<button type="button" class="primary" data-action="markDecided" data-id="' + esc(id) + '">Record the call</button>' : '') +
       (d.status !== 'superseded' && d.status !== 'open' ? '<button type="button" data-action="redecide" data-id="' + esc(id) + '">Re-decide</button>' : '') +
@@ -392,6 +395,14 @@ registerFeature({
       d.history.push({ at: o.date, type: 'outcome', note: 'Outcome logged: ' + o.whatHappened.slice(0, 80) });
       delete S.ui.outcome[ds.id];
       touch(d); flash('Outcome logged.'); render();
+    },
+    useDeferTrigger(ds) {
+      const d = getDec(ds.id); const co = d.options.find((o) => o.id === d.chosen);
+      if (!co || !co.deferWindowMonths) return;
+      const dt = new Date(); dt.setMonth(dt.getMonth() + co.deferWindowMonths);
+      d.revisitTrigger.type = 'date'; d.revisitTrigger.date = todayISO(dt);
+      if (!d.assumptions.some((a) => a.text.startsWith('Deferral holds until: '))) d.assumptions.push({ id: uid('as'), text: 'Deferral holds until: ' + co.deferTrigger, status: 'holding' });
+      touch(d); flash('Revisit date set to ' + d.revisitTrigger.date + ', the end of the defer window.'); render();
     },
     addBrownfield(ds) { const d = getDec(ds.id); const c = { id: uid('bf'), type: 'legacy-dependency', statement: '', negotiable: false, horizonMonths: null, owner: '', response: '' }; d.brownfield.push(c); touch(d); render(); const el = document.getElementById('bf-s-' + c.id); if (el) el.focus(); },
     removeBrownfield(ds) { const d = getDec(ds.id); d.brownfield = d.brownfield.filter((c) => c.id !== ds.bf); d.options.forEach((o) => { o.violates = (o.violates || []).filter((x) => x !== ds.bf); }); touch(d); render(); },

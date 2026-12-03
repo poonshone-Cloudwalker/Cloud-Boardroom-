@@ -156,7 +156,8 @@ function provenance(item, opts) {
   opts = opts || {};
   if (!item) return '';
   const origin = item.origin === 'sanitized-real' ? 'sanitized' : item.origin === 'synthetic-case' ? 'synthetic case' : 'generated practice';
-  const parts = [pill(origin), reviewPills(item, opts.collection)];
+  const parts = [pill(origin)];
+  if (opts.review !== false) parts.push(reviewPills(item, opts.collection)); // pages with a sign-off panel show review status there
   if (opts.verified !== false) {
     // Only a verified claim earns the green badge. Checking that a framework category id exists
     // (categoryIdVerifiedAt / csfCategoriesCheckedAt) is not verification of the mapping, so it never counts here.

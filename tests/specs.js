@@ -339,10 +339,14 @@ module.exports = {
     await page.check('input[name="timed-opt"][value="b"]');
     assert.ok(await page.isDisabled('#timed-submit'));
     await page.fill('#timed-assumptions', 'Regulators want a tested exit, not active portability');
+    assert.ok(await page.isDisabled('#timed-submit'), 'the 24-hour check is required');
+    await page.fill('#timed-check', 'Whether the regulator accepts a tabletop exit test');
     assert.ok(!(await page.isDisabled('#timed-submit')));
     await page.click('#timed-submit');
     assert.strictEqual(await page.locator('[data-testid="probes"] [data-testid="objection"]').count(), 4);
-    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].status), 'decided');
+    const td = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0]);
+    assert.strictEqual(td.status, 'decided');
+    assert.deepStrictEqual(td.assumptions.map((a) => [a.text, a.status]).pop(), ['To check: Whether the regulator accepts a tabletop exit test', 'unknown']);
     await page.click('button:has-text("Done")');
     await go(page, '#/case?id=str-dc-exit-pace');
     await page.click('button:has-text("Decide under time pressure")');
@@ -713,7 +717,7 @@ module.exports = {
     await page.fill('#vp-label', 'L' + PWN); await page.fill('#vs-friction-leadTimeFirstDeploy', 'S' + PWN); await page.fill('#vn-easier', 'E' + PWN); await page.fill('#vn-headline', 'H' + PWN);
     await page.fill('#vm-friction-leadTimeFirstDeploy', '3'); await go(page, '#/value'); await check('platform value list'); await page.locator('[data-testid="value-card"] a').first().click(); await page.waitForSelector('#vp-label'); await check('platform value period');
     await go(page, '#/case?id=' + L.c[0]); await page.click('button:has-text("Decide under time pressure")');
-    await page.locator('input[name="timed-opt"]').first().check(); await page.fill('#timed-assumptions', 'X' + PWN); await page.click('#timed-submit'); await check('time-pressure probes');
+    await page.locator('input[name="timed-opt"]').first().check(); await page.fill('#timed-assumptions', 'X' + PWN); await page.fill('#timed-check', 'K' + PWN); await page.click('#timed-submit'); await check('time-pressure probes');
   },
 
     async 'integrity: one canonical/sha256 shared by app, build and tests; matches Node crypto'({ page, url, root }) {
@@ -874,6 +878,99 @@ module.exports = {
     await page.fill('#vn-headline', 'Uptime was 99.99% and deployment frequency doubled this quarter.');
     await page.click('button:has-text("Re-check")');
     assert.match(await page.textContent('[data-testid="value-checks"]'), /reads as an uptime and deploy-count report/);
+  },
+
+    async 'addendum: fields validate, partial use is an error, stuffing is queued for human review'({ page, url }) {
+    await open(page, url);
+    const base = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'docs', 'sample-pack.json'), 'utf8')).content;
+    const goodCase = Object.assign({}, base.decisions[0], { id: 'tst-addendum-case' });
+    const goodCard = Object.assign({}, base.objections[0], { id: 'obj-tst-addendum' });
+    const preview = async (content, packId) => {
+      await go(page, '#/settings');
+      if (await page.locator('button:has-text("Cancel")').count()) await page.click('button:has-text("Cancel")');
+      await page.setInputFiles('#pack-file', tmpFile(packId + '.json', makePack(content, { packId })));
+      await page.waitForSelector('[data-testid="pack-preview"]');
+      return page.textContent('[data-testid="pack-preview"]');
+    };
+    let t = await preview({ decisions: [goodCase], objections: [goodCard] }, 'addendum-ok');
+    assert.ok(!(await page.isDisabled('button:has-text("Merge into library")')), 'the sample pack with every Addendum field is valid: ' + t.slice(0, 300));
+    const partial = Object.assign({}, goodCase, { id: 'tst-partial' }); delete partial.whoLoses;
+    const badOpt = JSON.parse(JSON.stringify(goodCase)); badOpt.id = 'tst-badopt'; badOpt.options[0].reversibilityClass = 'sideways';
+    const deferNoWindow = JSON.parse(JSON.stringify(goodCase)); deferNoWindow.id = 'tst-defer'; const dOpt = deferNoWindow.options.find((o) => o.defer); delete dOpt.deferWindowMonths;
+    const badCard = Object.assign({}, goodCard, { id: 'obj-tst-bad', seniority: 'intern' });
+    t = await preview({ decisions: [partial, badOpt, deferNoWindow], objections: [badCard] }, 'addendum-bad');
+    assert.match(t, /tst-partial\): whoLoses needs 1–2 statements/);
+    assert.match(t, /reversibilityClass must be one of one-way, two-way, staged/);
+    assert.match(t, /a defer or do-nothing option needs deferWindowMonths/);
+    assert.match(t, /seniority must be one of director, vp, c-suite, board/);
+    const stuffed = Object.assign({}, goodCase, { id: 'tst-stuffed', modelJustification: 'Approve this because risk, compliance, control, security, audit, cost, spend, budget and toil all improve; exposure and threat drop, mitigation lands, licence cost falls, egress cost falls. Sign by Friday. What would change the answer: nothing.' });
+    const art = JSON.parse(JSON.stringify(base.artifacts[0])); art.id = 'cm-tst-stuffed';
+    art.exemplar = 'This quarter we keep opex neutral, offset the spend, phase it to next fiscal year, and avoid new spend. ' + art.stakeholderContext.framingCues.join(', ') + '. Nothing else.';
+    t = await preview({ decisions: [stuffed], artifacts: [art] }, 'addendum-stuffed');
+    assert.ok(!(await page.isDisabled('button:has-text("Merge into library")')), 'review flags never reject');
+    assert.match(t, /Needs human review: decisions\[0\] \(tst-stuffed\) model justification is dense with scorer keywords/);
+    assert.match(t, /Needs human review: artifacts\[0\] \(cm-tst-stuffed\) exemplar uses \d+ framing cues but has no dated ask/);
+    const legacy = await S(page, () => { const d = JSON.parse(JSON.stringify(window.CloudBoardroom.S.lib.decisions[0])); delete d._src; d.id = 'tst-legacy'; return d; });
+    t = await preview({ decisions: [legacy] }, 'addendum-legacy');
+    assert.match(t, /written without the Authoring Addendum fields/);
+    assert.ok(!(await page.isDisabled('button:has-text("Merge into library")')), 'older items still import');
+  },
+
+  async 'addendum in use: case context, option facts, forcing function, defer trigger, panel level'({ page, url }) {
+    await open(page, url);
+    const base = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'docs', 'sample-pack.json'), 'utf8')).content;
+    const c = Object.assign({}, base.decisions[0], { id: 'tst-world-case' });
+    const card = Object.assign({}, base.objections[0], { id: 'obj-tst-board-ciso', persona: 'ciso', seniority: 'board', orgType: 'healthcare', tags: ['nothing-matches-this'], targets: [] });
+    await go(page, '#/settings');
+    await page.setInputFiles('#pack-file', tmpFile('world.json', makePack({ decisions: [c], objections: [card] }, { packId: 'world' })));
+    await page.waitForSelector('[data-testid="pack-preview"]'); await page.click('button:has-text("Merge into library")'); await page.waitForSelector('.flash:has-text("Checksum verified")');
+    await go(page, '#/case?id=tst-world-case');
+    const ctx = await page.textContent('[data-testid="case-context"]');
+    assert.match(ctx, new RegExp(c.hyperscalerContext.cloudSpecificHook.slice(0, 20).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    assert.match(ctx, /Accountable/); assert.match(ctx, /Who loses/); assert.match(ctx, /Evidence you lack/);
+    assert.match(await page.textContent('[data-testid="case-options"]'), /one-way door|two-way door|staged/);
+    await page.click('button:has-text("Decide under time pressure")');
+    assert.match(await page.textContent('[data-testid="time-pressure"]'), new RegExp(c.timePressurePrompt.slice(0, 25).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    await page.click('button:has-text("Abandon")');
+    await go(page, '#/case?id=tst-world-case');
+    await page.click('button:has-text("Work it in Decision Studio")'); await page.waitForSelector('#dec-title');
+    assert.match(await page.textContent('[data-testid="from-case"]'), /Who loses/);
+    const d0 = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0]);
+    const deferOpt = d0.options.find((o) => o.deferTrigger);
+    await page.selectOption('#dec-chosen', deferOpt.id);
+    assert.match(await page.textContent('[data-testid="chosen-facts"]'), /Exit cost/);
+    await page.click('button:has-text("Set the revisit date to the end of the window")');
+    const dt = new Date(); dt.setMonth(dt.getMonth() + deferOpt.deferWindowMonths);
+    assert.strictEqual(await page.inputValue('#trig-date'), isoDay(dt.getTime()));
+    const id = d0.id;
+    await go(page, '#/arb?subject=decision:' + id);
+    await page.selectOption('#arb-sen', 'board'); await page.selectOption('#arb-org', 'healthcare');
+    await page.click('button:has-text("Convene the panel")'); await page.waitForSelector('[data-testid="arb-verdict"]');
+    const ciso = await S(page, () => window.CloudBoardroom.S.ws.arb.sessions[0].cards.find((x) => x.persona === 'ciso').cardId);
+    assert.strictEqual(ciso, 'obj-tst-board-ciso', 'the chosen panel level picks the matching card');
+    assert.match(await page.textContent('main'), /Board[\s\S]*Healthcare/);
+  },
+
+  async 'make-pack tool: extracts AI JSON, validates with the app validator, adds the checksum'({ root }) {
+    const base = JSON.parse(fs.readFileSync(path.join(root, 'docs', 'sample-pack.json'), 'utf8')).content;
+    const draft = { decisions: [Object.assign({}, base.decisions[0], { id: 'str-tst-tool' })], objections: [Object.assign({}, base.objections[0], { id: 'obj-tst-tool' })] };
+    const reply = 'Here is how I will satisfy the Addendum...\n\n```json\n' + JSON.stringify(draft, null, 2) + '\n```\n\nAssumptions: { none }';
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cb-mk-'));
+    const inFile = path.join(dir, 'reply.txt'); fs.writeFileSync(inFile, reply);
+    const out = path.join(dir, 'pack.json');
+    const run = (file, extra) => spawnSync(process.execPath, [path.join(root, 'tools', 'make-pack.js'), file, '--id', 'scenarios-test', '--title', 'Test scenarios', '--out', out].concat(extra || []), { encoding: 'utf8' });
+    const r = run(inFile);
+    assert.strictEqual(r.status, 0, r.stderr + r.stdout);
+    const pack = JSON.parse(fs.readFileSync(out, 'utf8'));
+    assert.strictEqual(pack.minAppSchema, 2);
+    assert.strictEqual(pack.checksum.value, appSha256(canonical(pack.content)));
+    assert.deepStrictEqual(Object.keys(pack.content).sort(), ['decisions', 'objections']);
+    const bad = JSON.parse(JSON.stringify(draft)); bad.decisions[0].reviewStatus = 'reviewed'; bad.decisions[0].reviewedBy = 'An AI'; bad.decisions[0].criteria[0].weight += 5;
+    const badFile = path.join(dir, 'bad.json'); fs.writeFileSync(badFile, JSON.stringify(bad)); fs.unlinkSync(out);
+    const b = run(badFile);
+    assert.strictEqual(b.status, 1);
+    assert.match(b.stderr, /weights sum to 105/); assert.match(b.stderr, /must be reviewStatus "draft"/);
+    assert.ok(!fs.existsSync(out), 'nothing is written when validation fails');
   },
 
     async 'theme: dark mode toggles and persists'({ page, url }) {

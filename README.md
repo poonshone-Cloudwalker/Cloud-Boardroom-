@@ -88,7 +88,7 @@ Requirements: Node 18+.
 npm install                       # installs Playwright (dev only)
 npx playwright install chromium   # once
 node build.js                     # writes dist/cloud-boardroom.html, dist/index.html, dist/packs/core-pack.json
-node tests/run.js                 # builds, then runs all Playwright tests (42)
+node tests/run.js                 # builds, then runs all Playwright tests (45)
 node tests/run.js pack            # run tests whose name contains "pack"
 npm run check:fresh               # fails if the committed build differs from a fresh one (CI runs this)
 ```
@@ -162,6 +162,22 @@ Every item needs `id` (lower-case slug), `origin` (`generated-practice` | `synth
 | `controlMappings` | `csfFunction`, `csfCategory`, `csfName`, `cisControls[]`, `verified`, `lastVerified`, `coverage`/`evidence` (must be `null` until verified), `verification {categoryIdVerifiedAt, categoryIdSource, cisMappingVerifiedAt, cisMappingSource}`, `sources[]` |
 
 **`brownfieldConstraints[]`:** `{ id: "bf-…", type: "legacy-dependency" | "contractual-lock-in" | "m-and-a" | "skill-gap", statement (8+ words), negotiable (boolean), horizonMonths (integer or null when unknown), owner }`. Each option's `violates[]` lists the constraint ids it would break.
+
+**Authoring Addendum (optional, additive; an item that uses any of these must use all of its collection's fields):**
+
+- Cases: `hyperscalerContext { primaryCloud: aws | gcp | azure | multi | hybrid, secondaryCloud?, cloudSpecificHook }`, `whoLoses[]` (1–2), `mitigationForLoser`, `accountableRole`, `consultedRoles[]`, `evidenceAvailable[]` (1–3), `evidenceMissing[]` (1–2), `timePressurePrompt`, `rubricNotes.aiWorkload` (boolean). Each option: `reversibilityClass` (`one-way` | `two-way` | `staged`) and a qualitative `exitCost`; a defer or do-nothing option (`defer: true`, or named that way) also needs `deferWindowMonths` and `deferTrigger`.
+- Objection cards and comms prompts: `seniority` (`director` | `vp` | `c-suite` | `board`) and `orgType` (`regulated-bank` | `scale-up` | `public-sector` | `manufacturer` | `healthcare` | `retail`).
+- Architectures: optional `hyperscalerContext`.
+- Items without Addendum fields import with a note. **Needs human review** flags (never rejections): a case model justification with more than 12 scorer keywords per 100 words (honest answers run 0–8), and a comms exemplar using 5+ framing cues with no dated ask.
+- In the app: the case page shows cloud, accountability, evidence, who loses and each option's reversibility and exit cost; the 10-minute mode shows the case's forcing function and records "one thing you would check with 24 more hours" as an open assumption; choosing a defer option offers its defer window as the revisit date; the ARB Simulator lets you choose the panel's seniority and organisation type.
+
+**Drafting scenarios with another AI:** give it the authoring brief, ask for the `content` JSON only, then assemble and validate:
+
+```bash
+node tools/make-pack.js genspark-reply.txt --id scenarios-2027-q1 --title "Scenario pack: 2027 Q1"
+```
+
+The tool extracts the JSON (code fences and surrounding prose are fine), refuses anything not marked `draft`, runs the app's own validator, adds the checksum and lists the "Needs human review" items. Nothing is written if validation fails.
 
 **`stakeholderContext`:** `{ stakeholder, budgetAuthority, fiscalTiming, riskAppetite: "low" | "moderate" | "high", incentives[], leverage[], framingCues[] (≥3, lower case, used for offline scoring), compromiseExamples[] }`.
 

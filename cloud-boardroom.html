@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-obsvYTeojLUVGKC2djCxhZ93vuANbVv2HvzspQMG5l8='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YRgtYgXJ9ul4d8o/R0QOGHgmJxQFUseu1Ffwqqw3zEg='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="CLOUD BOARDROOM — decide better, defend it, learn from your own outcomes. Offline, local-only decision workspace for principal cloud architects, platform leaders and CISOs.">
 <meta name="color-scheme" content="light dark">
@@ -655,7 +655,8 @@ function provenance(item, opts) {
   opts = opts || {};
   if (!item) return '';
   const origin = item.origin === 'sanitized-real' ? 'sanitized' : item.origin === 'synthetic-case' ? 'synthetic case' : 'generated practice';
-  const parts = [pill(origin), reviewPills(item, opts.collection)];
+  const parts = [pill(origin)];
+  if (opts.review !== false) parts.push(reviewPills(item, opts.collection)); // pages with a sign-off panel show review status there
   if (opts.verified !== false) {
     // Only a verified claim earns the green badge. Checking that a framework category id exists
     // (categoryIdVerifiedAt / csfCategoriesCheckedAt) is not verification of the mapping, so it never counts here.
@@ -842,6 +843,80 @@ function checkCoreTargets(content, errors) {
   }
 }
 
+/* ---- Authoring Addendum (pack schema 2, additive) ----
+ * Optional for compatibility: an item without any Addendum field imports with a warning. An item that
+ * uses any Addendum field must use all of its collection's Addendum fields correctly (errors otherwise).
+ * "Needs human review" warnings never reject; they queue the item for a person to read. */
+const CLOUDS = ['aws', 'gcp', 'azure', 'multi', 'hybrid'];
+const REVERSIBILITY = ['one-way', 'two-way', 'staged'];
+const SENIORITY = ['director', 'vp', 'c-suite', 'board'];
+const ORG_TYPES = ['regulated-bank', 'scale-up', 'public-sector', 'manufacturer', 'healthcare', 'retail'];
+const DEFER_RE = /\b(defer|do nothing|status quo|keep current|wait and see|no change)\b/i;
+const CASE_ADDENDUM = ['hyperscalerContext', 'whoLoses', 'mitigationForLoser', 'accountableRole', 'consultedRoles', 'evidenceAvailable', 'evidenceMissing', 'timePressurePrompt'];
+const STUFFING_PER_100_WORDS = 12; // honest core answers run 0–8 per 100 words; deliberate stuffing runs 40+
+const wordCount = (t) => String(t || '').trim().split(/\s+/).filter(Boolean).length;
+const isStrMin = (v, n) => isStr(v) && wordCount(v) >= n;
+const listOf = (v, min, max, minWords) => Array.isArray(v) && v.length >= min && v.length <= max && v.every((x) => isStrMin(x, minWords || 1));
+function isDeferOption(o) { return o && (o.defer === true || DEFER_RE.test((o.name || '') + ' ' + (o.summary || ''))); }
+
+function scorerKeywordDensity(text) {
+  const t = String(text || '');
+  const n = (t.match(/\b(risk|compliance|control|security|exposure|audit|breach|regulat|threat|blast radius|mitigat|exception|cost|spend|budget|run rate|unit econom|finops|toil|on-?call|operat|headcount|licen[cs]e|egress|approve|decide|sign|fund|agree|endorse|deadline|owner)/gi) || []).length;
+  return wordCount(t) ? (n * 100) / wordCount(t) : 0;
+}
+
+function validateAddendum(k, it, where, errors, warnings) {
+  if (k === 'decisions') {
+    const optFields = (it.options || []).some((o) => o.reversibilityClass !== undefined || o.exitCost !== undefined || o.deferTrigger !== undefined);
+    const used = CASE_ADDENDUM.some((f) => it[f] !== undefined) || optFields || (it.rubricNotes && it.rubricNotes.aiWorkload !== undefined);
+    if (!used) { warnings.push(where + ': written without the Authoring Addendum fields (hyperscaler context, who loses, accountability, evidence, time pressure, reversibility per option)'); }
+    else {
+      const h = it.hyperscalerContext;
+      if (!h || !CLOUDS.includes(h.primaryCloud)) errors.push(where + ': hyperscalerContext.primaryCloud must be one of ' + CLOUDS.join(', '));
+      else {
+        if (h.secondaryCloud != null && !CLOUDS.includes(h.secondaryCloud)) errors.push(where + ': hyperscalerContext.secondaryCloud must be one of ' + CLOUDS.join(', ') + ' or null');
+        if (!isStrMin(h.cloudSpecificHook, 2)) errors.push(where + ': hyperscalerContext.cloudSpecificHook must name the service or constraint that makes the case concrete');
+      }
+      if (!listOf(it.whoLoses, 1, 2, 4)) errors.push(where + ': whoLoses needs 1–2 statements of a role and what it loses (4+ words each)');
+      if (!isStrMin(it.mitigationForLoser, 6)) errors.push(where + ': mitigationForLoser must be one sentence (6+ words)');
+      if (!isStr(it.accountableRole)) errors.push(where + ': accountableRole is required');
+      if (!listOf(it.consultedRoles, 1, 6)) errors.push(where + ': consultedRoles needs 1–6 roles');
+      if (!listOf(it.evidenceAvailable, 1, 3, 2)) errors.push(where + ': evidenceAvailable needs 1–3 items');
+      if (!listOf(it.evidenceMissing, 1, 2, 2)) errors.push(where + ': evidenceMissing needs 1–2 items');
+      if (!isStrMin(it.timePressurePrompt, 8)) errors.push(where + ': timePressurePrompt must be one sentence naming the forcing function (8+ words)');
+      if (!it.rubricNotes || typeof it.rubricNotes.aiWorkload !== 'boolean') errors.push(where + ': rubricNotes.aiWorkload must be true or false');
+      (it.options || []).forEach((o, i) => {
+        const w = where + '.options[' + i + ']';
+        if (!REVERSIBILITY.includes(o.reversibilityClass)) errors.push(w + ': reversibilityClass must be one of ' + REVERSIBILITY.join(', '));
+        if (!isStrMin(o.exitCost, 2)) errors.push(w + ': exitCost must be a short qualitative phrase (no unverifiable figures)');
+        if (isDeferOption(o)) {
+          if (!(Number.isInteger(o.deferWindowMonths) && o.deferWindowMonths > 0)) errors.push(w + ': a defer or do-nothing option needs deferWindowMonths (positive integer)');
+          if (!isStrMin(o.deferTrigger, 6)) errors.push(w + ': a defer or do-nothing option needs deferTrigger naming the event or date when it becomes a decision again');
+        }
+      });
+    }
+    if (scorerKeywordDensity(it.modelJustification) > STUFFING_PER_100_WORDS) warnings.push('Needs human review: ' + where + ' model justification is dense with scorer keywords (' + scorerKeywordDensity(it.modelJustification).toFixed(0) + ' per 100 words); check it is not written for the heuristics');
+  }
+  if (k === 'architectures' && it.hyperscalerContext !== undefined) {
+    const h = it.hyperscalerContext;
+    if (!h || !CLOUDS.includes(h.primaryCloud)) errors.push(where + ': hyperscalerContext.primaryCloud must be one of ' + CLOUDS.join(', '));
+  }
+  if (k === 'objections' || k === 'artifacts') {
+    const has = it.seniority !== undefined || it.orgType !== undefined;
+    if (!has) warnings.push(where + ': written without the Authoring Addendum fields seniority and orgType');
+    else {
+      if (!SENIORITY.includes(it.seniority)) errors.push(where + ': seniority must be one of ' + SENIORITY.join(', '));
+      if (!ORG_TYPES.includes(it.orgType)) errors.push(where + ': orgType must be one of ' + ORG_TYPES.join(', '));
+    }
+    if (k === 'artifacts' && it.stakeholderContext && Array.isArray(it.stakeholderContext.framingCues)) {
+      const ex = String(it.exemplar || '').toLowerCase();
+      const cues = it.stakeholderContext.framingCues.filter((c) => ex.includes(String(c).toLowerCase())).length;
+      const datedAsk = /\b(by|before|on)\s+(\w+day|\d|end|q[1-4]|the next|the \d)/i.test(it.exemplar || '');
+      if (cues >= 5 && !datedAsk) warnings.push('Needs human review: ' + where + ' exemplar uses ' + cues + ' framing cues but has no dated ask; check it is not written for the heuristics');
+    }
+  }
+}
+
 /* ---- core/packs.js ---- */
 /* CLOUD BOARDROOM content packs: validation (schema 2), checksum, dry-run diff, merge by permanent id (newer wins). */
 const PACK_FORMAT = 'cloud-boardroom-pack';
@@ -926,6 +1001,7 @@ function validatePack(env, opts) {
         validateVerification(it.verification, where, errors, [['csfCategoriesCheckedAt', 'csfSource'], ['cisMappingCheckedAt', 'cisSource']]);
       }
       for (const u of [].concat(it.sources || [], it.source || [], it.sourceUrl || [])) if (!/^https:\/\/[^\s"'<>]+$/i.test(String(u))) errors.push(where + ': sources must be https URLs (got "' + String(u).slice(0, 40) + '")');
+      validateAddendum(k, it, where, errors, warnings);
       if (it.reviewStatus === 'reviewed' || it.reviewStatus === 'published') {
         if (!isStr(it.reviewedBy)) errors.push(where + ': reviewed items need reviewedBy (the person who signed off)');
         if (!ISO_DATE.test(String(it.reviewedAt || '').slice(0, 10))) errors.push(where + ': reviewed items need reviewedAt (YYYY-MM-DD)');
@@ -1583,6 +1659,7 @@ function viewDecision(p) {
       '<label class="inline">Persona <select id="dec-persona" data-input="decField" data-id="' + esc(id) + '" data-field="persona" style="width:auto">' + Object.entries(PERSONA_LABELS).map(([k, v]) => '<option value="' + k + '"' + (d.persona === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label>' +
       (src ? pill('From case: ' + src.title) + provenance(src, { verified: false, sources: false }) : '') + '</div>' +
     (reasons.length ? '<div class="card queue-item" role="region" aria-label="Re-decision reasons"><h2>In the Re-decision Queue</h2><ul>' + reasons.map((r) => '<li>' + esc(r.text) + '</li>').join('') + '</ul>' + queueButtons(d) + '</div>' : '') +
+    (d.caseContext && caseContextHtml(d.caseContext) ? '<details class="card" open data-testid="from-case"><summary>From the case: cloud, accountability, evidence, who loses</summary>' + caseContextHtml(d.caseContext) + '</details>' : '') +
     section(1, 'Context', '<label for="dec-context">Problem, scope and constraints</label><textarea id="dec-context" class="tall" data-input="decField" data-id="' + esc(id) + '" data-field="context">' + esc(d.context) + '</textarea>') +
     section(2, 'Options', opts + '<button type="button" data-action="addOption" data-id="' + esc(id) + '">Add option</button>') +
     section(3, 'Weighted criteria', crits + '<div class="row"><button type="button" data-action="addCriterion" data-id="' + esc(id) + '">Add criterion</button><button type="button" data-action="normalizeWeights" data-id="' + esc(id) + '">Normalise weights to 100</button>' +
@@ -1591,6 +1668,7 @@ function viewDecision(p) {
     section(5, 'Decision and consequences',
       '<label for="dec-chosen">Your call</label><select id="dec-chosen" data-input="decField" data-id="' + esc(id) + '" data-field="chosen"><option value="">— not decided —</option>' + d.options.map((o) => '<option value="' + esc(o.id) + '"' + (d.chosen === o.id ? ' selected' : '') + '>' + esc(o.name) + '</option>').join('') + '</select>' +
       (d.chosen && best && best.id !== d.chosen && best.total > 0 ? '<p class="small" style="color:var(--warn)">Your call differs from the weighted leader. That can be right; say why in the rationale.</p>' : '') +
+      (function () { const co = d.options.find((o) => o.id === d.chosen); return co && (co.reversibilityClass || co.exitCost) ? '<div data-testid="chosen-facts" class="small">Your call, per the case: ' + optionFacts(co) + '</div>' : ''; })() +
       '<label for="dec-rationale">Rationale <span class="hint">include what would change your mind</span></label><textarea id="dec-rationale" data-input="decField" data-id="' + esc(id) + '" data-field="rationale">' + esc(d.rationale) + '</textarea>' +
       '<label for="dec-consequences">Consequences <span class="hint">risk, cost, operability, who carries it</span></label><textarea id="dec-consequences" data-input="decField" data-id="' + esc(id) + '" data-field="consequences">' + esc(d.consequences) + '</textarea>' +
       '<label for="dec-reversibility">Reversibility <span class="hint">one-way or two-way door, exit cost</span></label><textarea id="dec-reversibility" data-input="decField" data-id="' + esc(id) + '" data-field="reversibility">' + esc(d.reversibility) + '</textarea>' +
@@ -1625,7 +1703,8 @@ function viewDecision(p) {
           '<label for="rn-why">Why is the risk still acceptable? What changed since the last approval?</label><textarea id="rn-why" data-input="renewField" data-id="' + esc(id) + '" data-field="why">' + esc(((S.ui.renew || {})[id] || {}).why || '') + '</textarea>' +
           '<div class="row" style="margin-top:.5rem"><button type="button" class="primary" data-action="renewAcceptance" data-id="' + esc(id) + '">Renew acceptance</button><button type="button" data-action="closeAcceptance" data-id="' + esc(id) + '">Close: risk remediated or no longer accepted</button></div></details>' : '') : ''), ' data-testid="risk-acceptance"') +
     section(6, 'Assumptions', '<p class="muted small">Every call rests on assumptions. Mark one "No longer true" and the decision returns to the Re-decision Queue.</p>' + (assumptions || emptyState('No assumptions stated yet.')) + '<button type="button" data-action="addAssumption" data-id="' + esc(id) + '">Add assumption</button>') +
-    section(7, 'Revisit trigger', trig + '<p class="small muted" style="margin-top:.5rem" data-testid="trigger-summary">' + esc(triggerSummary(t)) + '</p>') +
+    section(7, 'Revisit trigger', trig +
+      (function () { const co = d.options.find((o) => o.id === d.chosen); return co && co.deferTrigger ? String(html`<div class="verdict warn" data-testid="defer-hint">You chose to defer. Per the case, this becomes a decision again when: <strong>${co.deferTrigger}</strong> (window: ${co.deferWindowMonths || '?'} months). <button type="button" data-action="useDeferTrigger" data-id="${d.id}">Set the revisit date to the end of the window</button></div>`) : ''; })() + '<p class="small muted" style="margin-top:.5rem" data-testid="trigger-summary">' + esc(triggerSummary(t)) + '</p>') +
     '<div class="row" style="margin-bottom:1rem">' +
       (d.status === 'open' ? '<button type="button" class="primary" data-action="markDecided" data-id="' + esc(id) + '">Record the call</button>' : '') +
       (d.status !== 'superseded' && d.status !== 'open' ? '<button type="button" data-action="redecide" data-id="' + esc(id) + '">Re-decide</button>' : '') +
@@ -1815,6 +1894,14 @@ registerFeature({
       delete S.ui.outcome[ds.id];
       touch(d); flash('Outcome logged.'); render();
     },
+    useDeferTrigger(ds) {
+      const d = getDec(ds.id); const co = d.options.find((o) => o.id === d.chosen);
+      if (!co || !co.deferWindowMonths) return;
+      const dt = new Date(); dt.setMonth(dt.getMonth() + co.deferWindowMonths);
+      d.revisitTrigger.type = 'date'; d.revisitTrigger.date = todayISO(dt);
+      if (!d.assumptions.some((a) => a.text.startsWith('Deferral holds until: '))) d.assumptions.push({ id: uid('as'), text: 'Deferral holds until: ' + co.deferTrigger, status: 'holding' });
+      touch(d); flash('Revisit date set to ' + d.revisitTrigger.date + ', the end of the defer window.'); render();
+    },
     addBrownfield(ds) { const d = getDec(ds.id); const c = { id: uid('bf'), type: 'legacy-dependency', statement: '', negotiable: false, horizonMonths: null, owner: '', response: '' }; d.brownfield.push(c); touch(d); render(); const el = document.getElementById('bf-s-' + c.id); if (el) el.focus(); },
     removeBrownfield(ds) { const d = getDec(ds.id); d.brownfield = d.brownfield.filter((c) => c.id !== ds.bf); d.options.forEach((o) => { o.violates = (o.violates || []).filter((x) => x !== ds.bf); }); touch(d); render(); },
     renewAcceptance(ds) {
@@ -1858,6 +1945,29 @@ registerFeature({
 
 /* ---- features/cases.js ---- */
 /* Case library (pack decisions) and the 10-minute decision-under-time-pressure mode. */
+const CLOUD_LABELS = { aws: 'AWS', gcp: 'Google Cloud', azure: 'Azure', multi: 'Multi-cloud', hybrid: 'Hybrid' };
+const REV_LABELS = { 'one-way': 'one-way door', 'two-way': 'two-way door', staged: 'staged' };
+/* Option facts from the Authoring Addendum: reversibility, exit cost, defer window and trigger. */
+function optionFacts(o) {
+  const bits = [];
+  if (o.reversibilityClass) bits.push(pill(REV_LABELS[o.reversibilityClass] || o.reversibilityClass, o.reversibilityClass === 'one-way' ? 'warn' : ''));
+  if (o.exitCost) bits.push(String(html`<span class="small muted">Exit cost: ${o.exitCost}</span>`));
+  if (o.deferTrigger) bits.push(String(html`<span class="small muted">Defer up to ${o.deferWindowMonths || '?'} months; becomes a decision again when: ${o.deferTrigger}</span>`));
+  return bits.length ? '<div class="row" style="margin-top:.25rem">' + bits.join(' ') + '</div>' : '';
+}
+/* The organisational picture a case carries: cloud, accountability, evidence, who loses. */
+function caseContextHtml(c) {
+  if (!c) return '';
+  const h = c.hyperscalerContext;
+  const li = (arr) => (arr || []).map((x) => html`<li>${x}</li>`);
+  const parts = [];
+  if (h) parts.push(html`<dt>Cloud</dt><dd>${raw(pill(CLOUD_LABELS[h.primaryCloud] || h.primaryCloud))}${h.secondaryCloud ? raw(' + ' + pill(CLOUD_LABELS[h.secondaryCloud] || h.secondaryCloud)) : ''} ${h.cloudSpecificHook}</dd>`);
+  if (c.accountableRole) parts.push(html`<dt>Accountable</dt><dd>${c.accountableRole}${(c.consultedRoles || []).length ? html` <span class="muted">· consult: ${c.consultedRoles.join(', ')}</span>` : ''}</dd>`);
+  if ((c.evidenceAvailable || []).length) parts.push(html`<dt>Evidence you have</dt><dd><ul>${li(c.evidenceAvailable)}</ul></dd>`);
+  if ((c.evidenceMissing || []).length) parts.push(html`<dt>Evidence you lack</dt><dd><ul>${li(c.evidenceMissing)}</ul></dd>`);
+  if ((c.whoLoses || []).length) parts.push(html`<dt>Who loses</dt><dd><ul>${li(c.whoLoses)}</ul>${c.mitigationForLoser ? html`<span class="small muted">Mitigation: ${c.mitigationForLoser}</span>` : ''}</dd>`);
+  return parts.length ? String(html`<dl class="kv small" data-testid="case-context">${parts}</dl>`) : '';
+}
 const TIMED_MS = 10 * 60 * 1000;
 let _timedInterval = null;
 
@@ -1873,7 +1983,7 @@ function viewCases() {
     '<div><label for="cf-p">Persona</label><select id="cf-p" data-input="caseFilter" data-field="persona"><option value="">All</option>' + Object.entries(PERSONA_LABELS).map(([k, v]) => '<option value="' + k + '"' + (f.persona === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div><div><label class="filter-toggle" for="cf-v"><input id="cf-v" type="checkbox" data-input="caseFilter" data-field="verified"' + (f.verified ? ' checked' : '') + '> Reviewed only</label></div></div>' +
     '<p class="small muted" style="margin-top:.5rem" data-testid="case-count">' + plural(list.length, 'case') + ' shown</p></div>' +
     '<div class="grid">' + list.map((c) => '<article class="card" data-testid="case-card"><h3><a href="' + hrefFor('case', { id: c.id }) + '">' + esc(c.title) + '</a></h3>' +
-      '<div class="row">' + pill(PERSONA_LABELS[c.persona]) + provenance(c) + (started.has(c.id) ? pill('started', 'ok') : '') + '</div>' +
+      '<div class="row">' + pill(PERSONA_LABELS[c.persona]) + (c.hyperscalerContext ? pill(CLOUD_LABELS[c.hyperscalerContext.primaryCloud] || c.hyperscalerContext.primaryCloud) : '') + provenance(c) + (started.has(c.id) ? pill('started', 'ok') : '') + '</div>' +
       '<p class="small" style="margin-top:.5rem">' + esc(String(c.context).slice(0, 180)) + '…</p></article>').join('') + '</div>';
 }
 
@@ -1882,10 +1992,11 @@ function viewCase(p) {
   if (!c) return pageHead('Case not found') + '<p><a href="' + hrefFor('cases') + '">Back to cases</a></p>';
   const mine = decisions().filter((d) => d.sourceCaseId === c.id);
   return '<p><a href="' + hrefFor('cases') + '">← Case library</a></p>' + pageHead(c.title) +
-    '<div class="row" style="margin-bottom:1rem">' + pill(PERSONA_LABELS[c.persona]) + provenance(c, { pack: true }) + '</div>' +
+    '<div class="row" style="margin-bottom:1rem">' + pill(PERSONA_LABELS[c.persona]) + provenance(c, { pack: true, review: false }) + '</div>' +
     signoffPanel('decisions', c) +
     '<section class="card"><h2>Context</h2><p>' + escMultiline(c.context) + '</p>' +
-    '<h3>Options</h3><ul>' + c.options.map((o) => '<li><strong>' + esc(o.name) + '</strong>' + (o.summary ? ' — ' + esc(o.summary) : '') + '</li>').join('') + '</ul>' +
+    caseContextHtml(c) +
+    '<h3>Options</h3><ul data-testid="case-options">' + c.options.map((o) => '<li><strong>' + esc(o.name) + '</strong>' + (o.summary ? ' — ' + esc(o.summary) : '') + optionFacts(o) + '</li>').join('') + '</ul>' +
     '<h3>Suggested criteria</h3><p>' + c.criteria.map((x) => esc(x.name) + ' (' + esc(x.weight) + ')').join(' · ') + '</p>' +
     ((c.brownfieldConstraints || []).length ? '<h3>Brownfield constraints</h3><ul data-testid="case-bf">' + c.brownfieldConstraints.map((b) => '<li>' + pill(BF_TYPE_LABELS[b.type] || b.type) + ' ' + pill(b.negotiable ? 'negotiable' : 'fixed', b.negotiable ? '' : 'warn') + ' ' + esc(b.statement) + (b.horizonMonths ? ' <span class="muted small">(' + b.horizonMonths + ' months)</span>' : '') + '</li>').join('') + '</ul>' : '') +
     '<p class="small muted">Suggested revisit trigger: ' + esc((c.revisitTrigger && c.revisitTrigger.suggestion) || '—') + '</p></section>' +
@@ -1897,10 +2008,12 @@ function viewCase(p) {
 
 function decisionFromCase(c) {
   const map = {};
-  const options = c.options.map((o) => { const id = uid('opt'); map[o.id] = id; return { id, name: o.name, notes: o.summary || '', violates: (o.violates || []).slice() }; });
+  const pick = (o, keys) => { const r = {}; keys.forEach((k) => { if (o[k] !== undefined) r[k] = o[k]; }); return r; };
+  const options = c.options.map((o) => { const id = uid('opt'); map[o.id] = id; return Object.assign({ id, name: o.name, notes: o.summary || '', violates: (o.violates || []).slice() }, pick(o, ['reversibilityClass', 'exitCost', 'defer', 'deferWindowMonths', 'deferTrigger'])); });
+  const caseContext = pick(c, ['hyperscalerContext', 'whoLoses', 'mitigationForLoser', 'accountableRole', 'consultedRoles', 'evidenceAvailable', 'evidenceMissing', 'timePressurePrompt']);
   const brownfield = (c.brownfieldConstraints || []).map((b) => Object.assign({}, b, { response: '' }));
   const criteria = c.criteria.map((x) => ({ id: uid('cr'), name: x.name, weight: x.weight }));
-  return { d: newDecisionObj({ title: c.title, persona: c.persona, context: c.context, options, criteria, brownfield, sourceCaseId: c.id, sourcePublishedAt: (c._src && c._src.publishedAt) || '', tags: c.tags || [] }), map };
+  return { d: newDecisionObj({ title: c.title, persona: c.persona, context: c.context, options, criteria, brownfield, caseContext, sourceCaseId: c.id, sourcePublishedAt: (c._src && c._src.publishedAt) || '', tags: c.tags || [] }), map };
 }
 
 function timedRemaining() { const t = S.ui.timed; return t ? Math.max(0, TIMED_MS - (Date.now() - t.startedAt)) : 0; }
@@ -1919,13 +2032,15 @@ function viewTimed() {
       '<p><button type="button" data-action="endTimed">Done</button></p>';
   }
   const rem = timedRemaining();
-  const can = t.chosen && String(t.assumptions || '').trim();
+  const can = t.chosen && String(t.assumptions || '').trim() && String(t.check || '').trim();
   return pageHead('Decide under time pressure', c ? c.title : '') +
     '<div class="card row" style="justify-content:space-between"><div><div class="muted small">Time left</div><div id="timer" class="timer' + (rem < 60000 ? ' low' : '') + '" role="timer" aria-live="off">' + fmtClock(rem) + '</div></div>' +
-    '<div class="muted small" style="max-width:420px">State your assumptions and pick an option. Then see what the panel would probe.</div></div>' +
+    (c && c.timePressurePrompt ? '<div style="max-width:520px" data-testid="time-pressure"><strong>' + esc(c.timePressurePrompt) + '</strong><div class="muted small">Pick an option, state your assumptions, and name one thing you would check with 24 more hours.</div></div></div>'
+      : '<div class="muted small" style="max-width:420px">Pick an option, state your assumptions, and name one thing you would check with 24 more hours. Then see what the panel would probe.</div></div>') +
     (c ? '<section class="card"><h2>Context</h2><p>' + escMultiline(c.context) + '</p></section>' : '') +
     '<section class="card"><h2>Your call</h2><fieldset style="border:none;padding:0"><legend class="sr-only">Options</legend>' + (c ? c.options.map((o) => '<label class="inline" style="display:flex"><input type="radio" name="timed-opt" data-input="timedField" data-field="chosen" value="' + esc(o.id) + '"' + (t.chosen === o.id ? ' checked' : '') + '> <span><strong>' + esc(o.name) + '</strong>' + (o.summary ? ' — ' + esc(o.summary) : '') + '</span></label>').join('') : '') + '</fieldset>' +
     '<label for="timed-assumptions">Assumptions <span class="hint">one per line — required</span></label><textarea id="timed-assumptions" data-input="timedField" data-field="assumptions">' + esc(t.assumptions || '') + '</textarea>' +
+    '<label for="timed-check">One thing you would check with 24 more hours <span class="hint">required — it is saved as an open assumption</span></label><input type="text" id="timed-check" data-input="timedField" data-field="check" value="' + esc(t.check || '') + '">' +
     '<label for="timed-rationale">One-paragraph rationale</label><textarea id="timed-rationale" data-input="timedField" data-field="rationale">' + esc(t.rationale || '') + '</textarea>' +
     '<div class="row" style="margin-top:.75rem"><button type="button" class="primary" id="timed-submit" data-action="submitTimed"' + (can ? '' : ' disabled') + '>Make the call</button><button type="button" data-action="endTimed">Abandon</button></div></section>';
 }
@@ -1940,8 +2055,9 @@ function finishTimed(timedOut) {
     const { d, map } = decisionFromCase(c);
     d.chosen = map[t.chosen]; d.rationale = t.rationale || '';
     d.assumptions = assumptions.map((text) => ({ id: uid('as'), text, status: 'holding' }));
+    if (String(t.check || '').trim()) d.assumptions.push({ id: uid('as'), text: 'To check: ' + t.check.trim(), status: 'unknown' });
     d.revisitTrigger.type = 'date'; d.revisitTrigger.date = addDays(todayISO(), 30);
-    d.status = 'decided'; d.decidedAt = new Date().toISOString(); d.timed = { seconds: Math.round((Date.now() - t.startedAt) / 1000), timedOut: !!timedOut };
+    d.status = 'decided'; d.decidedAt = new Date().toISOString(); d.timed = { seconds: Math.round((Date.now() - t.startedAt) / 1000), timedOut: !!timedOut, checkNext: String(t.check || '').trim() };
     d.history.push({ at: d.decidedAt, type: 'decided', note: 'Call made under time pressure in ' + fmtClock(Date.now() - t.startedAt) + '.' });
     decisions().push(d); save(); dec = d;
   }
@@ -1968,7 +2084,7 @@ registerFeature({
     timedField(v, ds) {
       S.ui.timed[ds.field] = v;
       const btn = document.getElementById('timed-submit');
-      if (btn) btn.disabled = !(S.ui.timed.chosen && String(S.ui.timed.assumptions || '').trim());
+      if (btn) btn.disabled = !(S.ui.timed.chosen && String(S.ui.timed.assumptions || '').trim() && String(S.ui.timed.check || '').trim());
       return false;
     },
   },
@@ -1979,7 +2095,7 @@ registerFeature({
       clearInterval(_timedInterval); _timedInterval = setInterval(tickTimed, 1000);
       go('timed');
     },
-    submitTimed() { const t = S.ui.timed; if (!t || !t.chosen || !String(t.assumptions || '').trim()) { flash('State at least one assumption and pick an option.', 'error'); render(); return; } finishTimed(false); render(); },
+    submitTimed() { const t = S.ui.timed; if (!t || !t.chosen || !String(t.assumptions || '').trim() || !String(t.check || '').trim()) { flash('Pick an option, state at least one assumption, and name one thing you would check with 24 more hours.', 'error'); render(); return; } finishTimed(false); render(); },
     endTimed() { clearInterval(_timedInterval); _timedInterval = null; S.ui.timed = null; go('cases'); },
   },
 });
@@ -1998,6 +2114,9 @@ function stakeholderHtml(sc) {
     <dt>Incentives</dt><dd><ul>${li(sc.incentives)}</ul></dd><dt>Their leverage</dt><dd><ul>${li(sc.leverage)}</ul></dd></dl>
     <p class="small muted">Scored on how well you adapt your framing and compromise to this leverage and timing.</p></details>`);
 }
+const SENIORITY_LABELS = { director: 'Director', vp: 'VP', 'c-suite': 'C-suite', board: 'Board' };
+const ORG_LABELS = { 'regulated-bank': 'Regulated bank', 'scale-up': 'Scale-up', 'public-sector': 'Public sector', manufacturer: 'Manufacturer', healthcare: 'Healthcare', retail: 'Retail' };
+function levelPills(o) { return (o.seniority ? pill(SENIORITY_LABELS[o.seniority] || o.seniority) : '') + (o.orgType ? pill(ORG_LABELS[o.orgType] || o.orgType) : ''); }
 const RESPONSE_RUBRIC = [
   { id: 'addresses', label: 'Addresses the concern' },
   { id: 'evidence', label: 'Evidence or data' },
@@ -2007,18 +2126,21 @@ const RESPONSE_RUBRIC = [
 ];
 
 function objectionCardHtml(o, extra) {
-  return String(html`<article class="card" data-testid="objection"><div class="row">${raw(pill(PANEL[o.persona] || o.persona, 'gold') + pill(o.objectionType) + provenance(o))}</div>
+  return String(html`<article class="card" data-testid="objection"><div class="row">${raw(pill(PANEL[o.persona] || o.persona, 'gold') + pill(o.objectionType) + levelPills(o) + provenance(o))}</div>
     <p style="margin-top:.5rem"><strong>${o.prompt}</strong></p>${raw(stakeholderHtml(o.stakeholderContext))}
     ${o.followUps && o.followUps.length ? html`<div class="small"><span class="muted">Follow-ups they will ask:</span><ul>${o.followUps.map((f) => html`<li>${f}</li>`)}</ul></div>` : ''}${raw(extra || '')}</article>`);
 }
 
 /* Pick one card per persona: tag matches against the subject, plus weakness targeting. */
-function selectObjections(text, dims, seed) {
+function selectObjections(text, dims, seed, level) {
+  level = level || {};
   const t = String(text || '').toLowerCase();
   const weak = dims ? dims.slice().sort((a, b) => a.score - b.score).slice(0, 3).map((x) => x.id) : [];
   const out = [];
   for (const persona of Object.keys(PANEL)) {
-    const cards = S.lib.objections.filter((o) => o.persona === persona);
+    let cards = S.lib.objections.filter((o) => o.persona === persona);
+    // A chosen panel level narrows the pool to matching cards whenever any exist; otherwise it falls back to all.
+    for (const key of ['seniority', 'orgType']) if (level[key]) { const m = cards.filter((o) => o[key] === level[key]); if (m.length) cards = m; }
     if (!cards.length) continue;
     const scored = cards.map((o) => {
       let s = 0;
@@ -2073,6 +2195,8 @@ function viewArb(p) {
       attempts.map((id) => { const a = libItem('architectures', id); return a ? '<option value="arch:' + esc(id) + '"' + (pre === 'arch:' + id ? ' selected' : '') + '>Architecture: ' + esc(a.title) + '</option>' : ''; }).join('') +
       '<option value="pitch"' + (pre === 'pitch' ? ' selected' : '') + '>A pitch I will paste here</option></select>' +
     ((S.ui.arbSubject || pre) === 'pitch' ? '<label for="arb-pitch">Your pitch</label><textarea id="arb-pitch" class="tall" data-input="arbPitch">' + esc(S.ui.arbPitch || '') + '</textarea>' : '') +
+    (function () { const lv = S.ws.arb.level || {}; return String(html`<div class="grid" style="margin-top:.5rem"><div><label for="arb-sen">Panel seniority <span class="hint">cards at this level are preferred</span></label><select id="arb-sen" data-input="arbLevel" data-field="seniority"><option value="">Any</option>${Object.entries(SENIORITY_LABELS).map(([k, v]) => html`<option value="${k}"${lv.seniority === k ? raw(' selected') : ''}>${v}</option>`)}</select></div>
+      <div><label for="arb-org">Organisation type</label><select id="arb-org" data-input="arbLevel" data-field="orgType"><option value="">Any</option>${Object.entries(ORG_LABELS).map(([k, v]) => html`<option value="${k}"${lv.orgType === k ? raw(' selected') : ''}>${v}</option>`)}</select></div></div>`); })() +
     '<div class="row" style="margin-top:.75rem"><button type="button" class="primary" data-action="convenePanel">Convene the panel</button>' + (aiConfigured() ? pill('AI panel available', 'ai') : '<span class="muted small">Static objection cards. Optional AI follow-ups need your own key in Settings & data.</span>') + '</div></section>' +
     '<h2>Past sessions</h2>' + (sessions.length ? '<ul>' + sessions.map((s) => '<li><a href="' + hrefFor('arbSession', { id: s.id }) + '">' + esc(s.subjectTitle) + '</a> <span class="muted small">' + esc(fmtDate(s.createdAt)) + '</span></li>').join('') + '</ul>' : '<p class="muted">None yet.</p>');
 }
@@ -2113,6 +2237,7 @@ registerFeature({
   inputs: {
     arbSubject(v) { S.ui.arbSubject = v; S.params.subject = v; return true; },
     arbPitch(v) { S.ui.arbPitch = v; return false; },
+    arbLevel(v, ds) { S.ws.arb.level = S.ws.arb.level || {}; S.ws.arb.level[ds.field] = v; save(); return false; },
     arbResponse(v, ds) { const s = S.ws.arb.sessions.find((x) => x.id === ds.session); s.cards[+ds.idx].response = v; save(); return false; },
     arbRate(v, ds) { const s = S.ws.arb.sessions.find((x) => x.id === ds.session); const c = s.cards[+ds.idx]; c.ratings = c.ratings || {}; if (v === '') delete c.ratings[ds.dim]; else c.ratings[ds.dim] = num(v); save(); return true; },
   },
@@ -2123,7 +2248,7 @@ registerFeature({
       if (ref === 'pitch') { const t = S.ui.arbPitch || ''; if (!t.trim()) { flash('Paste your pitch first.', 'error'); render(); return; } subj = { ref: 'pitch', title: 'Pitch: ' + t.trim().split('\n')[0].slice(0, 60), text: t, dims: null }; }
       else subj = subjectFor(ref);
       if (!subj) { flash('Choose what you are presenting.', 'error'); render(); return; }
-      const cards = selectObjections(subj.text, subj.dims, String(S.ws.arb.sessions.length));
+      const cards = selectObjections(subj.text, subj.dims, String(S.ws.arb.sessions.length), S.ws.arb.level);
       const s = { id: uid('arb'), subjectRef: subj.ref, subjectTitle: subj.title, pitch: subj.ref === 'pitch' ? subj.text : '', createdAt: new Date().toISOString(), cards: cards.map((o) => ({ cardId: o.id, persona: o.persona, response: '', ratings: {} })) };
       S.ws.arb.sessions.push(s); save(); go('arbSession', { id: s.id });
     },
@@ -2289,7 +2414,7 @@ function viewArch(p) {
   const v = min <= 1 ? { kind: 'danger', label: 'Priority review', text: 'The panel would stop at "' + low.label + '".' } : min >= 3 && avg >= 3.2 ? { kind: 'ok', label: 'Likely to pass', text: 'Expect probing on "' + low.label + '".' } : { kind: 'warn', label: 'Borderline', text: 'Strengthen "' + low.label + '" before you present.' };
   const aiHash = artifactHash({ id: a.id, sections: att.sections });
   return '<p><a href="' + hrefFor('archs') + '">← Reference architectures</a></p>' + pageHead(a.title) + signoffPanel('architectures', a) +
-    '<div class="row" style="margin-bottom:1rem">' + pill(PERSONA_LABELS[a.persona] || a.persona) + provenance(a, { pack: true }) + '</div>' +
+    '<div class="row" style="margin-bottom:1rem">' + pill(PERSONA_LABELS[a.persona] || a.persona) + provenance(a, { pack: true, review: false }) + '</div>' +
     '<section class="card"><h2>Scenario</h2><p>' + escMultiline(a.scenario) + '</p><h3>Constraints</h3><ul>' + a.constraints.map((c) => '<li>' + esc(c) + '</li>').join('') + '</ul>' +
       ((a.brownfieldConstraints || []).length ? '<h3>Brownfield constraints <span class="hint">your design must work within these</span></h3><ul data-testid="arch-bf">' + a.brownfieldConstraints.map((b) => '<li>' + pill(BF_TYPE_LABELS[b.type] || b.type) + ' ' + pill(b.negotiable ? 'negotiable' : 'fixed', b.negotiable ? '' : 'warn') + ' ' + esc(b.statement) + '</li>').join('') + '</ul>' : '') + '</section>' +
     ARCH_SECTIONS.map((name, i) => '<section class="card"><h2>' + (i + 1) + '. ' + esc(name) + '</h2><label for="arch-s-' + i + '" class="sr-only">' + esc(name) + '</label><textarea id="arch-s-' + i + '" data-input="archSection" data-id="' + esc(a.id) + '" data-idx="' + i + '">' + esc(att.sections[i] || '') + '</textarea>' +
@@ -2359,7 +2484,7 @@ function viewComms() {
   const list = S.lib.artifacts.filter((a) => !f || a.type === f);
   return pageHead('Executive comms arena', S.lib.artifacts.length + ' prompts with exemplars. Write it, score it on four dimensions, then compare.') +
     '<div class="card"><label for="cm-type">Type</label><select id="cm-type" data-input="commsType"><option value="">All</option>' + Object.entries(COMMS_TYPES).map(([k, v]) => '<option value="' + k + '"' + (f === k ? ' selected' : '') + '>' + esc(v) + '</option>').join('') + '</select></div>' +
-    '<div class="grid">' + list.map((a) => { const at = S.ws.comms.attempts[a.id]; return '<article class="card" data-testid="comms-card"><h3><a href="' + hrefFor('comm', { id: a.id }) + '">' + esc(a.title) + '</a></h3><div class="row">' + pill(COMMS_TYPES[a.type] || a.type) + provenance(a) + (at && at.text ? pill(words(at.text) + ' words', 'ok') : '') + '</div><p class="small" style="margin-top:.5rem">' + esc(String(a.prompt).slice(0, 150)) + '…</p></article>'; }).join('') + '</div>';
+    '<div class="grid">' + list.map((a) => { const at = S.ws.comms.attempts[a.id]; return '<article class="card" data-testid="comms-card"><h3><a href="' + hrefFor('comm', { id: a.id }) + '">' + esc(a.title) + '</a></h3><div class="row">' + pill(COMMS_TYPES[a.type] || a.type) + levelPills(a) + provenance(a) + (at && at.text ? pill(words(at.text) + ' words', 'ok') : '') + '</div><p class="small" style="margin-top:.5rem">' + esc(String(a.prompt).slice(0, 150)) + '…</p></article>'; }).join('') + '</div>';
 }
 
 function viewComm(p) {
@@ -2374,7 +2499,7 @@ function viewComm(p) {
   const v = min <= 1 ? { kind: 'danger', label: 'Priority review', text: 'An executive would stall on "' + low.label + '".' } : min >= 3 ? { kind: 'ok', label: 'Ready to send', text: 'Lands in one read. Weakest: "' + low.label + '".' } : { kind: 'warn', label: 'Borderline', text: 'Tighten "' + low.label + '".' };
   const aiHash = artifactHash({ id: a.id, text: at.text });
   return '<p><a href="' + hrefFor('comms') + '">← Executive comms arena</a></p>' + pageHead(a.title) + signoffPanel('artifacts', a) +
-    '<div class="row" style="margin-bottom:1rem">' + pill(COMMS_TYPES[a.type] || a.type) + provenance(a, { pack: true }) + pill('Audience: ' + a.audience) + pill('Limit ' + (a.wordLimit || 300) + ' words') + '</div>' +
+    '<div class="row" style="margin-bottom:1rem">' + pill(COMMS_TYPES[a.type] || a.type) + levelPills(a) + provenance(a, { pack: true, review: false }) + pill('Audience: ' + a.audience) + pill('Limit ' + (a.wordLimit || 300) + ' words') + '</div>' +
     '<section class="card"><h2>The prompt</h2><p>' + escMultiline(a.prompt) + '</p>' + stakeholderHtml(a.stakeholderContext) + '</section>' +
     '<section class="card"><label for="comm-text">Your draft <span class="hint" id="comm-wc">' + words(at.text) + ' words</span></label><textarea id="comm-text" class="tall" data-input="commText" data-id="' + esc(a.id) + '">' + esc(at.text) + '</textarea>' +
       '<div class="row" style="margin-top:.5rem"><button type="button" data-action="commRescore" data-id="' + esc(a.id) + '">Score it</button><button type="button" data-action="addToPortfolio" data-kind="comm" data-ref="' + esc(a.id) + '">Add to Portfolio</button>' + (aiConfigured() ? '<button type="button" data-action="commAi" data-id="' + esc(a.id) + '">Ask AI reviewer</button>' : '') + '</div></section>' +

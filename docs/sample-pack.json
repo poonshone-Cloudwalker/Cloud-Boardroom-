@@ -1,13 +1,13 @@
 {
   "format": "cloud-boardroom-pack",
   "packId": "cloud-boardroom-sample",
-  "packVersion": "1.0.0",
-  "title": "CLOUD BOARDROOM sample pack: brownfield and stakeholder context",
+  "packVersion": "1.1.0",
+  "title": "CLOUD BOARDROOM sample pack: brownfield, stakeholder context and Authoring Addendum",
   "publishedAt": "2026-12-02",
   "minAppSchema": 2,
   "checksum": {
     "alg": "SHA-256",
-    "value": "dfad256af2ce0799f69e97a71f5c19ec6b53ad4717ffc9e2d08360e776be3a09"
+    "value": "99e42c3fbf12c1c354ba83e998b7db7ca026721dc5176940dfdccbca63092f28"
   },
   "content": {
     "decisions": [
@@ -59,13 +59,17 @@
             "violates": [
               "bf-secops",
               "bf-license"
-            ]
+            ],
+            "reversibilityClass": "staged",
+            "exitCost": "two licences paid in parallel until renewal"
           },
           {
             "id": "b",
             "name": "Fix the deploy path on VMs first",
             "summary": "Automate VM deploys with blue-green and pipelines now; plan the Kubernetes move for the licence renewal, with SecOps trained in parallel.",
-            "violates": []
+            "violates": [],
+            "reversibilityClass": "two-way",
+            "exitCost": "pipeline work is reusable whichever way the move goes"
           },
           {
             "id": "c",
@@ -73,13 +77,20 @@
             "summary": "Build a cloud-native billing platform with its own data store.",
             "violates": [
               "bf-db"
-            ]
+            ],
+            "reversibilityClass": "one-way",
+            "exitCost": "a new data store that finance reporting cannot read"
           },
           {
             "id": "d",
             "name": "Do nothing this year",
             "summary": "Keep monthly manual releases; revisit at licence renewal.",
-            "violates": []
+            "violates": [],
+            "reversibilityClass": "two-way",
+            "exitCost": "another year of manual release windows",
+            "defer": true,
+            "deferWindowMonths": 12,
+            "deferTrigger": "the licence renewal notice arrives or another price-change release fails"
           }
         ],
         "optionCount": 4,
@@ -113,8 +124,34 @@
           "suggestion": "Ninety days before the licence renewal: decide the Kubernetes move with SecOps readiness evidence in hand."
         },
         "rubricNotes": {
-          "brownfieldFit": "A strong answer names how the chosen option works within bf-db and bf-license, and either respects bf-secops or explains how the skills gap closes before go-live. Proposing option C without a 24-month plan for the database fails this check."
-        }
+          "brownfieldFit": "A strong answer names how the chosen option works within bf-db and bf-license, and either respects bf-secops or explains how the skills gap closes before go-live. Proposing option C without a 24-month plan for the database fails this check.",
+          "aiWorkload": false
+        },
+        "hyperscalerContext": {
+          "primaryCloud": "aws",
+          "secondaryCloud": null,
+          "cloudSpecificHook": "Billing runs on EC2 instances under a per-core licence; the platform runs on Amazon EKS"
+        },
+        "accountableRole": "Head of Platform Engineering",
+        "consultedRoles": [
+          "Finance systems owner",
+          "SecOps lead",
+          "Procurement"
+        ],
+        "evidenceAvailable": [
+          "Twelve months of change-failure incidents for billing",
+          "The application-server licence contract and its renewal date"
+        ],
+        "evidenceMissing": [
+          "Vendor terms for container-based licensing",
+          "SecOps time available for Kubernetes training"
+        ],
+        "whoLoses": [
+          "The billing team loses a release slot each quarter to pipeline work",
+          "The platform team misses its target of every service on Kubernetes this year"
+        ],
+        "mitigationForLoser": "Give billing a dated migration slot at licence renewal and count pipeline adoption toward the platform target.",
+        "timePressurePrompt": "The CTO wants a yes or no on the Kubernetes move before quarterly planning on Thursday."
       }
     ],
     "architectures": [
@@ -238,7 +275,12 @@
           "Assuming the acquired team can run the acquirer's identity provider on day one",
           "Two audit trails that never merge",
           "Federated guest accounts without expiry"
-        ]
+        ],
+        "hyperscalerContext": {
+          "primaryCloud": "hybrid",
+          "secondaryCloud": null,
+          "cloudSpecificHook": "Two identity providers federated across a cloud tenant and an on-premises directory"
+        }
       }
     ],
     "guardrails": [
@@ -325,7 +367,9 @@
         },
         "whatGoodLooksLike": "Accepts the freeze as real, proposes a version that is spend-neutral this quarter (design-only, or offset by a saving), states the cost of a one-quarter delay in numbers, and moves the full ask to the new fiscal year with a date.",
         "origin": "generated-practice",
-        "reviewStatus": "draft"
+        "reviewStatus": "draft",
+        "seniority": "c-suite",
+        "orgType": "scale-up"
       }
     ],
     "artifacts": [
@@ -392,7 +436,9 @@
         ],
         "exemplar": "All 120 services will not be on the new platform by year end, and I would rather tell you now than in December. Ninety can be.\n\nThe other 30 are blocked by things neither of us controls: the billing database is frozen for 24 months by finance, and plant systems need the on-premises directory until the plant upgrade. Moving them early would put billing and plant operations at risk.\n\nWhat I suggest you tell the CEO: all eligible services on the platform by year end, 75% of the estate, with a dated plan for the remaining 30 tied to the billing and plant milestones. That keeps your commitment credible and shows progress every month.\n\nI need your agreement on the reframed goal by Friday so it goes into your next CEO update.\n\nNot in this message: changes to the platform budget, which are not needed for this plan.",
         "origin": "generated-practice",
-        "reviewStatus": "draft"
+        "reviewStatus": "draft",
+        "seniority": "vp",
+        "orgType": "scale-up"
       }
     ],
     "controlMappings": [
