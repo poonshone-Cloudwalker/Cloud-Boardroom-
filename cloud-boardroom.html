@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Y5hMRSMyywTp0QoAq1oPQU5UEBIOt5Jmspkh/gz0YkM='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-epKO7WF+riDZeqBKbDgbVdfU5jpKtgjzKGR3W8/E3qg='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="CLOUD BOARDROOM — decide better, defend it, learn from your own outcomes. Offline, local-only decision workspace for principal cloud architects, platform leaders and CISOs.">
 <meta name="color-scheme" content="light dark">
@@ -332,8 +332,17 @@ const sha256 = (function () {
   };
 })();
 
-/* Node (build.js, tests) loads this file with require(); in the browser bundle this is a no-op. */
-if (typeof module === 'object' && module && module.exports) module.exports = { canonical, sha256 };
+/* Review fingerprint: SHA-256 of an item's content without its review fields, so promoting an item to
+ * "reviewed" does not change the fingerprint, but any change to the content itself does. */
+const REVIEW_FIELDS = ['_src', 'reviewStatus', 'reviewedBy', 'reviewedAt', 'reviewNote', 'reviewedHash'];
+function reviewHash(item) {
+  const o = {};
+  for (const k of Object.keys(item || {})) if (!REVIEW_FIELDS.includes(k)) o[k] = item[k];
+  return sha256(canonical(o));
+}
+
+/* Node (build.js, tests, tools) loads this file with require(); in the browser bundle this is a no-op. */
+if (typeof module === 'object' && module && module.exports) module.exports = { canonical, sha256, reviewHash, REVIEW_FIELDS };
 
 /* ---- core/state.js ---- */
 /* The one state object. User work lives in S.ws (exported, backed up).
@@ -642,20 +651,17 @@ function pill(text, kind) { return String(html`<span class="pill ${kind || ''}">
  * on every library item, so a principal/CISO can see at a glance what a case or control is and is not.
  * opts.verified=false omits the verified-date pill; opts.sources=false omits source links; opts.pack=true
  * includes the pack id/version when the item came from a content pack. */
-function reviewKind(s) { return s === 'published' || s === 'reviewed' ? 'ok' : 'warn'; }
-function reviewPill(s) { return pill(s, reviewKind(s)); }
 function provenance(item, opts) {
   opts = opts || {};
   if (!item) return '';
   const origin = item.origin === 'sanitized-real' ? 'sanitized' : item.origin === 'synthetic-case' ? 'synthetic case' : 'generated practice';
-  const parts = [pill(origin), reviewPill(item.reviewStatus)];
+  const parts = [pill(origin), reviewPills(item, opts.collection)];
   if (opts.verified !== false) {
     // Only a verified claim earns the green badge. Checking that a framework category id exists
     // (categoryIdVerifiedAt / csfCategoriesCheckedAt) is not verification of the mapping, so it never counts here.
     const v = item.verification || {};
     if (item.verified === true && item.lastVerified) parts.push(pill('verified ' + fmtDate(item.lastVerified), 'ok'));
     else if (item.mappingVerified === true && (v.cisMappingVerifiedAt || v.cisMappingCheckedAt)) parts.push(pill('mapping verified ' + fmtDate(v.cisMappingVerifiedAt || v.cisMappingCheckedAt), 'ok'));
-    else if (item.reviewStatus === 'reviewed' || item.reviewStatus === 'published') { if (item.reviewedAt) parts.push(pill('reviewed ' + fmtDate(item.reviewedAt), 'ok')); }
   }
   if (opts.sources !== false) {
     const srcs = (Array.isArray(item.sources) ? item.sources : (item.source || item.sourceUrl ? [item.source || item.sourceUrl] : [])).filter((u) => safeUrl(u) !== '#');
@@ -920,6 +926,12 @@ function validatePack(env, opts) {
         validateVerification(it.verification, where, errors, [['csfCategoriesCheckedAt', 'csfSource'], ['cisMappingCheckedAt', 'cisSource']]);
       }
       for (const u of [].concat(it.sources || [], it.source || [], it.sourceUrl || [])) if (!/^https:\/\/[^\s"'<>]+$/i.test(String(u))) errors.push(where + ': sources must be https URLs (got "' + String(u).slice(0, 40) + '")');
+      if (it.reviewStatus === 'reviewed' || it.reviewStatus === 'published') {
+        if (!isStr(it.reviewedBy)) errors.push(where + ': reviewed items need reviewedBy (the person who signed off)');
+        if (!ISO_DATE.test(String(it.reviewedAt || '').slice(0, 10))) errors.push(where + ': reviewed items need reviewedAt (YYYY-MM-DD)');
+        if (!/^[0-9a-f]{64}$/.test(it.reviewedHash || '')) errors.push(where + ': reviewed items need reviewedHash (the fingerprint of the reviewed content)');
+        else if (it.reviewedHash !== reviewHash(it)) warnings.push(where + ': content changed after it was reviewed; it will show as draft with a stale review');
+      }
       if (k === 'controlMappings') {
         if (typeof it.verified !== 'boolean') errors.push(where + ': verified must be true or false');
         if (it.verified && !it.lastVerified) errors.push(where + ': verified rows need lastVerified');
@@ -992,6 +1004,46 @@ function loadCorePack() {
   } catch (e) { S.packStatus.core = { ok: false, errors: ['Core pack does not parse: ' + e.message] }; }
 }
 function libItem(collection, id) { return (S.lib[collection] || []).find((x) => x.id === id); }
+
+/* ---- core/review.js ---- */
+/* Review status, resolved honestly. An item counts as reviewed only when a named person signed off on
+ * exactly this content: the stored fingerprint must equal reviewHash(item) now. Change the content and the
+ * sign-off goes stale and the item is treated as draft until someone reviews it again.
+ *   reviewed       pack item with reviewStatus reviewed/published, reviewedBy, reviewedAt and a matching reviewedHash
+ *   signed         your local sign-off on this device, matching the current content, not yet published in a pack
+ *   signoff-stale  your local sign-off, but the content changed after you signed
+ *   stale          a pack says reviewed, but the content no longer matches what was reviewed
+ *   draft          nobody has signed off */
+const _rvHash = new WeakMap();
+const _rvCol = new WeakMap();
+function currentReviewHash(item) { let h = _rvHash.get(item); if (!h) { h = reviewHash(item); _rvHash.set(item, h); } return h; }
+function reviewKey(collection, id) { return collection + '/' + id; }
+function collectionOfItem(item) {
+  if (_rvCol.has(item)) return _rvCol.get(item);
+  const col = COLLECTIONS.find((k) => (S.lib[k] || []).includes(item)) || null;
+  if (col) _rvCol.set(item, col);
+  return col;
+}
+function effectiveReview(item, collection) {
+  if (!item) return { state: 'draft' };
+  const h = currentReviewHash(item);
+  const packSays = item.reviewStatus === 'reviewed' || item.reviewStatus === 'published';
+  if (packSays && item.reviewedBy && item.reviewedAt && item.reviewedHash === h) return { state: 'reviewed', by: item.reviewedBy, at: item.reviewedAt, note: item.reviewNote || '' };
+  const col = collection || collectionOfItem(item);
+  const so = col && S.ws && S.ws.reviews ? S.ws.reviews.items[reviewKey(col, item.id)] : null;
+  if (so) return so.hash === h ? { state: 'signed', by: so.reviewedBy, at: so.reviewedAt, note: so.note || '' } : { state: 'signoff-stale', by: so.reviewedBy, at: so.reviewedAt };
+  if (packSays) return { state: 'stale', by: item.reviewedBy, at: item.reviewedAt };
+  return { state: 'draft' };
+}
+function isReviewed(item, collection) { const s = effectiveReview(item, collection).state; return s === 'reviewed' || s === 'signed'; }
+function reviewPills(item, collection) {
+  const r = effectiveReview(item, collection);
+  if (r.state === 'reviewed') return pill('reviewed by ' + r.by + ' · ' + fmtDate(r.at), 'ok');
+  if (r.state === 'signed') return pill('signed off by ' + r.by + ' · ' + fmtDate(r.at) + ' · not yet published', 'ok');
+  if (r.state === 'signoff-stale') return pill('draft', 'warn') + pill('your sign-off is stale: content changed after ' + fmtDate(r.at), 'danger');
+  if (r.state === 'stale') return pill('draft', 'warn') + pill('review stale: content changed after ' + (r.by || 'the reviewer') + ' signed', 'danger');
+  return pill('draft', 'warn');
+}
 
 /* ---- core/retention.js ---- */
 /* Retention engine for decisions: the re-decision queue.
@@ -1812,13 +1864,13 @@ let _timedInterval = null;
 function viewCases() {
   const f = S.ui.caseFilter || { persona: '', q: '' };
   const q = (f.q || '').toLowerCase();
-  const list = S.lib.decisions.filter((c) => (!f.persona || c.persona === f.persona) && (!q || (c.title + ' ' + c.context + ' ' + (c.tags || []).join(' ')).toLowerCase().includes(q)) && (!f.verified || c.reviewStatus === 'reviewed' || c.reviewStatus === 'published'));
+  const list = S.lib.decisions.filter((c) => (!f.persona || c.persona === f.persona) && (!q || (c.title + ' ' + c.context + ' ' + (c.tags || []).join(' ')).toLowerCase().includes(q)) && (!f.verified || isReviewed(c, 'decisions')));
   const order = { strategy: 0, platform: 1, security: 2 };
   list.sort((a, b) => order[a.persona] - order[b.persona]);
   const started = new Set(decisions().map((d) => d.sourceCaseId));
   return pageHead('Case library', S.lib.decisions.length + ' decision cases. Each has a model justification and a pre-mortem — one defensible answer, never an answer key.') +
     '<div class="card"><div class="grid"><div><label for="cf-q">Search</label><input id="cf-q" type="search" data-input="caseFilter" data-field="q" value="' + esc(f.q || '') + '"></div>' +
-    '<div><label for="cf-p">Persona</label><select id="cf-p" data-input="caseFilter" data-field="persona"><option value="">All</option>' + Object.entries(PERSONA_LABELS).map(([k, v]) => '<option value="' + k + '"' + (f.persona === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div><div><label class="filter-toggle" for="cf-v"><input id="cf-v" type="checkbox" data-input="caseFilter" data-field="verified"' + (f.verified ? ' checked' : '') + '> Verified only</label></div></div>' +
+    '<div><label for="cf-p">Persona</label><select id="cf-p" data-input="caseFilter" data-field="persona"><option value="">All</option>' + Object.entries(PERSONA_LABELS).map(([k, v]) => '<option value="' + k + '"' + (f.persona === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div><div><label class="filter-toggle" for="cf-v"><input id="cf-v" type="checkbox" data-input="caseFilter" data-field="verified"' + (f.verified ? ' checked' : '') + '> Reviewed only</label></div></div>' +
     '<p class="small muted" style="margin-top:.5rem" data-testid="case-count">' + plural(list.length, 'case') + ' shown</p></div>' +
     '<div class="grid">' + list.map((c) => '<article class="card" data-testid="case-card"><h3><a href="' + hrefFor('case', { id: c.id }) + '">' + esc(c.title) + '</a></h3>' +
       '<div class="row">' + pill(PERSONA_LABELS[c.persona]) + provenance(c) + (started.has(c.id) ? pill('started', 'ok') : '') + '</div>' +
@@ -1831,6 +1883,7 @@ function viewCase(p) {
   const mine = decisions().filter((d) => d.sourceCaseId === c.id);
   return '<p><a href="' + hrefFor('cases') + '">← Case library</a></p>' + pageHead(c.title) +
     '<div class="row" style="margin-bottom:1rem">' + pill(PERSONA_LABELS[c.persona]) + provenance(c, { pack: true }) + '</div>' +
+    signoffPanel('decisions', c) +
     '<section class="card"><h2>Context</h2><p>' + escMultiline(c.context) + '</p>' +
     '<h3>Options</h3><ul>' + c.options.map((o) => '<li><strong>' + esc(o.name) + '</strong>' + (o.summary ? ' — ' + esc(o.summary) : '') + '</li>').join('') + '</ul>' +
     '<h3>Suggested criteria</h3><p>' + c.criteria.map((x) => esc(x.name) + ' (' + esc(x.weight) + ')').join(' · ') + '</p>' +
@@ -2235,7 +2288,7 @@ function viewArch(p) {
   const low = dims.slice().sort((x, y) => x.score - y.score)[0];
   const v = min <= 1 ? { kind: 'danger', label: 'Priority review', text: 'The panel would stop at "' + low.label + '".' } : min >= 3 && avg >= 3.2 ? { kind: 'ok', label: 'Likely to pass', text: 'Expect probing on "' + low.label + '".' } : { kind: 'warn', label: 'Borderline', text: 'Strengthen "' + low.label + '" before you present.' };
   const aiHash = artifactHash({ id: a.id, sections: att.sections });
-  return '<p><a href="' + hrefFor('archs') + '">← Reference architectures</a></p>' + pageHead(a.title) +
+  return '<p><a href="' + hrefFor('archs') + '">← Reference architectures</a></p>' + pageHead(a.title) + signoffPanel('architectures', a) +
     '<div class="row" style="margin-bottom:1rem">' + pill(PERSONA_LABELS[a.persona] || a.persona) + provenance(a, { pack: true }) + '</div>' +
     '<section class="card"><h2>Scenario</h2><p>' + escMultiline(a.scenario) + '</p><h3>Constraints</h3><ul>' + a.constraints.map((c) => '<li>' + esc(c) + '</li>').join('') + '</ul>' +
       ((a.brownfieldConstraints || []).length ? '<h3>Brownfield constraints <span class="hint">your design must work within these</span></h3><ul data-testid="arch-bf">' + a.brownfieldConstraints.map((b) => '<li>' + pill(BF_TYPE_LABELS[b.type] || b.type) + ' ' + pill(b.negotiable ? 'negotiable' : 'fixed', b.negotiable ? '' : 'warn') + ' ' + esc(b.statement) + '</li>').join('') + '</ul>' : '') + '</section>' +
@@ -2320,7 +2373,7 @@ function viewComm(p) {
   const min = Math.min(...dims.map((x) => x.score));
   const v = min <= 1 ? { kind: 'danger', label: 'Priority review', text: 'An executive would stall on "' + low.label + '".' } : min >= 3 ? { kind: 'ok', label: 'Ready to send', text: 'Lands in one read. Weakest: "' + low.label + '".' } : { kind: 'warn', label: 'Borderline', text: 'Tighten "' + low.label + '".' };
   const aiHash = artifactHash({ id: a.id, text: at.text });
-  return '<p><a href="' + hrefFor('comms') + '">← Executive comms arena</a></p>' + pageHead(a.title) +
+  return '<p><a href="' + hrefFor('comms') + '">← Executive comms arena</a></p>' + pageHead(a.title) + signoffPanel('artifacts', a) +
     '<div class="row" style="margin-bottom:1rem">' + pill(COMMS_TYPES[a.type] || a.type) + provenance(a, { pack: true }) + pill('Audience: ' + a.audience) + pill('Limit ' + (a.wordLimit || 300) + ' words') + '</div>' +
     '<section class="card"><h2>The prompt</h2><p>' + escMultiline(a.prompt) + '</p>' + stakeholderHtml(a.stakeholderContext) + '</section>' +
     '<section class="card"><label for="comm-text">Your draft <span class="hint" id="comm-wc">' + words(at.text) + ' words</span></label><textarea id="comm-text" class="tall" data-input="commText" data-id="' + esc(a.id) + '">' + esc(at.text) + '</textarea>' +
@@ -2540,6 +2593,129 @@ registerFeature({
       S.ws = defaultWs(); S.packs = []; S.ui = {};
       await idbSet('backups', []); await savePacks(); await flushSave(); await idbSet('backups', []); S.backupsList = [];
       rebuildLibrary(); flash('All data on this device was deleted.'); go('command');
+    },
+  },
+});
+
+/* ---- features/review.js ---- */
+/* Content review: a named reviewer signs off library items on this device; sign-offs export as a
+ * review pack (reviewStatus "reviewed" + reviewedBy/reviewedAt/reviewedHash) that can be imported here
+ * or applied to the repository with tools/apply-reviews.js. Owns S.ws.reviews. */
+const REVIEW_COLLECTION_LABELS = { decisions: 'Case', architectures: 'Architecture', objections: 'Objection card', artifacts: 'Comms prompt', guardrails: 'Guardrail', controlMappings: 'Control-map row' };
+const REVIEW_STATE_LABELS = { draft: 'Draft', signed: 'Signed off (not yet published)', reviewed: 'Reviewed (published)', 'signoff-stale': 'Your sign-off is stale', stale: 'Review stale' };
+
+function itemTitle(col, it) {
+  if (col === 'controlMappings') return it.csfCategory + ' ' + it.csfName;
+  if (col === 'objections') return (PANEL[it.persona] || it.persona) + ': ' + it.prompt;
+  return it.title || it.id;
+}
+function itemHref(col, it) {
+  return col === 'decisions' ? hrefFor('case', { id: it.id }) : col === 'architectures' ? hrefFor('arch', { id: it.id }) : col === 'artifacts' ? hrefFor('comm', { id: it.id }) : '';
+}
+/* What the reviewer must read, for items without their own page. */
+function itemReadable(col, it) {
+  if (col === 'objections') return html`<p>${it.prompt}</p><ul>${(it.followUps || []).map((f) => html`<li>${f}</li>`)}</ul><p class="small"><strong>What good looks like:</strong> ${it.whatGoodLooksLike}</p>${raw(stakeholderHtml(it.stakeholderContext))}`;
+  if (col === 'guardrails') return html`<p>${it.intent}</p>${(it.examples || []).map((e) => html`<pre>${e.code}</pre><p class="small muted">${e.note}</p>`)}`;
+  if (col === 'controlMappings') return html`<p>${it.csfFunction} · ${it.csfCategory} ${it.csfName}</p><p class="small">Candidate CIS: ${(it.cisControls || []).map((c) => 'CIS ' + c.id + ' ' + c.name).join('; ') || 'none'}</p><p class="small muted">${it.note}</p>`;
+  return '';
+}
+
+/* Inline sign-off panel, used on the review page and on case, architecture and comms pages. */
+function signoffPanel(col, it) {
+  const key = reviewKey(col, it.id);
+  const r = effectiveReview(it, col);
+  const mine = S.ws.reviews.items[key];
+  if (S.ui.signing === key) {
+    return String(html`<div class="card" data-testid="signoff-form" style="box-shadow:none;border-color:var(--primary)">
+      <p class="small">You are signing off <strong>${itemTitle(col, it)}</strong> ${S.ws.reviews.reviewer ? html`as <strong>${S.ws.reviews.reviewer}</strong>` : 'under the name you enter below'}. Your sign-off records this exact content; if it changes later, the sign-off goes stale.</p>
+      ${S.ws.reviews.reviewer ? '' : html`<label for="rv-name-inline">Your name</label><input type="text" id="rv-name-inline" data-input="reviewerName" value="">`}
+      <label for="rv-note">Review note <span class="hint">optional: what you checked, caveats</span></label><textarea id="rv-note" data-input="signNote">${S.ui.signNote || ''}</textarea>
+      <label class="inline"><input type="checkbox" id="rv-ack" data-input="signAck"${S.ui.signAck ? ' checked' : ''}> I have read this item in full, including its model answer, exemplar or policy text, and it is accurate and fit to use.</label>
+      <div class="row"><button type="button" class="primary" data-action="signConfirm" data-col="${col}" data-id="${it.id}">Sign off</button><button type="button" data-action="signCancel">Cancel</button></div></div>`);
+  }
+  return String(html`<div class="row" data-testid="signoff">${raw(reviewPills(it, col))}
+    ${r.state === 'reviewed' || r.state === 'signed' ? '' : html`<button type="button" data-action="signStart" data-key="${key}">${r.state === 'signoff-stale' ? 'Review again and sign off' : 'Sign off as reviewed'}</button>`}
+    ${mine ? html`<button type="button" class="link" data-action="signRevoke" data-key="${key}">Revoke my sign-off</button>` : ''}</div>`);
+}
+
+function reviewRows() {
+  const rows = [];
+  for (const col of COLLECTIONS) for (const it of S.lib[col] || []) rows.push({ col, it, r: effectiveReview(it, col) });
+  return rows;
+}
+
+function viewReview() {
+  const f = S.ui.reviewFilter || {};
+  const rows = reviewRows();
+  const counts = rows.reduce((m, x) => { m[x.r.state] = (m[x.r.state] || 0) + 1; return m; }, {});
+  const shown = rows.filter((x) => (!f.col || x.col === f.col) && (!f.state || x.r.state === f.state));
+  const exportable = rows.filter((x) => x.r.state === 'signed').length;
+  return pageHead('Content review', 'Sign off library items you have read and stand behind. Only a named sign-off on the exact current content earns a "reviewed" badge.') +
+    String(html`<section class="card"><label for="rv-name">Reviewer name <span class="hint">shown on every sign-off and in exported review packs</span></label>
+      <input type="text" id="rv-name" data-input="reviewerName" value="${S.ws.reviews.reviewer}" style="max-width:420px">
+      <p class="small" data-testid="review-counts">${Object.keys(REVIEW_STATE_LABELS).map((k) => (counts[k] || 0) + ' ' + REVIEW_STATE_LABELS[k].toLowerCase()).join(' · ')}</p>
+      <div class="row"><button type="button" class="primary" data-action="exportReviews"${exportable ? '' : ' disabled'}>Export ${exportable} sign-off${exportable === 1 ? '' : 's'} as a review pack</button>
+      <span class="small muted">Import the pack on another device, or apply it to the repository with <code>node tools/apply-reviews.js &lt;pack&gt;</code> so everyone sees the review.</span></div></section>
+    <div class="card"><div class="grid">
+      <div><label for="rf-col">Type</label><select id="rf-col" data-input="reviewFilter" data-field="col"><option value="">All</option>${Object.entries(REVIEW_COLLECTION_LABELS).map(([k, v]) => html`<option value="${k}"${f.col === k ? raw(' selected') : ''}>${v}</option>`)}</select></div>
+      <div><label for="rf-state">Status</label><select id="rf-state" data-input="reviewFilter" data-field="state"><option value="">All</option>${Object.entries(REVIEW_STATE_LABELS).map(([k, v]) => html`<option value="${k}"${f.state === k ? raw(' selected') : ''}>${v}</option>`)}</select></div>
+    </div><p class="small muted">${shown.length} item(s) shown</p></div>
+    ${shown.map(({ col, it }) => { const href = itemHref(col, it); const body = itemReadable(col, it); return html`<article class="card" data-testid="review-item" data-key="${reviewKey(col, it.id)}">
+      <div class="row">${raw(pill(REVIEW_COLLECTION_LABELS[col]))}${href ? html`<a href="${href}"><strong>${itemTitle(col, it)}</strong></a>` : html`<strong>${itemTitle(col, it)}</strong>`}</div>
+      ${body ? html`<details><summary>Read the full item</summary>${body}</details>` : html`<p class="small muted">Open the item to read it in full before signing off.</p>`}
+      ${raw(signoffPanel(col, it))}</article>`; })}`);
+}
+
+function buildReviewPack() {
+  const content = {};
+  const signed = reviewRows().filter((x) => x.r.state === 'signed');
+  for (const { col, it, r } of signed) {
+    const o = Object.assign({}, it); delete o._src;
+    Object.assign(o, { reviewStatus: 'reviewed', reviewedBy: r.by, reviewedAt: r.at, reviewedHash: currentReviewHash(it) });
+    if (r.note) o.reviewNote = r.note; else delete o.reviewNote;
+    (content[col] = content[col] || []).push(o);
+  }
+  S.ws.reviews.exports = (S.ws.reviews.exports || 0) + 1;
+  return {
+    format: PACK_FORMAT, packId: 'core-reviews', packVersion: '1.0.' + S.ws.reviews.exports,
+    title: 'Review sign-offs by ' + S.ws.reviews.reviewer, publishedAt: new Date().toISOString(), minAppSchema: APP.schema,
+    checksum: { alg: 'SHA-256', value: packChecksum(content) }, content,
+  };
+}
+
+registerFeature({
+  id: 'review',
+  wsKey: 'reviews',
+  defaults: () => ({ reviewer: '', items: {}, exports: 0 }),
+  views: { review: viewReview },
+  nav: [{ view: 'review', group: 'Data', label: 'Content review', order: 2, badge: () => 0 }],
+  inputs: {
+    reviewerName(v) { S.ws.reviews.reviewer = String(v).trim(); save(); return false; },
+    reviewFilter(v, ds) { S.ui.reviewFilter = S.ui.reviewFilter || {}; S.ui.reviewFilter[ds.field] = v; return true; },
+    signNote(v) { S.ui.signNote = v; return false; },
+    signAck(v) { S.ui.signAck = !!v; return false; },
+  },
+  actions: {
+    signStart(ds) { S.ui.signing = ds.key; S.ui.signNote = ''; S.ui.signAck = false; render(); const el = document.getElementById('rv-note'); if (el) el.focus(); },
+    signCancel() { S.ui.signing = null; render(); },
+    signConfirm(ds) {
+      const it = libItem(ds.col, ds.id);
+      if (!it) throw new Error('Item not found');
+      const problems = [];
+      if (!S.ws.reviews.reviewer) problems.push('enter your reviewer name');
+      if (!S.ui.signAck) problems.push('confirm you have read the item in full');
+      if (problems.length) { flash('Before signing off: ' + problems.join(', ') + '.', 'error'); render(); return; }
+      S.ws.reviews.items[reviewKey(ds.col, ds.id)] = { collection: ds.col, id: ds.id, title: itemTitle(ds.col, it), reviewedBy: S.ws.reviews.reviewer, reviewedAt: todayISO(), note: String(S.ui.signNote || '').trim(), hash: currentReviewHash(it) };
+      S.ui.signing = null; save(); flash('Signed off. Export your sign-offs from Content review to publish them.'); render();
+    },
+    signRevoke(ds) { delete S.ws.reviews.items[ds.key]; save(); flash('Sign-off revoked.'); render(); },
+    async exportReviews() {
+      const pack = buildReviewPack();
+      const v = validatePack(pack);
+      if (!v.ok) throw new Error('Review pack failed validation: ' + v.errors.slice(0, 3).join('; '));
+      await settle();
+      downloadFile('cloud-boardroom-reviews-' + todayISO() + '.json', JSON.stringify(pack, null, 2));
+      flash('Exported ' + Object.values(pack.content).reduce((s, a) => s + a.length, 0) + ' sign-off(s) as a review pack.'); render();
     },
   },
 });

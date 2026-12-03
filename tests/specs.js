@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 
 const DAY = 86400000;
-const { canonical, sha256: appSha256 } = require('../src/core/canonical.js');
+const { canonical, sha256: appSha256, reviewHash } = require('../src/core/canonical.js');
 function makePack(content, over) {
   const env = Object.assign({ format: 'cloud-boardroom-pack', packId: 'test-pack', packVersion: '1.0.0', title: 'Test pack', publishedAt: '2027-01-15', minAppSchema: 2 }, over || {});
   env.content = content;
@@ -696,7 +696,10 @@ module.exports = {
     await page.click('button:has-text("Add to Portfolio")');
     await check('decision');
     const L = await S(page, () => { const l = window.CloudBoardroom.S.lib; return { c: l.decisions.map((x) => x.id), a: l.architectures.map((x) => x.id), m: l.artifacts.map((x) => x.id) }; });
-    for (const h of ['#/command', '#/studio', '#/log', '#/cases', '#/archs', '#/comms', '#/controls', '#/controls?tab=library', '#/controls?tab=designer', '#/portfolio', '#/settings', '#/arb']) { await go(page, h); await check(h); }
+    for (const h of ['#/command', '#/studio', '#/log', '#/cases', '#/archs', '#/comms', '#/controls', '#/controls?tab=library', '#/controls?tab=designer', '#/portfolio', '#/settings', '#/arb', '#/review']) { await go(page, h); await check(h); }
+    await go(page, '#/review'); await page.fill('#rv-name', 'N' + PWN); await page.locator('[data-testid="review-item"] summary').first().click();
+    await page.locator('button:has-text("Sign off as reviewed")').first().click(); await page.fill('#rv-note', 'V' + PWN); await page.check('#rv-ack');
+    await page.click('[data-action="signConfirm"]'); await check('content review sign-off');
     for (const c of L.c) { await go(page, '#/case?id=' + c); await page.locator('summary').last().click(); await check('case ' + c); }
     for (const a of L.a) { await go(page, '#/arch?id=' + a); await page.fill('#arch-s-1', 'S' + PWN); const rv = page.locator('button:has-text("Compare with the model answer")'); while (await rv.count()) await rv.first().click(); await check('arch ' + a); }
     for (const m of L.m) { await go(page, '#/comm?id=' + m); await page.fill('#comm-text', 'M' + PWN); await page.click('button:has-text("Score it")'); await page.click('button:has-text("Show the exemplar")'); await check('comm ' + m); }
@@ -720,6 +723,94 @@ module.exports = {
     const inApp = await page.evaluate((c) => window.CloudBoardroom.packChecksum(c), pack.content);
     assert.strictEqual(inApp, pack.checksum.value, 'browser checksum must equal build checksum');
     assert.strictEqual(crypto.createHash('sha256').update(canonical(pack.content), 'utf8').digest('hex'), pack.checksum.value);
+  },
+
+  async 'review: sign-off is named, gated, shown, filterable and exports a pack that imports as reviewed'({ page, url, context }) {
+    await open(page, url, '#/case?id=str-multicloud-default');
+    assert.match(await page.textContent('[data-testid="signoff"]'), /draft/);
+    await page.click('button:has-text("Sign off as reviewed")');
+    await page.click('[data-action="signConfirm"]');
+    assert.match(await page.textContent('.flash.error'), /enter your reviewer name, confirm you have read the item in full/);
+    await page.fill('#rv-name-inline', 'Pat Reviewer');
+    await page.fill('#rv-note', 'Checked the exit-plan reasoning and the regulatory framing.');
+    await page.check('#rv-ack');
+    await page.click('[data-action="signConfirm"]');
+    assert.match(await page.textContent('[data-testid="signoff"]'), /signed off by Pat Reviewer · \d{4}-\d{2}-\d{2} · not yet published/);
+    await go(page, '#/cases'); await page.check('#cf-v');
+    assert.match(await page.textContent('[data-testid="case-count"]'), /^1 case/);
+    await go(page, '#/review');
+    assert.match(await page.textContent('[data-testid="review-counts"]'), /1 signed off/);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Export 1 sign-off")')]);
+    const pack = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    assert.strictEqual(appSha256(canonical(pack.content)), pack.checksum.value);
+    const it = pack.content.decisions[0];
+    assert.deepStrictEqual([it.id, it.reviewStatus, it.reviewedBy, it.reviewNote], ['str-multicloud-default', 'reviewed', 'Pat Reviewer', 'Checked the exit-plan reasoning and the regulatory framing.']);
+    assert.strictEqual(it.reviewedHash, reviewHash(it), 'fingerprint covers the content, not the review fields');
+    // Another device: import the review pack, the case shows as reviewed by the named person.
+    const p2 = await context.browser().newContext().then((c) => c.newPage());
+    await open(p2, url, '#/settings');
+    await p2.setInputFiles('#pack-file', tmpFile('reviews.json', pack));
+    await p2.waitForSelector('[data-testid="pack-preview"]');
+    assert.match(await p2.textContent('[data-testid="pack-preview"]'), /Changed \(1\)/);
+    await p2.click('button:has-text("Merge into library")'); await p2.waitForSelector('.flash:has-text("Checksum verified")');
+    await go(p2, '#/case?id=str-multicloud-default');
+    assert.match(await p2.textContent('[data-testid="signoff"]'), /reviewed by Pat Reviewer/);
+    assert.strictEqual(await p2.locator('button:has-text("Sign off as reviewed")').count(), 0);
+    await p2.context().close();
+  },
+
+  async 'review: changed content makes a sign-off stale; reviewed needs a name, date and fingerprint'({ page, url }) {
+    await open(page, url, '#/case?id=str-dc-exit-pace');
+    await page.click('button:has-text("Sign off as reviewed")');
+    await page.fill('#rv-name-inline', 'Pat Reviewer'); await page.check('#rv-ack'); await page.click('[data-action="signConfirm"]');
+    const core = await S(page, () => { const d = JSON.parse(JSON.stringify(window.CloudBoardroom.S.lib.decisions.find((x) => x.id === 'str-dc-exit-pace'))); delete d._src; return d; });
+    const changed = Object.assign({}, core, { preMortem: core.preMortem + ' Revised after a second lease review.' });
+    await go(page, '#/settings');
+    await page.setInputFiles('#pack-file', tmpFile('chg.json', makePack({ decisions: [changed] }, { packId: 'content-update', publishedAt: '2027-03-01' })));
+    await page.waitForSelector('[data-testid="pack-preview"]'); await page.click('button:has-text("Merge into library")'); await page.waitForSelector('.flash:has-text("Checksum verified")');
+    await go(page, '#/case?id=str-dc-exit-pace');
+    assert.match(await page.textContent('[data-testid="signoff"]'), /your sign-off is stale: content changed/);
+    assert.match(await page.textContent('[data-testid="signoff"]'), /Review again and sign off/);
+    await go(page, '#/cases'); await page.check('#cf-v');
+    assert.match(await page.textContent('[data-testid="case-count"]'), /^0 cases/);
+    // A pack claiming "reviewed" with a fingerprint for different content shows as a stale review, not reviewed.
+    const other = await S(page, () => { const d = JSON.parse(JSON.stringify(window.CloudBoardroom.S.lib.decisions.find((x) => x.id === 'str-genai-platform'))); delete d._src; return d; });
+    const fake = Object.assign({}, other, { reviewStatus: 'reviewed', reviewedBy: 'Someone', reviewedAt: '2027-03-02', reviewedHash: reviewHash(Object.assign({}, other, { title: 'something else' })) });
+    await go(page, '#/settings');
+    await page.setInputFiles('#pack-file', tmpFile('fake.json', makePack({ decisions: [fake] }, { packId: 'fake-review', publishedAt: '2027-03-02' })));
+    await page.waitForSelector('[data-testid="pack-preview"]');
+    assert.match(await page.textContent('[data-testid="pack-preview"]'), /content changed after it was reviewed/);
+    await page.click('button:has-text("Merge into library")'); await page.waitForSelector('.flash:has-text("Checksum verified")');
+    await go(page, '#/case?id=str-genai-platform');
+    assert.match(await page.textContent('[data-testid="signoff"]'), /review stale: content changed after Someone signed/);
+    const anon = Object.assign({}, other, { id: 'tst-anon', reviewStatus: 'reviewed' });
+    await go(page, '#/settings');
+    await page.setInputFiles('#pack-file', tmpFile('anon.json', makePack({ decisions: [anon] }, { packId: 'anon-review' })));
+    await page.waitForSelector('[data-testid="pack-preview"]');
+    const t = await page.textContent('[data-testid="pack-preview"]');
+    assert.match(t, /reviewed items need reviewedBy/); assert.match(t, /reviewed items need reviewedHash/);
+  },
+
+  async 'apply-reviews tool: writes matching sign-offs into the content, refuses stale ones'({ root }) {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cb-rv-'));
+    fs.cpSync(path.join(root, 'src'), tmp, { recursive: true });
+    const file = path.join(tmp, 'content', 'decisions-strategy.json');
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const [a, b] = data.decisions;
+    const ok = Object.assign({}, a, { reviewStatus: 'reviewed', reviewedBy: 'Pat Reviewer', reviewedAt: '2027-01-10', reviewNote: 'Fine.', reviewedHash: reviewHash(a) });
+    const staleRv = Object.assign({}, b, { reviewStatus: 'reviewed', reviewedBy: 'Pat Reviewer', reviewedAt: '2027-01-10', reviewedHash: reviewHash(Object.assign({}, b, { title: 'older wording' })) });
+    const pack = makePack({ decisions: [ok, staleRv] }, { packId: 'core-reviews' });
+    const run = (extra) => spawnSync(process.execPath, [path.join(root, 'tools', 'apply-reviews.js'), tmpFile('rv.json', pack), '--src', tmp].concat(extra || []), { encoding: 'utf8' });
+    const r = run();
+    assert.strictEqual(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Applied 1 review/); assert.match(r.stdout, /Skipped 1 stale sign-off/);
+    const after = JSON.parse(fs.readFileSync(file, 'utf8')).decisions;
+    assert.deepStrictEqual([after[0].reviewStatus, after[0].reviewedBy, after[0].reviewedHash], ['reviewed', 'Pat Reviewer', reviewHash(a)]);
+    assert.strictEqual(after[1].reviewStatus, 'draft');
+    assert.strictEqual(spawnSync(process.execPath, [path.join(root, 'build.js'), '--src', tmp, '--check'], { encoding: 'utf8' }).status, 0);
+    const tampered = JSON.parse(JSON.stringify(pack)); tampered.content.decisions[0].reviewedBy = 'Mallory';
+    const t = spawnSync(process.execPath, [path.join(root, 'tools', 'apply-reviews.js'), tmpFile('t.json', tampered), '--src', tmp], { encoding: 'utf8' });
+    assert.strictEqual(t.status, 1); assert.match(t.stderr, /checksum mismatch/);
   },
 
   async 'theme: dark mode toggles and persists'({ page, url }) {

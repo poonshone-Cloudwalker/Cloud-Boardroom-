@@ -53,5 +53,14 @@ const sha256 = (function () {
   };
 })();
 
-/* Node (build.js, tests) loads this file with require(); in the browser bundle this is a no-op. */
-if (typeof module === 'object' && module && module.exports) module.exports = { canonical, sha256 };
+/* Review fingerprint: SHA-256 of an item's content without its review fields, so promoting an item to
+ * "reviewed" does not change the fingerprint, but any change to the content itself does. */
+const REVIEW_FIELDS = ['_src', 'reviewStatus', 'reviewedBy', 'reviewedAt', 'reviewNote', 'reviewedHash'];
+function reviewHash(item) {
+  const o = {};
+  for (const k of Object.keys(item || {})) if (!REVIEW_FIELDS.includes(k)) o[k] = item[k];
+  return sha256(canonical(o));
+}
+
+/* Node (build.js, tests, tools) loads this file with require(); in the browser bundle this is a no-op. */
+if (typeof module === 'object' && module && module.exports) module.exports = { canonical, sha256, reviewHash, REVIEW_FIELDS };

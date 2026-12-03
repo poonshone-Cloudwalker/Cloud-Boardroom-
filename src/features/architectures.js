@@ -52,7 +52,7 @@ function viewArch(p) {
   const low = dims.slice().sort((x, y) => x.score - y.score)[0];
   const v = min <= 1 ? { kind: 'danger', label: 'Priority review', text: 'The panel would stop at "' + low.label + '".' } : min >= 3 && avg >= 3.2 ? { kind: 'ok', label: 'Likely to pass', text: 'Expect probing on "' + low.label + '".' } : { kind: 'warn', label: 'Borderline', text: 'Strengthen "' + low.label + '" before you present.' };
   const aiHash = artifactHash({ id: a.id, sections: att.sections });
-  return '<p><a href="' + hrefFor('archs') + '">← Reference architectures</a></p>' + pageHead(a.title) +
+  return '<p><a href="' + hrefFor('archs') + '">← Reference architectures</a></p>' + pageHead(a.title) + signoffPanel('architectures', a) +
     '<div class="row" style="margin-bottom:1rem">' + pill(PERSONA_LABELS[a.persona] || a.persona) + provenance(a, { pack: true }) + '</div>' +
     '<section class="card"><h2>Scenario</h2><p>' + escMultiline(a.scenario) + '</p><h3>Constraints</h3><ul>' + a.constraints.map((c) => '<li>' + esc(c) + '</li>').join('') + '</ul>' +
       ((a.brownfieldConstraints || []).length ? '<h3>Brownfield constraints <span class="hint">your design must work within these</span></h3><ul data-testid="arch-bf">' + a.brownfieldConstraints.map((b) => '<li>' + pill(BF_TYPE_LABELS[b.type] || b.type) + ' ' + pill(b.negotiable ? 'negotiable' : 'fixed', b.negotiable ? '' : 'warn') + ' ' + esc(b.statement) + '</li>').join('') + '</ul>' : '') + '</section>' +

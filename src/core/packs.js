@@ -81,6 +81,12 @@ function validatePack(env, opts) {
         validateVerification(it.verification, where, errors, [['csfCategoriesCheckedAt', 'csfSource'], ['cisMappingCheckedAt', 'cisSource']]);
       }
       for (const u of [].concat(it.sources || [], it.source || [], it.sourceUrl || [])) if (!/^https:\/\/[^\s"'<>]+$/i.test(String(u))) errors.push(where + ': sources must be https URLs (got "' + String(u).slice(0, 40) + '")');
+      if (it.reviewStatus === 'reviewed' || it.reviewStatus === 'published') {
+        if (!isStr(it.reviewedBy)) errors.push(where + ': reviewed items need reviewedBy (the person who signed off)');
+        if (!ISO_DATE.test(String(it.reviewedAt || '').slice(0, 10))) errors.push(where + ': reviewed items need reviewedAt (YYYY-MM-DD)');
+        if (!/^[0-9a-f]{64}$/.test(it.reviewedHash || '')) errors.push(where + ': reviewed items need reviewedHash (the fingerprint of the reviewed content)');
+        else if (it.reviewedHash !== reviewHash(it)) warnings.push(where + ': content changed after it was reviewed; it will show as draft with a stale review');
+      }
       if (k === 'controlMappings') {
         if (typeof it.verified !== 'boolean') errors.push(where + ': verified must be true or false');
         if (it.verified && !it.lastVerified) errors.push(where + ': verified rows need lastVerified');

@@ -152,20 +152,17 @@ function pill(text, kind) { return String(html`<span class="pill ${kind || ''}">
  * on every library item, so a principal/CISO can see at a glance what a case or control is and is not.
  * opts.verified=false omits the verified-date pill; opts.sources=false omits source links; opts.pack=true
  * includes the pack id/version when the item came from a content pack. */
-function reviewKind(s) { return s === 'published' || s === 'reviewed' ? 'ok' : 'warn'; }
-function reviewPill(s) { return pill(s, reviewKind(s)); }
 function provenance(item, opts) {
   opts = opts || {};
   if (!item) return '';
   const origin = item.origin === 'sanitized-real' ? 'sanitized' : item.origin === 'synthetic-case' ? 'synthetic case' : 'generated practice';
-  const parts = [pill(origin), reviewPill(item.reviewStatus)];
+  const parts = [pill(origin), reviewPills(item, opts.collection)];
   if (opts.verified !== false) {
     // Only a verified claim earns the green badge. Checking that a framework category id exists
     // (categoryIdVerifiedAt / csfCategoriesCheckedAt) is not verification of the mapping, so it never counts here.
     const v = item.verification || {};
     if (item.verified === true && item.lastVerified) parts.push(pill('verified ' + fmtDate(item.lastVerified), 'ok'));
     else if (item.mappingVerified === true && (v.cisMappingVerifiedAt || v.cisMappingCheckedAt)) parts.push(pill('mapping verified ' + fmtDate(v.cisMappingVerifiedAt || v.cisMappingCheckedAt), 'ok'));
-    else if (item.reviewStatus === 'reviewed' || item.reviewStatus === 'published') { if (item.reviewedAt) parts.push(pill('reviewed ' + fmtDate(item.reviewedAt), 'ok')); }
   }
   if (opts.sources !== false) {
     const srcs = (Array.isArray(item.sources) ? item.sources : (item.source || item.sourceUrl ? [item.source || item.sourceUrl] : [])).filter((u) => safeUrl(u) !== '#');

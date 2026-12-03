@@ -55,6 +55,20 @@ A decision enters the **Re-decision Queue** when its trigger fires, an assumptio
 | Exceptions granted once and forgotten | Expiry, owner, compensating controls, forced renewal |
 | Filling checkboxes to make coverage look good | Coverage summary counts only rows you set; "needs verification" until you verify |
 
+## Content review and sign-off
+
+All core content ships as `draft`. Items become **reviewed** only when a named person signs off on the exact current content.
+
+1. In **Data → Content review**, enter your reviewer name. Open each item (case, architecture, objection card, comms prompt, guardrail, control-map row), read it in full, and choose **Sign off as reviewed**. You must confirm you read it; a note is optional.
+2. Sign-offs are stored on your device and show as "signed off by … · not yet published".
+3. **Export sign-offs as a review pack.** Import that pack on another device, or publish it for everyone:
+   ```bash
+   node tools/apply-reviews.js cloud-boardroom-reviews-YYYY-MM-DD.json   # add --dry-run to preview
+   node build.js && node tests/run.js
+   git add src/content dist cloud-boardroom.html && git commit -m "Content review sign-offs" && git push
+   ```
+4. Each sign-off stores a fingerprint (`reviewedHash`) of the item's content, excluding the review fields. If the content changes later, the sign-off goes **stale**, the item shows as draft with a "stale" badge, and it drops out of "Reviewed only" until someone reviews it again. `apply-reviews.js` refuses stale sign-offs and checks the pack's checksum. Import rejects items marked reviewed without `reviewedBy`, `reviewedAt` and `reviewedHash`.
+
 ## Build and test
 
 Requirements: Node 18+.
@@ -63,7 +77,7 @@ Requirements: Node 18+.
 npm install                       # installs Playwright (dev only)
 npx playwright install chromium   # once
 node build.js                     # writes dist/cloud-boardroom.html, dist/index.html, dist/packs/core-pack.json
-node tests/run.js                 # builds, then runs all Playwright tests (38)
+node tests/run.js                 # builds, then runs all Playwright tests (41)
 node tests/run.js pack            # run tests whose name contains "pack"
 npm run check:fresh               # fails if the committed build differs from a fresh one (CI runs this)
 ```

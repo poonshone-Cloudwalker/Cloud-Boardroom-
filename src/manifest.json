@@ -22,6 +22,7 @@
     "core/redact.js",
     "core/schema.js",
     "core/packs.js",
+    "core/review.js",
     "core/retention.js",
     "core/scoring.js",
     "core/ai.js",
@@ -34,6 +35,7 @@
     "features/comms.js",
     "features/portfolio.js",
     "features/settings.js",
+    "features/review.js",
     "boot.js"
   ],
   "content": [
