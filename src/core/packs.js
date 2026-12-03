@@ -48,6 +48,11 @@ function validatePack(env, opts) {
       if (k === 'decisions') {
         if (!PERSONAS.includes(it.persona)) errors.push(where + ': persona must be one of ' + PERSONAS.join(', '));
         if (!Array.isArray(it.options) || it.options.length < 2) errors.push(where + ': needs at least 2 options');
+        else it.options.forEach((o, i) => {
+          if (!o || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(o.id || '')) errors.push(where + '.options[' + i + ']: id must be a short lower-case slug');
+          if (!isStr(o && o.name)) errors.push(where + '.options[' + i + ']: name is required (the app shows options by name)');
+        });
+        if (Array.isArray(it.criteria)) it.criteria.forEach((c, i) => { if (!isStr(c && c.name) || typeof (c && c.weight) !== 'number') errors.push(where + '.criteria[' + i + ']: needs a name and a numeric weight'); });
         if (!Array.isArray(it.criteria) || it.criteria.length < 2) errors.push(where + ': needs at least 2 criteria');
         else { const sum = it.criteria.reduce((s, x) => s + (x.weight || 0), 0); if (sum !== 100) errors.push(where + ': criteria weights sum to ' + sum + ', expected 100'); }
         if (it.optionCount != null && it.options && it.optionCount !== it.options.length) errors.push(where + ': optionCount ' + it.optionCount + ' does not match ' + it.options.length + ' options');
@@ -60,6 +65,9 @@ function validatePack(env, opts) {
       }
       if (k === 'architectures') {
         if (!Array.isArray(it.modelAnswer) || it.modelAnswer.length !== 7) errors.push(where + ': modelAnswer must have exactly 7 sections');
+        else if (!it.modelAnswer.every((x) => isStr(x))) errors.push(where + ': modelAnswer sections must be plain text, one string per section, in order');
+        if (!isStr(it.scenario)) errors.push(where + ': scenario is required');
+        if (!Array.isArray(it.pitfalls) || !it.pitfalls.every(isStr)) errors.push(where + ': pitfalls must be a list of text');
         if (!isStrList(it.constraints, 1)) errors.push(where + ': constraints are required');
         validateBrownfield(it.brownfieldConstraints, where, errors);
         validateArchRubric(it.rubric, where, errors);

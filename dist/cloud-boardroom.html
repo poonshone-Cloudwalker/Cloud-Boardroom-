@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YRgtYgXJ9ul4d8o/R0QOGHgmJxQFUseu1Ffwqqw3zEg='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-c9RuNC9zuX2UohKVZwWq3PikSvHH8ElJyCzy4FrHs0M='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="CLOUD BOARDROOM — decide better, defend it, learn from your own outcomes. Offline, local-only decision workspace for principal cloud architects, platform leaders and CISOs.">
 <meta name="color-scheme" content="light dark">
@@ -968,6 +968,11 @@ function validatePack(env, opts) {
       if (k === 'decisions') {
         if (!PERSONAS.includes(it.persona)) errors.push(where + ': persona must be one of ' + PERSONAS.join(', '));
         if (!Array.isArray(it.options) || it.options.length < 2) errors.push(where + ': needs at least 2 options');
+        else it.options.forEach((o, i) => {
+          if (!o || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(o.id || '')) errors.push(where + '.options[' + i + ']: id must be a short lower-case slug');
+          if (!isStr(o && o.name)) errors.push(where + '.options[' + i + ']: name is required (the app shows options by name)');
+        });
+        if (Array.isArray(it.criteria)) it.criteria.forEach((c, i) => { if (!isStr(c && c.name) || typeof (c && c.weight) !== 'number') errors.push(where + '.criteria[' + i + ']: needs a name and a numeric weight'); });
         if (!Array.isArray(it.criteria) || it.criteria.length < 2) errors.push(where + ': needs at least 2 criteria');
         else { const sum = it.criteria.reduce((s, x) => s + (x.weight || 0), 0); if (sum !== 100) errors.push(where + ': criteria weights sum to ' + sum + ', expected 100'); }
         if (it.optionCount != null && it.options && it.optionCount !== it.options.length) errors.push(where + ': optionCount ' + it.optionCount + ' does not match ' + it.options.length + ' options');
@@ -980,6 +985,9 @@ function validatePack(env, opts) {
       }
       if (k === 'architectures') {
         if (!Array.isArray(it.modelAnswer) || it.modelAnswer.length !== 7) errors.push(where + ': modelAnswer must have exactly 7 sections');
+        else if (!it.modelAnswer.every((x) => isStr(x))) errors.push(where + ': modelAnswer sections must be plain text, one string per section, in order');
+        if (!isStr(it.scenario)) errors.push(where + ': scenario is required');
+        if (!Array.isArray(it.pitfalls) || !it.pitfalls.every(isStr)) errors.push(where + ': pitfalls must be a list of text');
         if (!isStrList(it.constraints, 1)) errors.push(where + ': constraints are required');
         validateBrownfield(it.brownfieldConstraints, where, errors);
         validateArchRubric(it.rubric, where, errors);
@@ -1961,7 +1969,8 @@ function caseContextHtml(c) {
   const h = c.hyperscalerContext;
   const li = (arr) => (arr || []).map((x) => html`<li>${x}</li>`);
   const parts = [];
-  if (h) parts.push(html`<dt>Cloud</dt><dd>${raw(pill(CLOUD_LABELS[h.primaryCloud] || h.primaryCloud))}${h.secondaryCloud ? raw(' + ' + pill(CLOUD_LABELS[h.secondaryCloud] || h.secondaryCloud)) : ''} ${h.cloudSpecificHook}</dd>`);
+  if (h) parts.push(html`<dt>Cloud</dt><dd>${raw(pill(CLOUD_LABELS[h.primaryCloud] || h.primaryCloud))}${h.secondaryCloud && h.secondaryCloud !== h.primaryCloud ? raw(' + ' + pill(CLOUD_LABELS[h.secondaryCloud] || h.secondaryCloud)) : ''} ${h.cloudSpecificHook}${h.secondaryCloudNote ? html`<div class="small muted">Other estate: ${h.secondaryCloudNote}</div>` : ''}</dd>`);
+  if (c.rubricNotes && typeof c.rubricNotes.aiWorkload === 'boolean') parts.push(html`<dt>AI workload</dt><dd>${c.rubricNotes.aiWorkload ? 'Yes' : 'No'}${c.rubricNotes.aiWorkloadNote ? html` <span class="small muted">— ${c.rubricNotes.aiWorkloadNote.replace(/^\s*(yes|no)\b[.:,]?\s*/i, '')}</span>` : ''}</dd>`);
   if (c.accountableRole) parts.push(html`<dt>Accountable</dt><dd>${c.accountableRole}${(c.consultedRoles || []).length ? html` <span class="muted">· consult: ${c.consultedRoles.join(', ')}</span>` : ''}</dd>`);
   if ((c.evidenceAvailable || []).length) parts.push(html`<dt>Evidence you have</dt><dd><ul>${li(c.evidenceAvailable)}</ul></dd>`);
   if ((c.evidenceMissing || []).length) parts.push(html`<dt>Evidence you lack</dt><dd><ul>${li(c.evidenceMissing)}</ul></dd>`);
@@ -1997,7 +2006,8 @@ function viewCase(p) {
     '<section class="card"><h2>Context</h2><p>' + escMultiline(c.context) + '</p>' +
     caseContextHtml(c) +
     '<h3>Options</h3><ul data-testid="case-options">' + c.options.map((o) => '<li><strong>' + esc(o.name) + '</strong>' + (o.summary ? ' — ' + esc(o.summary) : '') + optionFacts(o) + '</li>').join('') + '</ul>' +
-    '<h3>Suggested criteria</h3><p>' + c.criteria.map((x) => esc(x.name) + ' (' + esc(x.weight) + ')').join(' · ') + '</p>' +
+    (c.criteria.some((x) => x.description) ? '<h3>Suggested criteria</h3><ul data-testid="case-criteria">' + c.criteria.map((x) => String(html`<li><strong>${x.name}</strong> (${x.weight})${x.description ? html` — ${x.description}` : ''}</li>`)).join('') + '</ul>'
+      : '<h3>Suggested criteria</h3><p>' + c.criteria.map((x) => esc(x.name) + ' (' + esc(x.weight) + ')').join(' · ') + '</p>') +
     ((c.brownfieldConstraints || []).length ? '<h3>Brownfield constraints</h3><ul data-testid="case-bf">' + c.brownfieldConstraints.map((b) => '<li>' + pill(BF_TYPE_LABELS[b.type] || b.type) + ' ' + pill(b.negotiable ? 'negotiable' : 'fixed', b.negotiable ? '' : 'warn') + ' ' + esc(b.statement) + (b.horizonMonths ? ' <span class="muted small">(' + b.horizonMonths + ' months)</span>' : '') + '</li>').join('') + '</ul>' : '') +
     '<p class="small muted">Suggested revisit trigger: ' + esc((c.revisitTrigger && c.revisitTrigger.suggestion) || '—') + '</p></section>' +
     '<div class="row"><button type="button" class="primary" data-action="startCase" data-case="' + esc(c.id) + '">Work it in Decision Studio</button>' +
@@ -2399,7 +2409,7 @@ function viewArchs() {
     '<div class="grid">' + S.lib.architectures.map((a) => {
       const att = S.ws.architectures.attempts[a.id];
       const done = att ? att.sections.filter((x) => x.trim()).length : 0;
-      return '<article class="card"><h3><a href="' + hrefFor('arch', { id: a.id }) + '">' + esc(a.title) + '</a></h3><div class="row">' + pill(PERSONA_LABELS[a.persona] || a.persona) + provenance(a) + (done ? pill(done + '/7 sections', done === 7 ? 'ok' : 'warn') : '') + '</div>' +
+      return '<article class="card"><h3><a href="' + hrefFor('arch', { id: a.id }) + '">' + esc(a.title) + '</a></h3><div class="row">' + (a.persona ? pill(PERSONA_LABELS[a.persona] || a.persona) : '') + provenance(a) + (done ? pill(done + '/7 sections', done === 7 ? 'ok' : 'warn') : '') + '</div>' +
         '<p class="small" style="margin-top:.5rem">' + esc(String(a.scenario).slice(0, 170)) + '…</p></article>';
     }).join('') + '</div>';
 }
@@ -2414,7 +2424,7 @@ function viewArch(p) {
   const v = min <= 1 ? { kind: 'danger', label: 'Priority review', text: 'The panel would stop at "' + low.label + '".' } : min >= 3 && avg >= 3.2 ? { kind: 'ok', label: 'Likely to pass', text: 'Expect probing on "' + low.label + '".' } : { kind: 'warn', label: 'Borderline', text: 'Strengthen "' + low.label + '" before you present.' };
   const aiHash = artifactHash({ id: a.id, sections: att.sections });
   return '<p><a href="' + hrefFor('archs') + '">← Reference architectures</a></p>' + pageHead(a.title) + signoffPanel('architectures', a) +
-    '<div class="row" style="margin-bottom:1rem">' + pill(PERSONA_LABELS[a.persona] || a.persona) + provenance(a, { pack: true, review: false }) + '</div>' +
+    '<div class="row" style="margin-bottom:1rem">' + (a.persona ? pill(PERSONA_LABELS[a.persona] || a.persona) : '') + provenance(a, { pack: true, review: false }) + '</div>' +
     '<section class="card"><h2>Scenario</h2><p>' + escMultiline(a.scenario) + '</p><h3>Constraints</h3><ul>' + a.constraints.map((c) => '<li>' + esc(c) + '</li>').join('') + '</ul>' +
       ((a.brownfieldConstraints || []).length ? '<h3>Brownfield constraints <span class="hint">your design must work within these</span></h3><ul data-testid="arch-bf">' + a.brownfieldConstraints.map((b) => '<li>' + pill(BF_TYPE_LABELS[b.type] || b.type) + ' ' + pill(b.negotiable ? 'negotiable' : 'fixed', b.negotiable ? '' : 'warn') + ' ' + esc(b.statement) + '</li>').join('') + '</ul>' : '') + '</section>' +
     ARCH_SECTIONS.map((name, i) => '<section class="card"><h2>' + (i + 1) + '. ' + esc(name) + '</h2><label for="arch-s-' + i + '" class="sr-only">' + esc(name) + '</label><textarea id="arch-s-' + i + '" data-input="archSection" data-id="' + esc(a.id) + '" data-idx="' + i + '">' + esc(att.sections[i] || '') + '</textarea>' +

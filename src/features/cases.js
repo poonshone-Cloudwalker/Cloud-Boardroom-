@@ -15,7 +15,8 @@ function caseContextHtml(c) {
   const h = c.hyperscalerContext;
   const li = (arr) => (arr || []).map((x) => html`<li>${x}</li>`);
   const parts = [];
-  if (h) parts.push(html`<dt>Cloud</dt><dd>${raw(pill(CLOUD_LABELS[h.primaryCloud] || h.primaryCloud))}${h.secondaryCloud ? raw(' + ' + pill(CLOUD_LABELS[h.secondaryCloud] || h.secondaryCloud)) : ''} ${h.cloudSpecificHook}</dd>`);
+  if (h) parts.push(html`<dt>Cloud</dt><dd>${raw(pill(CLOUD_LABELS[h.primaryCloud] || h.primaryCloud))}${h.secondaryCloud && h.secondaryCloud !== h.primaryCloud ? raw(' + ' + pill(CLOUD_LABELS[h.secondaryCloud] || h.secondaryCloud)) : ''} ${h.cloudSpecificHook}${h.secondaryCloudNote ? html`<div class="small muted">Other estate: ${h.secondaryCloudNote}</div>` : ''}</dd>`);
+  if (c.rubricNotes && typeof c.rubricNotes.aiWorkload === 'boolean') parts.push(html`<dt>AI workload</dt><dd>${c.rubricNotes.aiWorkload ? 'Yes' : 'No'}${c.rubricNotes.aiWorkloadNote ? html` <span class="small muted">— ${c.rubricNotes.aiWorkloadNote.replace(/^\s*(yes|no)\b[.:,]?\s*/i, '')}</span>` : ''}</dd>`);
   if (c.accountableRole) parts.push(html`<dt>Accountable</dt><dd>${c.accountableRole}${(c.consultedRoles || []).length ? html` <span class="muted">· consult: ${c.consultedRoles.join(', ')}</span>` : ''}</dd>`);
   if ((c.evidenceAvailable || []).length) parts.push(html`<dt>Evidence you have</dt><dd><ul>${li(c.evidenceAvailable)}</ul></dd>`);
   if ((c.evidenceMissing || []).length) parts.push(html`<dt>Evidence you lack</dt><dd><ul>${li(c.evidenceMissing)}</ul></dd>`);
@@ -51,7 +52,8 @@ function viewCase(p) {
     '<section class="card"><h2>Context</h2><p>' + escMultiline(c.context) + '</p>' +
     caseContextHtml(c) +
     '<h3>Options</h3><ul data-testid="case-options">' + c.options.map((o) => '<li><strong>' + esc(o.name) + '</strong>' + (o.summary ? ' — ' + esc(o.summary) : '') + optionFacts(o) + '</li>').join('') + '</ul>' +
-    '<h3>Suggested criteria</h3><p>' + c.criteria.map((x) => esc(x.name) + ' (' + esc(x.weight) + ')').join(' · ') + '</p>' +
+    (c.criteria.some((x) => x.description) ? '<h3>Suggested criteria</h3><ul data-testid="case-criteria">' + c.criteria.map((x) => String(html`<li><strong>${x.name}</strong> (${x.weight})${x.description ? html` — ${x.description}` : ''}</li>`)).join('') + '</ul>'
+      : '<h3>Suggested criteria</h3><p>' + c.criteria.map((x) => esc(x.name) + ' (' + esc(x.weight) + ')').join(' · ') + '</p>') +
     ((c.brownfieldConstraints || []).length ? '<h3>Brownfield constraints</h3><ul data-testid="case-bf">' + c.brownfieldConstraints.map((b) => '<li>' + pill(BF_TYPE_LABELS[b.type] || b.type) + ' ' + pill(b.negotiable ? 'negotiable' : 'fixed', b.negotiable ? '' : 'warn') + ' ' + esc(b.statement) + (b.horizonMonths ? ' <span class="muted small">(' + b.horizonMonths + ' months)</span>' : '') + '</li>').join('') + '</ul>' : '') +
     '<p class="small muted">Suggested revisit trigger: ' + esc((c.revisitTrigger && c.revisitTrigger.suggestion) || '—') + '</p></section>' +
     '<div class="row"><button type="button" class="primary" data-action="startCase" data-case="' + esc(c.id) + '">Work it in Decision Studio</button>' +

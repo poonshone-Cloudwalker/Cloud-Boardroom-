@@ -177,7 +177,7 @@ Every item needs `id` (lower-case slug), `origin` (`generated-practice` | `synth
 node tools/make-pack.js genspark-reply.txt --id scenarios-2027-q1 --title "Scenario pack: 2027 Q1"
 ```
 
-The tool extracts the JSON (code fences and surrounding prose are fine), refuses anything not marked `draft`, runs the app's own validator, adds the checksum and lists the "Needs human review" items. Nothing is written if validation fails.
+The tool extracts the JSON (code fences and surrounding prose are fine), refuses anything not marked `draft`, runs the app's own validator, adds the checksum and lists the "Needs human review" items. Nothing is written if validation fails. Add `--normalise` to repair common AI shape slips mechanically (option `title` → `name`, criterion `label` → `name`, `hardConstraints` → `constraints`, model-answer objects → seven strings, free-text `secondaryCloud` and `aiWorkload` → values with the text kept in `secondaryCloudNote` / `aiWorkloadNote`). It never changes wording and logs every fix.
 
 **`stakeholderContext`:** `{ stakeholder, budgetAuthority, fiscalTiming, riskAppetite: "low" | "moderate" | "high", incentives[], leverage[], framingCues[] (≥3, lower case, used for offline scoring), compromiseExamples[] }`.
 
