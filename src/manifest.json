@@ -33,6 +33,7 @@
     "features/controls.js",
     "features/architectures.js",
     "features/comms.js",
+    "features/value.js",
     "features/portfolio.js",
     "features/settings.js",
     "features/review.js",

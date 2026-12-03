@@ -1,5 +1,5 @@
 /* Portfolio: curated evidence, exported with redaction plus a manifest of what was removed. Owns S.ws.portfolio. */
-const KIND_LABELS = { decision: 'Decision', arch: 'Architecture', comm: 'Exec comms', arb: 'ARB session' };
+const KIND_LABELS = { decision: 'Decision', arch: 'Architecture', comm: 'Exec comms', arb: 'ARB session', value: 'Platform value' };
 
 function portfolioItemData(it) {
   if (it.kind === 'decision') {
@@ -13,6 +13,10 @@ function portfolioItemData(it) {
   if (it.kind === 'comm') {
     const a = libItem('artifacts', it.ref); const at = S.ws.comms.attempts[it.ref]; if (!a || !at) return null;
     return { title: a.title + ' (' + (COMMS_TYPES[a.type] || a.type) + ')', body: at.text || '—' };
+  }
+  if (it.kind === 'value') {
+    const p = S.ws.value.periods.find((x) => x.id === it.ref); if (!p) return null;
+    return { title: 'Platform value: ' + p.label, body: valueMarkdown(p).replace(/^# .*\n\n/, '') };
   }
   if (it.kind === 'arb') {
     const s = S.ws.arb.sessions.find((x) => x.id === it.ref); if (!s) return null;
@@ -58,7 +62,7 @@ registerFeature({
   wsKey: 'portfolio',
   defaults: () => ({ items: [] }),
   views: { portfolio: viewPortfolio },
-  nav: [{ view: 'portfolio', group: 'Prove', label: 'Portfolio', order: 2 }],
+  nav: [{ view: 'portfolio', group: 'Prove', label: 'Portfolio', order: 3 }],
   inputs: {
     pfNote(v, ds) { S.ws.portfolio.items[+ds.idx].note = v; save(); return false; },
     redactTerms(v) { S.ws.redaction.terms = v.split('\n').map((x) => x.trim()).filter(Boolean); save(); return false; },

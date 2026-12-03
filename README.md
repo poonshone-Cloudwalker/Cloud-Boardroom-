@@ -17,7 +17,7 @@ It ships as **one offline HTML file** (`dist/cloud-boardroom.html`, about 370 KB
 | Decide | Decision Studio, Case library | Context, options, weighted criteria, trade-off simulator with "what would change the answer?", brownfield constraints, cross-role lenses, risk acceptance, assumptions, revisit trigger, rubric and Panel Verdict, outcome logging, history; 18 cases (6 per persona) and a 10-minute time-pressure mode |
 | Govern | ARB Simulator, Guardrails & control map | Four-persona panel (CISO, CFO, platform lead, app owner) with 32 static objection cards (8 per persona), each carrying the stakeholder's budget authority, fiscal timing, risk appetite, incentives and leverage; NIST CSF 2.0 + CIS Controls v8.1 control map with unknowns left empty; Guardrail Designer with 13 policy-as-code examples |
 | Build | Reference architectures | 5 enterprise-scale brownfield scenarios, seven-section answers, pack rubrics with a brownfield-fit item, model answers, pitfalls |
-| Prove | Executive comms arena, Portfolio | 12 prompts with exemplars and stakeholder context, scored on clarity, decision ask, risk framing, what was left out and adaptation to the stakeholder's leverage and timing; redacted portfolio export with a manifest |
+| Prove | Executive comms arena, Platform value, Portfolio | 12 prompts with exemplars and stakeholder context, scored on clarity, decision ask, risk framing, what was left out and adaptation to the stakeholder's leverage and timing; redacted portfolio export with a manifest |
 | Data | Settings & data | Workspace export/import with migration, seven daily backups, content-pack import with dry run, theme, optional AI, redaction terms |
 
 ## The revisit-and-outcome loop
@@ -46,7 +46,7 @@ A decision enters the **Re-decision Queue** when its trigger fires, an assumptio
 | Framework mappings left empty when unknown | Control map rows ship `verified: false`, coverage and evidence `null`; rows with no defensible candidate stay empty |
 | Work within legacy, contractual, M&A and skills realities | Brownfield constraints on every case and architecture; the Brownfield fit dimension caps the score when a call breaks a fixed constraint without a plan to challenge it |
 | Adapt to the stakeholder's leverage and timing | `stakeholderContext` on every objection card and comms prompt; a scored dimension in both |
-| Quantify platform friction and governance default value | **Not in v1** — see Roadmap |
+| Quantify platform friction and governance default value | **Platform value**: per-period friction and governance metrics (measured, sampled or estimate, with source; blank is unknown), change only between real baselines, counts from your own record, and a structured narrative that must say what got harder and what it does not claim |
 
 | Should not do | How it is avoided |
 |---|---|
@@ -54,6 +54,17 @@ A decision enters the **Re-decision Queue** when its trigger fires, an assumptio
 | "Just write an ADR" | Structured fields, required lenses, weighted scoring, outcomes |
 | Exceptions granted once and forgotten | Expiry, owner, compensating controls, forced renewal |
 | Filling checkboxes to make coverage look good | Coverage summary counts only rows you set; "needs verification" until you verify |
+
+## Platform value
+
+**Prove → Platform value** turns platform work into a report an executive can trust, instead of uptime and deploy counts.
+
+- **Friction:** new service to first production deploy, hand-offs per routine change, wait for environment or access, golden-path adoption, guardrail exception requests, developer-reported friction.
+- **Value of governance defaults:** violations stopped by preventive defaults, misconfigurations fixed automatically, resources compliant at creation, time to remediate high-severity findings, audit evidence hours saved.
+- Each metric records whether it is **measured, sampled or an estimate**, and its source. Blank is **unknown**, never zero. Change against the previous period is shown only when both values are measured or sampled.
+- Counts from your own record in the period: calls recorded, outcomes logged, re-decisions, risk acceptances active, expired and renewed, guardrails designed.
+- A **structured narrative**: headline, what got easier, what got harder, what the defaults prevented, what it cost, what changes next, and what you are not claiming. The narrative check flags a missing "harder" section, metrics that got worse without explanation, missing basis or source, and stories that read as uptime reports.
+- **Export** a redacted one-pager with an automatic data-quality footnote, or add the period to your Portfolio.
 
 ## Content review and sign-off
 
@@ -77,7 +88,7 @@ Requirements: Node 18+.
 npm install                       # installs Playwright (dev only)
 npx playwright install chromium   # once
 node build.js                     # writes dist/cloud-boardroom.html, dist/index.html, dist/packs/core-pack.json
-node tests/run.js                 # builds, then runs all Playwright tests (41)
+node tests/run.js                 # builds, then runs all Playwright tests (42)
 node tests/run.js pack            # run tests whose name contains "pack"
 npm run check:fresh               # fails if the committed build differs from a fresh one (CI runs this)
 ```
@@ -186,7 +197,6 @@ Because the app is local-only, every visitor gets their own private workspace in
 
 ## Roadmap (not in v1)
 
-- **Platform friction and governance default value**: structured narratives that quantify friction (lead time to first deploy, tickets per change, exception rate) and the value of governance defaults (incidents avoided, audit hours saved), instead of uptime and deploy counts alone.
 - Strategy console with diff view, Placement lab, Risk & compliance register beyond one framework pair, CISO dashboard, Standards library.
 - Reliability & scale lab, Cost governance lab, Platform-as-product studio, Org & operating model designer, Influence & negotiation drills.
 

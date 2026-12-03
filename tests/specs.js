@@ -696,7 +696,7 @@ module.exports = {
     await page.click('button:has-text("Add to Portfolio")');
     await check('decision');
     const L = await S(page, () => { const l = window.CloudBoardroom.S.lib; return { c: l.decisions.map((x) => x.id), a: l.architectures.map((x) => x.id), m: l.artifacts.map((x) => x.id) }; });
-    for (const h of ['#/command', '#/studio', '#/log', '#/cases', '#/archs', '#/comms', '#/controls', '#/controls?tab=library', '#/controls?tab=designer', '#/portfolio', '#/settings', '#/arb', '#/review']) { await go(page, h); await check(h); }
+    for (const h of ['#/command', '#/studio', '#/log', '#/cases', '#/archs', '#/comms', '#/controls', '#/controls?tab=library', '#/controls?tab=designer', '#/portfolio', '#/settings', '#/arb', '#/review', '#/value']) { await go(page, h); await check(h); }
     await go(page, '#/review'); await page.fill('#rv-name', 'N' + PWN); await page.locator('[data-testid="review-item"] summary').first().click();
     await page.locator('button:has-text("Sign off as reviewed")').first().click(); await page.fill('#rv-note', 'V' + PWN); await page.check('#rv-ack');
     await page.click('[data-action="signConfirm"]'); await check('content review sign-off');
@@ -709,6 +709,9 @@ module.exports = {
     for (let i = 0; i < 4; i++) await page.fill('#arb-r-' + i, 'P' + PWN);
     await page.click('button:has-text("Re-score")'); await check('arb session');
     await go(page, '#/portfolio'); await page.fill('#pf-terms', 'Q' + PWN); await go(page, '#/command'); await go(page, '#/portfolio'); await check('portfolio');
+    await go(page, '#/value'); await page.click('button:has-text("New period")'); await page.waitForSelector('#vp-label');
+    await page.fill('#vp-label', 'L' + PWN); await page.fill('#vs-friction-leadTimeFirstDeploy', 'S' + PWN); await page.fill('#vn-easier', 'E' + PWN); await page.fill('#vn-headline', 'H' + PWN);
+    await page.fill('#vm-friction-leadTimeFirstDeploy', '3'); await go(page, '#/value'); await check('platform value list'); await page.locator('[data-testid="value-card"] a').first().click(); await page.waitForSelector('#vp-label'); await check('platform value period');
     await go(page, '#/case?id=' + L.c[0]); await page.click('button:has-text("Decide under time pressure")');
     await page.locator('input[name="timed-opt"]').first().check(); await page.fill('#timed-assumptions', 'X' + PWN); await page.click('#timed-submit'); await check('time-pressure probes');
   },
@@ -813,7 +816,67 @@ module.exports = {
     assert.strictEqual(t.status, 1); assert.match(t.stderr, /checksum mismatch/);
   },
 
-  async 'theme: dark mode toggles and persists'({ page, url }) {
+  async 'platform value: unknown stays unknown, change needs real baselines, honest checks, footnoted export'({ page, url }) {
+    await open(page, url);
+    await createDecision(page, { triggerDate: '2099-01-01' });
+    const setPeriod = async (label, start, end) => {
+      await go(page, '#/value'); await page.click('button:has-text("New period")'); await page.waitForSelector('#vp-label');
+      await page.fill('#vp-label', label); await page.fill('#vp-start', start); await page.fill('#vp-end', end);
+    };
+    const metric = async (g, m, value, basis, source) => {
+      await page.fill('#vm-' + g + '-' + m, String(value));
+      if (basis) await page.selectOption('#vb-' + g + '-' + m, basis);
+      if (source) await page.fill('#vs-' + g + '-' + m, source);
+    };
+    await setPeriod('2026-Q1', '2026-01-01', '2026-03-31');
+    await metric('friction', 'leadTimeFirstDeploy', 20, 'measured', 'pipeline analytics');
+    await metric('friction', 'handoffsPerChange', 6, 'estimate', 'team guess');
+    await metric('friction', 'goldenPathAdoption', 50, 'measured', 'service catalogue');
+    assert.match(await page.textContent('[data-testid="change-leadTimeFirstDeploy"]'), /first period/);
+    assert.match(await page.textContent('[data-testid="change-accessWaitHours"]'), /unknown/);
+    assert.match(await page.textContent('[data-testid="value-checks"]'), /What got harder, or friction we added" is empty: a report that admits no friction will not be trusted/);
+    await setPeriod('2026-Q2', '2026-04-01', '2026-06-30');
+    await metric('friction', 'leadTimeFirstDeploy', 12, 'measured', 'pipeline analytics');
+    await metric('friction', 'handoffsPerChange', 3, 'estimate', 'team guess');
+    await metric('friction', 'goldenPathAdoption', 40, 'measured', 'service catalogue');
+    await metric('governance', 'violationsBlocked', 40, 'measured', '');
+    await metric('friction', 'accessWaitHours', 5, '', '');
+    assert.match(await page.textContent('[data-testid="change-leadTimeFirstDeploy"]'), /-8 days vs 2026-Q1/);
+    assert.strictEqual(await page.locator('[data-testid="change-leadTimeFirstDeploy"] .pill.ok').count(), 1, 'lower lead time is good');
+    assert.match(await page.textContent('[data-testid="change-handoffsPerChange"]'), /estimate[\s\S]*no comparable baseline/);
+    assert.strictEqual(await page.locator('[data-testid="change-goldenPathAdoption"] .pill.danger').count(), 1, 'lower adoption is worse');
+    assert.match(await page.textContent('[data-testid="change-compliantByDefault"]'), /unknown/);
+    let checks = await page.textContent('[data-testid="value-checks"]');
+    assert.match(checks, /Say whether these were measured, sampled or estimated: Wait for an environment or access/);
+    assert.match(checks, /Name the source for: Violations stopped by preventive defaults/);
+    assert.match(checks, /Got worse but not explained in "What got harder": New services on the golden path/);
+    // Fix the data, write the narrative.
+    await page.selectOption('#vb-friction-accessWaitHours', 'sampled'); await page.fill('#vs-friction-accessWaitHours', 'access ticket sample of 40');
+    await page.fill('#vs-governance-violationsBlocked', 'policy engine deny log');
+    const N = { headline: 'Golden paths cut new-service lead time from 20 to 12 days', easier: 'New services reach production in 12 days instead of 20 because environments and pipelines are self-service now.', harder: 'Golden-path adoption fell from 50 to 40 percent because two teams on an unsupported runtime opted out; they wait longer for reviews.', prevented: 'Preventive defaults stopped 40 violations, mostly public storage and unencrypted volumes, per the policy engine deny log for the quarter.', cost: 'Four platform engineers for the quarter and twelve approved exceptions, two of them still open.', next: 'Support the second runtime by August (owner: platform lead); publish adoption monthly (owner: product manager).', limits: 'Hand-offs per change is a team estimate; compliance-at-creation is unknown. Contact ops-lead@realcorp.example.net for the raw logs.' };
+    for (const [k, v] of Object.entries(N)) await page.fill('#vn-' + k, v);
+    await page.click('button:has-text("Re-check")');
+    checks = await page.textContent('[data-testid="value-checks"]');
+    assert.doesNotMatch(checks, /Got worse but not explained|admits no friction|Name the source|Say whether/);
+    assert.match(checks, /are estimates; they are labelled as such and never used to compute change/);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Export one-pager")')]);
+    const md = fs.readFileSync(await dl.path(), 'utf8');
+    assert.match(md, /# Platform value — 2026-Q2/);
+    assert.match(md, /\| New service to first production deploy \| 12 days \| -8 days vs 2026-Q1 \| pipeline analytics \|/);
+    assert.match(md, /\| Tickets or hand-offs per routine change \| 3 count \(estimate\) \| no comparable baseline \|/);
+    assert.match(md, /Unknown \(not measured, not estimated\): [^\n]*Resources compliant at creation/);
+    assert.match(md, /\[EMAIL\]/); assert.doesNotMatch(md, /realcorp/);
+    await page.click('button:has-text("Add to Portfolio")');
+    await go(page, '#/portfolio'); assert.match(await page.textContent('[data-testid="portfolio-table"]'), /Platform value: 2026-Q2/);
+    // A current-quarter period counts the call recorded today; an uptime-only story is flagged.
+    await go(page, '#/value'); await page.click('button:has-text("New period")'); await page.waitForSelector('#vp-label');
+    assert.match(await page.textContent('[data-testid="record-facts"]'), /Calls recorded1/);
+    await page.fill('#vn-headline', 'Uptime was 99.99% and deployment frequency doubled this quarter.');
+    await page.click('button:has-text("Re-check")');
+    assert.match(await page.textContent('[data-testid="value-checks"]'), /reads as an uptime and deploy-count report/);
+  },
+
+    async 'theme: dark mode toggles and persists'({ page, url }) {
     await open(page, url);
     await page.click('button[data-action="toggleTheme"]');
     assert.strictEqual(await page.getAttribute('html', 'data-theme'), 'dark');
