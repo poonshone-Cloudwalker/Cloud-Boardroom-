@@ -29,6 +29,7 @@
     "core/ai.js",
     "features/command.js",
     "features/decisions.js",
+    "features/sample.js",
     "features/cases.js",
     "features/arb.js",
     "features/controls.js",

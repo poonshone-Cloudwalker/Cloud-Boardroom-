@@ -160,6 +160,7 @@ function viewDecision(p) {
     '<div class="row" style="margin:.5rem 0 1rem">' + pill(STATUS_LABELS[d.status], STATUS_KIND[d.status]) +
       '<label class="inline">Persona <select id="dec-persona" data-input="decField" data-id="' + esc(id) + '" data-field="persona" style="width:auto">' + Object.entries(PERSONA_LABELS).map(([k, v]) => '<option value="' + k + '"' + (d.persona === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label>' +
       (src ? pill('From case: ' + src.title) + provenance(src, { verified: false, sources: false }) : '') + '</div>' +
+    (d.sample ? '<div class="verdict warn" data-testid="sample-banner"><strong>Sample call.</strong> Fictional, loaded to show the loop. The outcome draft below is filled in for you. <button type="button" data-action="removeSample">Remove the sample</button></div>' : '') +
     (reasons.length ? '<div class="card queue-item" role="region" aria-label="Re-decision reasons"><h2>In the Re-decision Queue</h2><ul>' + reasons.map((r) => '<li>' + esc(r.text) + '</li>').join('') + '</ul>' + queueButtons(d) + '</div>' : '') +
     (d.caseContext && caseContextHtml(d.caseContext) ? '<details class="card" open data-testid="from-case"><summary>From the case: cloud, accountability, evidence, who loses</summary>' + caseContextHtml(d.caseContext) + '</details>' : '') +
     section(1, 'Context', '<label for="dec-context">Problem, scope and constraints</label><textarea id="dec-context" class="tall" data-input="decField" data-id="' + esc(id) + '" data-field="context">' + esc(d.context) + '</textarea>') +
@@ -214,8 +215,9 @@ function viewDecision(p) {
       '<a class="btn" href="' + hrefFor('arb', { subject: 'decision:' + id }) + '">Present to the ARB Simulator</a>' +
       '<button type="button" data-action="addToPortfolio" data-kind="decision" data-ref="' + esc(id) + '">Add to Portfolio</button>' +
     '</div>' +
-    section(8, 'Rubric and Panel Verdict', '<p class="muted small">Dimension scores, not a pass mark. Estimates come from the structure of your write-up; set your own rating to override. A call that differs from any model answer can score well.</p>' +
-      '<div data-testid="rubric">' + rubricPanel(dims, 'decRubric', 'dr-' + id, id) + '</div><h3>Panel Verdict</h3><div data-testid="verdicts">' + verdictBlock(verdicts) + '</div>' +
+    section(8, 'Rubric and Panel Verdict', (rubricBlind(d) ? calibrationPanel(d, src) : '<p class="muted small">Dimension scores, not a pass mark. Estimates come from the structure of your write-up; set your own rating to override. A call that differs from any model answer can score well.</p>' +
+      calibrationResult(d, est) +
+      '<div data-testid="rubric">' + rubricPanel(dims, 'decRubric', 'dr-' + id, id) + '</div><h3>Panel Verdict</h3><div data-testid="verdicts">' + verdictBlock(verdicts) + '</div>') +
       '<div class="row" style="margin-top:.5rem"><button type="button" data-action="rescoreDecision" data-id="' + esc(id) + '">Re-score</button>' + (d.rubric.scoredAt ? '<span class="muted small">Last scored ' + esc(fmtDate(d.rubric.scoredAt)) + '</span>' : '') +
       (aiConfigured() ? '<button type="button" data-action="decAiReview" data-id="' + esc(id) + '">Ask AI reviewer</button>' : '<span class="muted small">Optional AI review is off. Add your own key in Settings & data.</span>') + '</div>' +
       aiBox(d.ai, aiHash, 'decAiMarkWrong', id), ' data-testid="rubric-section"') +
@@ -229,6 +231,38 @@ function viewDecision(p) {
       src ? '<p class="muted small">Record your call to compare it with one defensible answer for this case.</p>' : '') +
     (history ? '<details class="card"><summary>History (' + d.history.length + ')</summary><ul>' + history + '</ul></details>' : '') +
     '<div class="row" style="margin-top:1rem">' + (S.ui.confirmDelete === id ? '<button type="button" class="danger" data-action="deleteDecision" data-id="' + esc(id) + '">Confirm: delete this decision permanently</button><button type="button" data-action="cancelDelete">Cancel</button>' : '<button type="button" class="danger" data-action="askDelete" data-id="' + esc(id) + '">Delete decision</button>') + '</div>';
+}
+
+/* Score-first calibration: while a call is open and unrated, the user rates the write-up before the
+ * heuristic estimates and panel verdicts are shown, then sees where the two disagree. */
+function rubricBlind(d) {
+  const r = d.rubric || {};
+  return d.status === 'open' && r.revealed !== true && !Object.keys(r.overrides || {}).length;
+}
+function calibrationPanel(d, src) {
+  const self = (d.rubric || {}).self || {};
+  const rated = RUBRIC.filter((r) => self[r.id] !== undefined && self[r.id] !== '').length;
+  const rows = RUBRIC.map((r) => '<div class="dim"><div><strong>' + esc(r.label) + '</strong> <span class="muted small">· weight ' + r.weight + '</span><div class="hint">' + esc(r.hint) + '</div></div>' +
+    '<select id="self-' + esc(d.id) + '-' + esc(r.id) + '" data-input="selfScore" data-id="' + esc(d.id) + '" data-dim="' + esc(r.id) + '" aria-label="Your own rating for ' + esc(r.label) + '"><option value="">Rate it…</option>' +
+    RUBRIC_ANCHORS.map((a, i) => '<option value="' + i + '"' + (String(self[r.id]) === String(i) ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select></div>').join('');
+  const example = src && src.modelJustification ? '<details class="card" data-testid="worked-example"><summary>Worked example: the case\'s model answer</summary><p class="small muted">One defensible answer, not an answer key. Use it to calibrate what a 3 or 4 reads like on framing, trade-offs and the ask.</p><p>' + esc(src.modelJustification) + '</p></details>' : '';
+  return '<div data-testid="calibration"><p><strong>Rate your own write-up first.</strong> The heuristic estimates and panel verdicts stay hidden until you do, so you can see where your judgment and the structure of what you wrote disagree.</p>' + example + rows +
+    '<div class="row" style="margin-top:.5rem"><button type="button" class="primary" data-action="revealRubric" data-id="' + esc(d.id) + '"' + (rated < RUBRIC.length ? ' disabled' : '') + '>Reveal the estimates</button>' +
+    '<span class="muted small" data-testid="self-count">' + rated + ' of ' + RUBRIC.length + ' rated</span>' +
+    '<button type="button" data-action="revealRubric" data-id="' + esc(d.id) + '" data-skip="1">Skip and show the estimates</button></div></div>';
+}
+function calibrationResult(d, est) {
+  const self = (d.rubric || {}).self || {};
+  const base = dimensionScores(est, {});
+  const rows = base.filter((x) => self[x.id] !== undefined && self[x.id] !== '').map((x) => ({ x, you: num(self[x.id]), gap: num(self[x.id]) - x.score }));
+  if (!rows.length) return '';
+  const high = rows.filter((r) => r.gap >= 2).map((r) => r.x.label), low = rows.filter((r) => r.gap <= -2).map((r) => r.x.label);
+  const summary = high.length || low.length ? (high.length ? 'You rated yourself well above the estimate on ' + high.join(', ') + '. ' : '') + (low.length ? 'You rated yourself well below it on ' + low.join(', ') + '. ' : '') + 'A gap of two or more is worth a second read of that section: either the write-up doesn\'t show what you know, or the heuristic is missing something.'
+    : 'Your ratings and the estimates are within one point everywhere.';
+  return '<details class="card" open data-testid="calibration-result"><summary>Your ratings against the estimates</summary><div class="table-wrap"><table><thead><tr><th scope="col">Dimension</th><th scope="col">You</th><th scope="col">Estimate</th><th scope="col">Gap</th></tr></thead><tbody>' +
+    rows.map((r) => '<tr><th scope="row">' + esc(r.x.label) + '</th><td>' + r.you + '</td><td>' + r.x.score + '</td><td>' + (Math.abs(r.gap) >= 2 ? pill((r.gap > 0 ? '+' : '') + r.gap, 'warn') : esc((r.gap > 0 ? '+' : '') + r.gap)) + '</td></tr>').join('') + '</tbody></table></div>' +
+    '<p class="small" data-testid="calibration-summary">' + esc(summary) + ' Neither number is the truth; the estimate only reads structure.</p>' +
+    '<button type="button" data-action="adoptSelfScores" data-id="' + esc(d.id) + '">Use my ratings</button></details>';
 }
 
 function queueButtons(d) {
@@ -253,7 +287,7 @@ function viewLog() {
   const rows = list.map((d) => {
     const chosen = (d.options.find((o) => o.id === d.chosen) || {}).name || '—';
     const falseA = d.assumptions.filter((a) => a.status === 'false').length;
-    return '<tr><td><a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a><div class="small muted">' + esc(PERSONA_LABELS[d.persona]) + '</div></td><td>' + esc(fmtDate(d.decidedAt)) + '</td><td>' + esc(chosen) + '</td><td>' + pill(STATUS_LABELS[d.status], STATUS_KIND[d.status]) + '</td>' +
+    return '<tr><td><a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a>' + (d.sample ? ' ' + pill('Sample', 'warn') : '') + '<div class="small muted">' + esc(PERSONA_LABELS[d.persona]) + '</div></td><td>' + esc(fmtDate(d.decidedAt)) + '</td><td>' + esc(chosen) + '</td><td>' + pill(STATUS_LABELS[d.status], STATUS_KIND[d.status]) + '</td>' +
       '<td>' + esc(d.assumptions.length) + (falseA ? ' <span class="pill danger">' + falseA + ' false</span>' : '') + '</td><td>' + (d.outcomes.length ? '<details><summary>' + plural(d.outcomes.length, 'outcome') + '</summary>' + d.outcomes.map((o) => '<p class="small">' + esc(fmtDate(o.date) + ': ' + o.whatHappened) + '<br><span class="muted">Differently: </span>' + esc(o.wouldChange) + '</p>').join('') + '</details>' : '<span class="muted">none yet</span>') + '</td></tr>';
   }).join('');
   return pageHead('Outcome Log', 'Your decision-and-outcome record. The calls you made, what happened, and which assumptions broke.') +
@@ -343,6 +377,7 @@ registerFeature({
     lensField(v, ds) { const d = getDec(ds.id); d.lenses[ds.field] = v; touch(d); scheduleRubricRefresh(d.id); const g = document.querySelector('[data-testid="lens-gap"]'); if (g) { const m = missingLenses(d); g.textContent = m.length ? 'Not yet addressed: ' + m.join(', ') + '.' : 'All three lenses addressed.'; } return false; },
     raField(v, ds) { const d = getDec(ds.id); d.riskAcceptance[ds.field] = v; touch(d); return ds.field === 'enabled' || ds.field === 'expiry'; },
     renewField(v, ds) { S.ui.renew = S.ui.renew || {}; S.ui.renew[ds.id] = S.ui.renew[ds.id] || {}; S.ui.renew[ds.id][ds.field] = v; return false; },
+    selfScore(v, ds) { const d = getDec(ds.id); d.rubric.self = d.rubric.self || {}; if (v === '') delete d.rubric.self[ds.dim]; else d.rubric.self[ds.dim] = num(v); touch(d); return true; },
     decRubric(v, ds) { const d = getDec(ds.ref); d.rubric.overrides = d.rubric.overrides || {}; if (v === '') delete d.rubric.overrides[ds.dim]; else d.rubric.overrides[ds.dim] = num(v); touch(d); return true; },
     outcomeDraft(v, ds) { S.ui.outcome = S.ui.outcome || {}; S.ui.outcome[ds.id] = S.ui.outcome[ds.id] || {}; S.ui.outcome[ds.id][ds.field] = v; return ds.field === 'wrong'; },
   },
@@ -385,6 +420,8 @@ registerFeature({
     supersede(ds) { const d = getDec(ds.id); snapshotDecision(d, 'Superseded'); d.status = 'superseded'; touch(d); flash('Marked superseded. It stays in your Outcome Log.'); render(); },
     stillHolds(ds) { const d = getDec(ds.id); markStillHolds(d); touch(d); flash('Still holds. Next re-check ' + d.review.due + '.'); render(); },
     gotoOutcome(ds) { go('decision', { id: ds.id }); setTimeout(() => { const el = document.getElementById('oc-what-' + ds.id); if (el) { el.scrollIntoView(); el.focus(); } }, 0); },
+    revealRubric(ds) { const d = getDec(ds.id); d.rubric.revealed = true; d.rubric.revealedAt = new Date().toISOString(); touch(d); render(); const el = document.querySelector('[data-testid="rubric-section"]'); if (el) el.scrollIntoView(); },
+    adoptSelfScores(ds) { const d = getDec(ds.id); d.rubric.overrides = Object.assign({}, d.rubric.overrides || {}, d.rubric.self || {}); touch(d); flash('Your ratings now override the estimates.'); render(); },
     rescoreDecision(ds) { const d = getDec(ds.id); d.rubric.scoredAt = new Date().toISOString(); d.rubric.dims = dimensionScores(estimateDecision(d), d.rubric.overrides).map((x) => ({ id: x.id, score: x.score, source: x.source })); touch(d); flash('Re-scored.'); render(); },
     saveOutcome(ds) {
       const d = getDec(ds.id); const od = (S.ui.outcome || {})[ds.id] || {};

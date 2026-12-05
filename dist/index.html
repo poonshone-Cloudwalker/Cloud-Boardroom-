@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-t9XsBqDIn3kNW1Kr5u6CEOehKDw6TwSg7hlkUEfEGeQ='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nWlF6fb+/R2yw/QcvkFqQ+L0sKDudXFozGWjM1tkQXc='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="CLOUD BOARDROOM — decide better, defend it, learn from your own outcomes. Offline, local-only decision workspace for principal cloud architects, platform leaders and CISOs.">
 <meta name="color-scheme" content="light dark">
@@ -98,7 +98,7 @@ pre { background: var(--surface-2); padding: .75rem; border-radius: 8px; overflo
 .navlink:hover { background: var(--surface-2); }
 .navlink[aria-current="page"] { background: var(--surface-2); color: var(--primary); font-weight: 600; box-shadow: inset 3px 0 0 var(--primary-fill); }
 .count { font-size: .75rem; background: var(--danger); color: #fff; border-radius: 999px; padding: 0 8px; min-width: 22px; text-align: center; }
-main { padding: 1.25rem 1.5rem 6rem; max-width: 1100px; width: 100%; }
+main { padding: 1.25rem 1.5rem 6rem; max-width: 1100px; width: 100%; min-width: 0; }
 main:focus { outline: none; }
 .subnav { display: none; }
 .bottomnav { display: none; }
@@ -141,7 +141,7 @@ th { font-size: .85rem; color: var(--text-2); }
 .bar > span { display: block; height: 100%; background: var(--primary-fill); }
 .bar.ok > span { background: var(--cw-success); } .bar.warn > span { background: var(--warn-fill); } .bar.danger > span { background: var(--cw-danger); }
 .dim { display: grid; grid-template-columns: minmax(150px, 220px) 1fr auto; gap: .75rem; align-items: center; padding: .35rem 0; border-bottom: 1px dashed var(--border); }
-.dim select { width: auto; min-width: 90px; }
+.dim select { width: auto; min-width: 90px; max-width: 100%; }
 .verdict { border-left: 4px solid var(--border); padding: .5rem .75rem; margin: .5rem 0; background: var(--surface-2); border-radius: 0 8px 8px 0; }
 .verdict.ok { border-color: var(--cw-success); } .verdict.warn { border-color: var(--warn-fill); } .verdict.danger { border-color: var(--cw-danger); }
 .seal { color: var(--gold); font-weight: 700; }
@@ -1486,13 +1486,14 @@ function viewCommand() {
   const acceptances = all.filter((d) => d.riskAcceptance.enabled && d.riskAcceptance.status === 'active' && d.riskAcceptance.expiry && d.status !== 'open').sort((a, b) => a.riskAcceptance.expiry.localeCompare(b.riskAcceptance.expiry));
 
   const queueHtml = queue.length ? queue.map(({ d, reasons }) => '<article class="card queue-item" data-testid="queue-item"><h3><a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a></h3>' +
-    '<div class="row">' + pill(STATUS_LABELS[d.status], STATUS_KIND[d.status]) + pill(PERSONA_LABELS[d.persona]) + '<span class="muted small">Decided ' + esc(fmtDate(d.decidedAt)) + '</span></div>' +
+    '<div class="row">' + (d.sample ? pill('Sample', 'warn') : '') + pill(STATUS_LABELS[d.status], STATUS_KIND[d.status]) + pill(PERSONA_LABELS[d.persona]) + '<span class="muted small">Decided ' + esc(fmtDate(d.decidedAt)) + '</span></div>' +
     '<ul>' + reasons.map((r) => '<li>' + esc(r.text) + '</li>').join('') + '</ul>' + queueButtons(d) + '</article>').join('')
     : emptyState(all.some((d) => d.status !== 'open') ? 'Nothing to re-decide today. Your calls are holding.' : 'Record a call with a revisit trigger and it will come back here when the trigger fires.');
 
   const starters = S.lib.decisions.filter((c) => c.persona === 'strategy').slice(0, 3);
-  const welcome = all.length ? '' : '<section class="card"><h2>Start here</h2><p>CLOUD BOARDROOM is a decision record, not a quiz. Make a call, write down what it rests on, and set the trigger that would make you look again. When the trigger fires, the call comes back here.</p>' +
-    '<div class="row"><button type="button" class="primary" data-action="newDecision">New decision</button><a class="btn" href="' + hrefFor('cases') + '">Browse ' + S.lib.decisions.length + ' cases</a></div>' +
+  const welcome = all.length ? sampleGuide() : '<section class="card" data-testid="welcome"><h2>Start here</h2><p>You already make these decisions. CLOUD BOARDROOM is the tool that remembers them, scores them, and asks you to account for them later. It is a decision record that happens to have practice cases, not a quiz.</p>' +
+    '<p>Make a call, write down what it rests on, and set the trigger that would make you look again. When the trigger fires, the call comes back here and asks what happened. To see that before you record a call of your own, load the sample: its trigger fires today.</p>' +
+    '<div class="row"><button type="button" class="primary" data-action="loadSample">See the loop with a sample call</button><button type="button" data-action="newDecision">New decision</button><a class="btn" href="' + hrefFor('cases') + '">Browse ' + S.lib.decisions.length + ' practice cases</a></div>' +
     (starters.length ? '<h3>Strategy cases to start with</h3><ul>' + starters.map((c) => '<li><a href="' + hrefFor('case', { id: c.id }) + '">' + esc(c.title) + '</a></li>').join('') + '</ul>' : '') + '</section>';
 
   return pageHead('Command center', 'What needs a call, what needs a second look, and what your outcomes are teaching you.') + welcome +
@@ -1682,6 +1683,7 @@ function viewDecision(p) {
     '<div class="row" style="margin:.5rem 0 1rem">' + pill(STATUS_LABELS[d.status], STATUS_KIND[d.status]) +
       '<label class="inline">Persona <select id="dec-persona" data-input="decField" data-id="' + esc(id) + '" data-field="persona" style="width:auto">' + Object.entries(PERSONA_LABELS).map(([k, v]) => '<option value="' + k + '"' + (d.persona === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label>' +
       (src ? pill('From case: ' + src.title) + provenance(src, { verified: false, sources: false }) : '') + '</div>' +
+    (d.sample ? '<div class="verdict warn" data-testid="sample-banner"><strong>Sample call.</strong> Fictional, loaded to show the loop. The outcome draft below is filled in for you. <button type="button" data-action="removeSample">Remove the sample</button></div>' : '') +
     (reasons.length ? '<div class="card queue-item" role="region" aria-label="Re-decision reasons"><h2>In the Re-decision Queue</h2><ul>' + reasons.map((r) => '<li>' + esc(r.text) + '</li>').join('') + '</ul>' + queueButtons(d) + '</div>' : '') +
     (d.caseContext && caseContextHtml(d.caseContext) ? '<details class="card" open data-testid="from-case"><summary>From the case: cloud, accountability, evidence, who loses</summary>' + caseContextHtml(d.caseContext) + '</details>' : '') +
     section(1, 'Context', '<label for="dec-context">Problem, scope and constraints</label><textarea id="dec-context" class="tall" data-input="decField" data-id="' + esc(id) + '" data-field="context">' + esc(d.context) + '</textarea>') +
@@ -1736,8 +1738,9 @@ function viewDecision(p) {
       '<a class="btn" href="' + hrefFor('arb', { subject: 'decision:' + id }) + '">Present to the ARB Simulator</a>' +
       '<button type="button" data-action="addToPortfolio" data-kind="decision" data-ref="' + esc(id) + '">Add to Portfolio</button>' +
     '</div>' +
-    section(8, 'Rubric and Panel Verdict', '<p class="muted small">Dimension scores, not a pass mark. Estimates come from the structure of your write-up; set your own rating to override. A call that differs from any model answer can score well.</p>' +
-      '<div data-testid="rubric">' + rubricPanel(dims, 'decRubric', 'dr-' + id, id) + '</div><h3>Panel Verdict</h3><div data-testid="verdicts">' + verdictBlock(verdicts) + '</div>' +
+    section(8, 'Rubric and Panel Verdict', (rubricBlind(d) ? calibrationPanel(d, src) : '<p class="muted small">Dimension scores, not a pass mark. Estimates come from the structure of your write-up; set your own rating to override. A call that differs from any model answer can score well.</p>' +
+      calibrationResult(d, est) +
+      '<div data-testid="rubric">' + rubricPanel(dims, 'decRubric', 'dr-' + id, id) + '</div><h3>Panel Verdict</h3><div data-testid="verdicts">' + verdictBlock(verdicts) + '</div>') +
       '<div class="row" style="margin-top:.5rem"><button type="button" data-action="rescoreDecision" data-id="' + esc(id) + '">Re-score</button>' + (d.rubric.scoredAt ? '<span class="muted small">Last scored ' + esc(fmtDate(d.rubric.scoredAt)) + '</span>' : '') +
       (aiConfigured() ? '<button type="button" data-action="decAiReview" data-id="' + esc(id) + '">Ask AI reviewer</button>' : '<span class="muted small">Optional AI review is off. Add your own key in Settings & data.</span>') + '</div>' +
       aiBox(d.ai, aiHash, 'decAiMarkWrong', id), ' data-testid="rubric-section"') +
@@ -1751,6 +1754,38 @@ function viewDecision(p) {
       src ? '<p class="muted small">Record your call to compare it with one defensible answer for this case.</p>' : '') +
     (history ? '<details class="card"><summary>History (' + d.history.length + ')</summary><ul>' + history + '</ul></details>' : '') +
     '<div class="row" style="margin-top:1rem">' + (S.ui.confirmDelete === id ? '<button type="button" class="danger" data-action="deleteDecision" data-id="' + esc(id) + '">Confirm: delete this decision permanently</button><button type="button" data-action="cancelDelete">Cancel</button>' : '<button type="button" class="danger" data-action="askDelete" data-id="' + esc(id) + '">Delete decision</button>') + '</div>';
+}
+
+/* Score-first calibration: while a call is open and unrated, the user rates the write-up before the
+ * heuristic estimates and panel verdicts are shown, then sees where the two disagree. */
+function rubricBlind(d) {
+  const r = d.rubric || {};
+  return d.status === 'open' && r.revealed !== true && !Object.keys(r.overrides || {}).length;
+}
+function calibrationPanel(d, src) {
+  const self = (d.rubric || {}).self || {};
+  const rated = RUBRIC.filter((r) => self[r.id] !== undefined && self[r.id] !== '').length;
+  const rows = RUBRIC.map((r) => '<div class="dim"><div><strong>' + esc(r.label) + '</strong> <span class="muted small">· weight ' + r.weight + '</span><div class="hint">' + esc(r.hint) + '</div></div>' +
+    '<select id="self-' + esc(d.id) + '-' + esc(r.id) + '" data-input="selfScore" data-id="' + esc(d.id) + '" data-dim="' + esc(r.id) + '" aria-label="Your own rating for ' + esc(r.label) + '"><option value="">Rate it…</option>' +
+    RUBRIC_ANCHORS.map((a, i) => '<option value="' + i + '"' + (String(self[r.id]) === String(i) ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select></div>').join('');
+  const example = src && src.modelJustification ? '<details class="card" data-testid="worked-example"><summary>Worked example: the case\'s model answer</summary><p class="small muted">One defensible answer, not an answer key. Use it to calibrate what a 3 or 4 reads like on framing, trade-offs and the ask.</p><p>' + esc(src.modelJustification) + '</p></details>' : '';
+  return '<div data-testid="calibration"><p><strong>Rate your own write-up first.</strong> The heuristic estimates and panel verdicts stay hidden until you do, so you can see where your judgment and the structure of what you wrote disagree.</p>' + example + rows +
+    '<div class="row" style="margin-top:.5rem"><button type="button" class="primary" data-action="revealRubric" data-id="' + esc(d.id) + '"' + (rated < RUBRIC.length ? ' disabled' : '') + '>Reveal the estimates</button>' +
+    '<span class="muted small" data-testid="self-count">' + rated + ' of ' + RUBRIC.length + ' rated</span>' +
+    '<button type="button" data-action="revealRubric" data-id="' + esc(d.id) + '" data-skip="1">Skip and show the estimates</button></div></div>';
+}
+function calibrationResult(d, est) {
+  const self = (d.rubric || {}).self || {};
+  const base = dimensionScores(est, {});
+  const rows = base.filter((x) => self[x.id] !== undefined && self[x.id] !== '').map((x) => ({ x, you: num(self[x.id]), gap: num(self[x.id]) - x.score }));
+  if (!rows.length) return '';
+  const high = rows.filter((r) => r.gap >= 2).map((r) => r.x.label), low = rows.filter((r) => r.gap <= -2).map((r) => r.x.label);
+  const summary = high.length || low.length ? (high.length ? 'You rated yourself well above the estimate on ' + high.join(', ') + '. ' : '') + (low.length ? 'You rated yourself well below it on ' + low.join(', ') + '. ' : '') + 'A gap of two or more is worth a second read of that section: either the write-up doesn\'t show what you know, or the heuristic is missing something.'
+    : 'Your ratings and the estimates are within one point everywhere.';
+  return '<details class="card" open data-testid="calibration-result"><summary>Your ratings against the estimates</summary><div class="table-wrap"><table><thead><tr><th scope="col">Dimension</th><th scope="col">You</th><th scope="col">Estimate</th><th scope="col">Gap</th></tr></thead><tbody>' +
+    rows.map((r) => '<tr><th scope="row">' + esc(r.x.label) + '</th><td>' + r.you + '</td><td>' + r.x.score + '</td><td>' + (Math.abs(r.gap) >= 2 ? pill((r.gap > 0 ? '+' : '') + r.gap, 'warn') : esc((r.gap > 0 ? '+' : '') + r.gap)) + '</td></tr>').join('') + '</tbody></table></div>' +
+    '<p class="small" data-testid="calibration-summary">' + esc(summary) + ' Neither number is the truth; the estimate only reads structure.</p>' +
+    '<button type="button" data-action="adoptSelfScores" data-id="' + esc(d.id) + '">Use my ratings</button></details>';
 }
 
 function queueButtons(d) {
@@ -1775,7 +1810,7 @@ function viewLog() {
   const rows = list.map((d) => {
     const chosen = (d.options.find((o) => o.id === d.chosen) || {}).name || '—';
     const falseA = d.assumptions.filter((a) => a.status === 'false').length;
-    return '<tr><td><a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a><div class="small muted">' + esc(PERSONA_LABELS[d.persona]) + '</div></td><td>' + esc(fmtDate(d.decidedAt)) + '</td><td>' + esc(chosen) + '</td><td>' + pill(STATUS_LABELS[d.status], STATUS_KIND[d.status]) + '</td>' +
+    return '<tr><td><a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a>' + (d.sample ? ' ' + pill('Sample', 'warn') : '') + '<div class="small muted">' + esc(PERSONA_LABELS[d.persona]) + '</div></td><td>' + esc(fmtDate(d.decidedAt)) + '</td><td>' + esc(chosen) + '</td><td>' + pill(STATUS_LABELS[d.status], STATUS_KIND[d.status]) + '</td>' +
       '<td>' + esc(d.assumptions.length) + (falseA ? ' <span class="pill danger">' + falseA + ' false</span>' : '') + '</td><td>' + (d.outcomes.length ? '<details><summary>' + plural(d.outcomes.length, 'outcome') + '</summary>' + d.outcomes.map((o) => '<p class="small">' + esc(fmtDate(o.date) + ': ' + o.whatHappened) + '<br><span class="muted">Differently: </span>' + esc(o.wouldChange) + '</p>').join('') + '</details>' : '<span class="muted">none yet</span>') + '</td></tr>';
   }).join('');
   return pageHead('Outcome Log', 'Your decision-and-outcome record. The calls you made, what happened, and which assumptions broke.') +
@@ -1865,6 +1900,7 @@ registerFeature({
     lensField(v, ds) { const d = getDec(ds.id); d.lenses[ds.field] = v; touch(d); scheduleRubricRefresh(d.id); const g = document.querySelector('[data-testid="lens-gap"]'); if (g) { const m = missingLenses(d); g.textContent = m.length ? 'Not yet addressed: ' + m.join(', ') + '.' : 'All three lenses addressed.'; } return false; },
     raField(v, ds) { const d = getDec(ds.id); d.riskAcceptance[ds.field] = v; touch(d); return ds.field === 'enabled' || ds.field === 'expiry'; },
     renewField(v, ds) { S.ui.renew = S.ui.renew || {}; S.ui.renew[ds.id] = S.ui.renew[ds.id] || {}; S.ui.renew[ds.id][ds.field] = v; return false; },
+    selfScore(v, ds) { const d = getDec(ds.id); d.rubric.self = d.rubric.self || {}; if (v === '') delete d.rubric.self[ds.dim]; else d.rubric.self[ds.dim] = num(v); touch(d); return true; },
     decRubric(v, ds) { const d = getDec(ds.ref); d.rubric.overrides = d.rubric.overrides || {}; if (v === '') delete d.rubric.overrides[ds.dim]; else d.rubric.overrides[ds.dim] = num(v); touch(d); return true; },
     outcomeDraft(v, ds) { S.ui.outcome = S.ui.outcome || {}; S.ui.outcome[ds.id] = S.ui.outcome[ds.id] || {}; S.ui.outcome[ds.id][ds.field] = v; return ds.field === 'wrong'; },
   },
@@ -1907,6 +1943,8 @@ registerFeature({
     supersede(ds) { const d = getDec(ds.id); snapshotDecision(d, 'Superseded'); d.status = 'superseded'; touch(d); flash('Marked superseded. It stays in your Outcome Log.'); render(); },
     stillHolds(ds) { const d = getDec(ds.id); markStillHolds(d); touch(d); flash('Still holds. Next re-check ' + d.review.due + '.'); render(); },
     gotoOutcome(ds) { go('decision', { id: ds.id }); setTimeout(() => { const el = document.getElementById('oc-what-' + ds.id); if (el) { el.scrollIntoView(); el.focus(); } }, 0); },
+    revealRubric(ds) { const d = getDec(ds.id); d.rubric.revealed = true; d.rubric.revealedAt = new Date().toISOString(); touch(d); render(); const el = document.querySelector('[data-testid="rubric-section"]'); if (el) el.scrollIntoView(); },
+    adoptSelfScores(ds) { const d = getDec(ds.id); d.rubric.overrides = Object.assign({}, d.rubric.overrides || {}, d.rubric.self || {}); touch(d); flash('Your ratings now override the estimates.'); render(); },
     rescoreDecision(ds) { const d = getDec(ds.id); d.rubric.scoredAt = new Date().toISOString(); d.rubric.dims = dimensionScores(estimateDecision(d), d.rubric.overrides).map((x) => ({ id: x.id, score: x.score, source: x.source })); touch(d); flash('Re-scored.'); render(); },
     saveOutcome(ds) {
       const d = getDec(ds.id); const od = (S.ui.outcome || {})[ds.id] || {};
@@ -1967,6 +2005,95 @@ registerFeature({
   },
 });
 
+/* ---- features/sample.js ---- */
+/* Demonstration loop: one labelled sample decision, recorded "six months ago", whose revisit date is
+ * today. Loading it puts a call in the Re-decision Queue at once, with an outcome draft ready, so a new
+ * user sees the loop close before investing their own judgment. Removable in one tap. Fictional content. */
+const SAMPLE_ID = 'dec-sample-commitment';
+
+function sampleDecision() {
+  const today = todayISO();
+  const decided = addDays(today, -183);
+  return normalizeDecision({
+    id: SAMPLE_ID, sample: true, persona: 'strategy',
+    title: 'Sample: a three-year compute commitment for the shared platform',
+    context: 'A fictional mid-size insurer runs its shared application platform on one hyperscaler. Finance wants a three-year compute commitment to lower the run rate. Platform engineering knows two business units are evaluating partner-run services but neither has said it will leave. The commitment is cheaper per hour than on-demand and cannot be reduced once signed. Decide how much steady-state compute to commit, and for how long.',
+    options: [
+      { id: 'sopt-3y', name: 'Commit three years at today\'s steady state', notes: 'Largest saving; no way down for three years.', violates: [] },
+      { id: 'sopt-1y', name: 'Commit one year at 60% of steady state', notes: 'Smaller saving; re-sized every year.', violates: [] },
+      { id: 'sopt-defer', name: 'Defer: stay on demand for two quarters', notes: 'No saving; wait for the business units to decide.', violates: [] },
+    ],
+    criteria: [{ id: 'scr-save', name: 'Run-rate saving', weight: 40 }, { id: 'scr-strand', name: 'Low stranding risk', weight: 35 }, { id: 'scr-flex', name: 'Flexibility', weight: 25 }],
+    scores: { 'sopt-3y': { 'scr-save': 5, 'scr-strand': 2, 'scr-flex': 1 }, 'sopt-1y': { 'scr-save': 3, 'scr-strand': 4, 'scr-flex': 4 }, 'sopt-defer': { 'scr-save': 0, 'scr-strand': 5, 'scr-flex': 5 } },
+    chosen: 'sopt-3y',
+    rationale: 'Steady-state compute has been flat for six quarters and finance needs the saving this year. The business-unit moves are evaluations, not plans. What would change my mind: a dated commitment from either business unit to leave the shared platform.',
+    consequences: 'Run rate falls this year. If usage drops, the unused commitment shows up as waste in the monthly cost review and cannot be returned.',
+    reversibility: 'One-way for three years once signed. Exit cost is whatever share of the commitment goes unused.',
+    decisionAsk: 'CFO to approve the three-year commitment at the next finance committee; owner: head of cloud platform.',
+    assumptions: [
+      { id: 'sas-usage', text: 'Steady-state compute stays at or above 80% of today\'s level for the whole term', status: 'holding' },
+      { id: 'sas-bu', text: 'No business unit moves its workloads off the shared platform within 24 months', status: 'holding' },
+      { id: 'sas-fin', text: 'Finance treats the commitment as a fixed cost line, not a saving to be re-earned each quarter', status: 'holding' },
+    ],
+    lenses: {
+      security: 'No change to the control surface; the commitment is commercial and does not move workloads or change who can reach them.',
+      finance: 'Lowers this year\'s run rate, but any drop in usage becomes unrecoverable waste for the rest of the three-year term.',
+      architecture: 'Locks the platform to one provider\'s instance families for three years and makes any re-platforming more expensive to justify.',
+    },
+    revisitTrigger: { type: 'date', date: today },
+    status: 'decided', decidedAt: decided + 'T09:00:00.000Z', createdAt: decided + 'T08:30:00.000Z',
+    history: [{ at: decided + 'T09:00:00.000Z', type: 'decided', note: 'Call recorded: Commit three years at today\'s steady state. Revisit on ' + today + '.' }],
+    tags: ['sample'],
+  });
+}
+
+const SAMPLE_OUTCOME = {
+  what: 'Two quarters in, one business unit moved its claims workloads to a partner-run service. Steady-state compute fell to about two thirds of the committed level, and the unused commitment now shows as waste in every monthly cost review.',
+  wrong: 'sas-bu',
+  diff: 'Commit for one year at a lower level, or tie a larger commitment to a dated confirmation from each business unit that it is staying.',
+};
+
+function sampleLoaded() { return decisions().some((d) => d.sample); }
+function seedSampleDraft() {
+  const d = decisions().find((x) => x.id === SAMPLE_ID);
+  if (!d || d.outcomes.length) return;
+  S.ui.outcome = S.ui.outcome || {};
+  if (!S.ui.outcome[SAMPLE_ID]) S.ui.outcome[SAMPLE_ID] = Object.assign({}, SAMPLE_OUTCOME);
+}
+
+/* The walkthrough card shown on the Command center while the sample is loaded. */
+function sampleGuide() {
+  const d = decisions().find((x) => x.id === SAMPLE_ID);
+  if (!d) return '';
+  const inQueue = openReasons(d).length > 0;
+  const step = d.outcomes.length ? (inQueue ? 3 : 4) : 2;
+  const li = (n, text) => '<li' + (n < step ? ' class="muted"' : n === step ? ' aria-current="step"' : '') + '>' + (n < step ? '✓ ' : '') + text + '</li>';
+  return '<section class="card" data-testid="sample-guide"><h2>' + pill('Sample', 'warn') + ' See the loop close</h2><ol>' +
+    li(1, 'Six months ago you recorded a call: three assumptions, and a date to look again.') +
+    li(2, 'That date is today, so the call is back in your Re-decision Queue. <a href="' + hrefFor('decision', { id: SAMPLE_ID }) + '#outcome-' + SAMPLE_ID + '" data-action="gotoOutcome" data-id="' + SAMPLE_ID + '">Open it and log the outcome</a>. The draft is filled in for you: notice which assumption it says broke.') +
+    li(3, 'Now decide what the call deserves: <strong>Still holds</strong>, <strong>Re-decide</strong> (it snapshots the old call first) or <strong>Supersede</strong>.') +
+    li(4, 'That is the whole loop. Your own calls work the same way: each comes back when its trigger fires and asks what you got wrong.') +
+    '</ol><div class="row"><button type="button" data-action="newDecision" class="primary">Record your own call</button><button type="button" data-action="removeSample">Remove the sample</button></div></section>';
+}
+
+registerFeature({
+  id: 'sample',
+  onBoot() { if (S.ws && S.ws.decisions) seedSampleDraft(); },
+  actions: {
+    loadSample() {
+      if (!sampleLoaded()) decisions().push(sampleDecision());
+      seedSampleDraft(); save();
+      flash('Sample loaded. It is in your Re-decision Queue because its revisit date is today.');
+      go('command');
+    },
+    removeSample() {
+      S.ws.decisions.items = decisions().filter((d) => !d.sample);
+      if (S.ui.outcome) delete S.ui.outcome[SAMPLE_ID];
+      save(); flash('Sample removed.'); go('command');
+    },
+  },
+});
+
 /* ---- features/cases.js ---- */
 /* Case library (pack decisions) and the 10-minute decision-under-time-pressure mode. */
 const CLOUD_LABELS = { aws: 'AWS', gcp: 'Google Cloud', azure: 'Azure', multi: 'Multi-cloud', hybrid: 'Hybrid' };
@@ -2003,7 +2130,7 @@ function viewCases() {
   const order = { strategy: 0, platform: 1, security: 2 };
   list.sort((a, b) => order[a.persona] - order[b.persona]);
   const started = new Set(decisions().map((d) => d.sourceCaseId));
-  return pageHead('Case library', S.lib.decisions.length + ' decision cases. Each has a model justification and a pre-mortem — one defensible answer, never an answer key.') +
+  return pageHead('Case library', S.lib.decisions.length + ' practice cases. Each has a model justification and a pre-mortem — one defensible answer, never an answer key. The organisations are fictional; the real content of this app is your own calls.') +
     '<div class="card"><div class="grid"><div><label for="cf-q">Search</label><input id="cf-q" type="search" data-input="caseFilter" data-field="q" value="' + esc(f.q || '') + '"></div>' +
     '<div><label for="cf-p">Persona</label><select id="cf-p" data-input="caseFilter" data-field="persona"><option value="">All</option>' + Object.entries(PERSONA_LABELS).map(([k, v]) => '<option value="' + k + '"' + (f.persona === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div><div><label class="filter-toggle" for="cf-v"><input id="cf-v" type="checkbox" data-input="caseFilter" data-field="verified"' + (f.verified ? ' checked' : '') + '> Reviewed only</label></div></div>' +
     '<p class="small muted" style="margin-top:.5rem" data-testid="case-count">' + plural(list.length, 'case') + ' shown</p></div>' +

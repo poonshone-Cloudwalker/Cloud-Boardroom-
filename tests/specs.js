@@ -24,7 +24,7 @@ async function open(page, url, hash) {
 }
 async function go(page, hash) { await page.evaluate((h) => { location.hash = h; }, hash); await page.waitForTimeout(60); }
 async function settle(page) { await page.evaluate(() => window.CloudBoardroom.settle()); }
-async function S(page, fn) { return page.evaluate(fn); }
+async function S(page, fn, arg) { return page.evaluate(fn, arg); }
 async function queueCount(page) { await go(page, '#/command'); return Number(await page.textContent('[data-testid="queue-count"]')); }
 
 /* Create a complete decision through the UI. Returns its id. */
@@ -253,6 +253,20 @@ module.exports = {
   async 'scoring: ten weighted dimensions, panel verdicts, no pass mark, call-independent'({ page, url }) {
     await open(page, url);
     const id = await createDecision(page, { record: false });
+    // Score first: while the call is open, estimates and verdicts stay hidden until the user rates all ten.
+    assert.strictEqual(await page.locator('[data-testid="rubric"]').count(), 0, 'estimates hidden before self-rating');
+    assert.strictEqual(await page.locator('[data-testid="verdicts"]').count(), 0, 'verdicts hidden before self-rating');
+    assert.ok(await page.locator('button:has-text("Reveal the estimates")').isDisabled());
+    const selves = page.locator('[data-input="selfScore"]');
+    assert.strictEqual(await selves.count(), 10);
+    for (let i = 0; i < 10; i++) await selves.nth(i).selectOption('4');
+    assert.match(await page.textContent('[data-testid="self-count"]'), /10 of 10/);
+    await page.click('button:has-text("Reveal the estimates")');
+    assert.match(await page.textContent('[data-testid="calibration-result"]'), /Problem framing[\s\S]*Decision ask/);
+    assert.match(await page.textContent('[data-testid="calibration-summary"]'), /Neither number is the truth/);
+    const self = await S(page, (i) => window.CloudBoardroom.S.ws.decisions.items.find((d) => d.id === i).rubric, id);
+    assert.strictEqual(Object.keys(self.self).length, 10);
+    assert.ok(!self.overrides || !Object.keys(self.overrides).length, 'self-ratings do not override until adopted');
     const weights = await page.$$eval('[data-testid="rubric"] .dim', (rows) => rows.length);
     assert.strictEqual(weights, 10);
     assert.strictEqual(await page.locator('[data-testid="verdicts"] .verdict').count(), 3);
@@ -267,6 +281,36 @@ module.exports = {
     assert.strictEqual(await page.textContent('[data-testid="rubric"]'), before, 'rubric must not depend on which option was chosen');
     await page.selectOption('#dr-' + id + '-framing', '1');
     assert.match(await page.textContent('[data-testid="verdicts"]'), /Priority review/);
+    await page.click('button:has-text("Use my ratings")');
+    const ov = await S(page, (i) => window.CloudBoardroom.S.ws.decisions.items.find((d) => d.id === i).rubric.overrides, id);
+    assert.strictEqual(ov.framing, 4, 'adopting copies self-ratings into overrides');
+  },
+
+  async 'demo loop: sample call fires today, outcome draft ready, loop closes, removable'({ page, url }) {
+    await open(page, url);
+    await page.click('button:has-text("See the loop with a sample call")');
+    await page.waitForSelector('[data-testid="sample-guide"]');
+    assert.strictEqual(await page.textContent('[data-testid="queue-count"]'), '1');
+    assert.match(await page.textContent('[data-testid="queue-item"]'), /Sample[\s\S]*Revisit date reached/);
+    await page.click('[data-testid="sample-guide"] a:has-text("Open it and log the outcome")');
+    await page.waitForSelector('[data-testid="sample-banner"]');
+    assert.match(await page.inputValue('#oc-what-dec-sample-commitment'), /claims workloads/);
+    assert.strictEqual(await page.inputValue('#oc-wrong-dec-sample-commitment'), 'sas-bu');
+    assert.ok(await page.locator('[data-testid="rubric"]').count() === 1, 'a recorded call shows its estimates');
+    await page.click('button[data-action="saveOutcome"]');
+    const d = await S(page, () => window.CloudBoardroom.S.ws.decisions.items.find((x) => x.sample));
+    assert.strictEqual(d.outcomes.length, 1);
+    assert.strictEqual(d.assumptions.find((a) => a.id === 'sas-bu').status, 'false');
+    await go(page, '#/command');
+    assert.match(await page.textContent('[data-testid="queue-item"]'), /Assumption no longer holds/);
+    await page.click('[data-testid="queue-item"] button:has-text("Re-decide")');
+    const after = await S(page, () => window.CloudBoardroom.S.ws.decisions.items.find((x) => x.sample));
+    assert.strictEqual(after.status, 'revisited');
+    assert.ok(after.history.some((h) => h.snapshot), 're-decide snapshots the old call');
+    await go(page, '#/command');
+    await page.click('button:has-text("Remove the sample")');
+    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.ws.decisions.items.length), 0);
+    await page.waitForSelector('[data-testid="welcome"]');
   },
 
   async 'AI is optional: off without key; redacted, labelled, stale on edit, markable wrong'({ page, url }) {
@@ -622,6 +666,8 @@ module.exports = {
     assert.strictEqual(await page.locator('[data-testid="case-bf"] li').count(), 3);
     await page.click('button:has-text("Work it in Decision Studio")');
     await page.waitForSelector('[data-testid="brownfield"]');
+    assert.ok(await page.locator('[data-testid="worked-example"]').count() === 1, 'a decision from a case offers its model answer as a worked example');
+    await page.click('button:has-text("Skip and show the estimates")');
     assert.strictEqual(await page.locator('[data-testid="bf-item"]').count(), 3);
     const d0 = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0]);
     const resp = 'The plan leaves this constraint untouched for its whole horizon and sequences the work around it explicitly.';

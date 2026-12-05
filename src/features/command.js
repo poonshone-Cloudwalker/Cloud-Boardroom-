@@ -12,13 +12,14 @@ function viewCommand() {
   const acceptances = all.filter((d) => d.riskAcceptance.enabled && d.riskAcceptance.status === 'active' && d.riskAcceptance.expiry && d.status !== 'open').sort((a, b) => a.riskAcceptance.expiry.localeCompare(b.riskAcceptance.expiry));
 
   const queueHtml = queue.length ? queue.map(({ d, reasons }) => '<article class="card queue-item" data-testid="queue-item"><h3><a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a></h3>' +
-    '<div class="row">' + pill(STATUS_LABELS[d.status], STATUS_KIND[d.status]) + pill(PERSONA_LABELS[d.persona]) + '<span class="muted small">Decided ' + esc(fmtDate(d.decidedAt)) + '</span></div>' +
+    '<div class="row">' + (d.sample ? pill('Sample', 'warn') : '') + pill(STATUS_LABELS[d.status], STATUS_KIND[d.status]) + pill(PERSONA_LABELS[d.persona]) + '<span class="muted small">Decided ' + esc(fmtDate(d.decidedAt)) + '</span></div>' +
     '<ul>' + reasons.map((r) => '<li>' + esc(r.text) + '</li>').join('') + '</ul>' + queueButtons(d) + '</article>').join('')
     : emptyState(all.some((d) => d.status !== 'open') ? 'Nothing to re-decide today. Your calls are holding.' : 'Record a call with a revisit trigger and it will come back here when the trigger fires.');
 
   const starters = S.lib.decisions.filter((c) => c.persona === 'strategy').slice(0, 3);
-  const welcome = all.length ? '' : '<section class="card"><h2>Start here</h2><p>CLOUD BOARDROOM is a decision record, not a quiz. Make a call, write down what it rests on, and set the trigger that would make you look again. When the trigger fires, the call comes back here.</p>' +
-    '<div class="row"><button type="button" class="primary" data-action="newDecision">New decision</button><a class="btn" href="' + hrefFor('cases') + '">Browse ' + S.lib.decisions.length + ' cases</a></div>' +
+  const welcome = all.length ? sampleGuide() : '<section class="card" data-testid="welcome"><h2>Start here</h2><p>You already make these decisions. CLOUD BOARDROOM is the tool that remembers them, scores them, and asks you to account for them later. It is a decision record that happens to have practice cases, not a quiz.</p>' +
+    '<p>Make a call, write down what it rests on, and set the trigger that would make you look again. When the trigger fires, the call comes back here and asks what happened. To see that before you record a call of your own, load the sample: its trigger fires today.</p>' +
+    '<div class="row"><button type="button" class="primary" data-action="loadSample">See the loop with a sample call</button><button type="button" data-action="newDecision">New decision</button><a class="btn" href="' + hrefFor('cases') + '">Browse ' + S.lib.decisions.length + ' practice cases</a></div>' +
     (starters.length ? '<h3>Strategy cases to start with</h3><ul>' + starters.map((c) => '<li><a href="' + hrefFor('case', { id: c.id }) + '">' + esc(c.title) + '</a></li>').join('') + '</ul>' : '') + '</section>';
 
   return pageHead('Command center', 'What needs a call, what needs a second look, and what your outcomes are teaching you.') + welcome +
