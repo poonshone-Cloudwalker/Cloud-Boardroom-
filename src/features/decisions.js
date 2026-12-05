@@ -207,7 +207,7 @@ function viewDecision(p) {
           '<div class="row" style="margin-top:.5rem"><button type="button" class="primary" data-action="renewAcceptance" data-id="' + esc(id) + '">Renew acceptance</button><button type="button" data-action="closeAcceptance" data-id="' + esc(id) + '">Close: risk remediated or no longer accepted</button></div></details>' : '') : ''), ' data-testid="risk-acceptance"') +
     section(6, 'Assumptions', '<p class="muted small">Every call rests on assumptions. Mark one "No longer true" and the decision returns to the Re-decision Queue.</p>' + (assumptions || emptyState('No assumptions stated yet.')) + '<button type="button" data-action="addAssumption" data-id="' + esc(id) + '">Add assumption</button>') +
     section(7, 'Revisit trigger', trig +
-      (function () { const co = d.options.find((o) => o.id === d.chosen); return co && co.deferTrigger ? String(html`<div class="verdict warn" data-testid="defer-hint">You chose to defer. Per the case, this becomes a decision again when: <strong>${co.deferTrigger}</strong> (window: ${co.deferWindowMonths || '?'} months). <button type="button" data-action="useDeferTrigger" data-id="${d.id}">Set the revisit date to the end of the window</button></div>`) : ''; })() + '<p class="small muted" style="margin-top:.5rem" data-testid="trigger-summary">' + esc(triggerSummary(t)) + '</p>') +
+      (function () { const co = d.options.find((o) => o.id === d.chosen); return co && co.deferTrigger ? String(html`<div class="verdict warn" data-testid="defer-hint">You chose to defer. Per the case, this becomes a decision again when: <strong>${co.deferTrigger}</strong> (window: ${co.deferWindowMonths || '?'} months). <button type="button" data-action="useDeferTrigger" data-id="${d.id}">Set the revisit date to the end of the window</button></div>`) : ''; })() + '<p class="small muted" style="margin-top:.5rem" data-testid="trigger-summary">' + esc(triggerSummary(t)) + '</p>' + (calendarEvents([d]).length ? '<button type="button" data-action="calendarOne" data-id="' + esc(d.id) + '">Add to my calendar</button>' : '')) +
     '<div class="row" style="margin-bottom:1rem">' +
       (d.status === 'open' ? '<button type="button" class="primary" data-action="markDecided" data-id="' + esc(id) + '">Record the call</button>' : '') +
       (d.status !== 'superseded' && d.status !== 'open' ? '<button type="button" data-action="redecide" data-id="' + esc(id) + '">Re-decide</button>' : '') +
@@ -215,7 +215,7 @@ function viewDecision(p) {
       '<a class="btn" href="' + hrefFor('arb', { subject: 'decision:' + id }) + '">Present to the ARB Simulator</a>' +
       '<button type="button" data-action="addToPortfolio" data-kind="decision" data-ref="' + esc(id) + '">Add to Portfolio</button>' +
     '</div>' +
-    section(8, 'Rubric and Panel Verdict', (rubricBlind(d) ? calibrationPanel(d, src) : '<p class="muted small">Dimension scores, not a pass mark. Estimates come from the structure of your write-up; set your own rating to override. A call that differs from any model answer can score well.</p>' +
+    section(8, 'Rigor checklist and Panel Verdict', (rubricBlind(d) ? calibrationPanel(d, src) : '<p class="small" data-testid="checklist-note"><strong>This checks the structure of your write-up, not whether the call is right.</strong> Each dimension has four plain checks; its estimate is how many pass. Only outcomes can tell you whether the call was good. Set your own rating to override any estimate. A call that differs from any model answer can score well.</p>' +
       calibrationResult(d, est) +
       '<div data-testid="rubric">' + rubricPanel(dims, 'decRubric', 'dr-' + id, id) + '</div><h3>Panel Verdict</h3><div data-testid="verdicts">' + verdictBlock(verdicts) + '</div>') +
       '<div class="row" style="margin-top:.5rem"><button type="button" data-action="rescoreDecision" data-id="' + esc(id) + '">Re-score</button>' + (d.rubric.scoredAt ? '<span class="muted small">Last scored ' + esc(fmtDate(d.rubric.scoredAt)) + '</span>' : '') +
@@ -246,7 +246,7 @@ function calibrationPanel(d, src) {
     '<select id="self-' + esc(d.id) + '-' + esc(r.id) + '" data-input="selfScore" data-id="' + esc(d.id) + '" data-dim="' + esc(r.id) + '" aria-label="Your own rating for ' + esc(r.label) + '"><option value="">Rate it…</option>' +
     RUBRIC_ANCHORS.map((a, i) => '<option value="' + i + '"' + (String(self[r.id]) === String(i) ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select></div>').join('');
   const example = src && src.modelJustification ? '<details class="card" data-testid="worked-example"><summary>Worked example: the case\'s model answer</summary><p class="small muted">One defensible answer, not an answer key. Use it to calibrate what a 3 or 4 reads like on framing, trade-offs and the ask.</p><p>' + esc(src.modelJustification) + '</p></details>' : '';
-  return '<div data-testid="calibration"><p><strong>Rate your own write-up first.</strong> The heuristic estimates and panel verdicts stay hidden until you do, so you can see where your judgment and the structure of what you wrote disagree.</p>' + example + rows +
+  return '<div data-testid="calibration"><p><strong>Rate your own write-up first.</strong> The checklist results and panel verdicts stay hidden until you do, so you can see where your judgment and the structure of what you wrote disagree.</p>' + example + rows +
     '<div class="row" style="margin-top:.5rem"><button type="button" class="primary" data-action="revealRubric" data-id="' + esc(d.id) + '"' + (rated < RUBRIC.length ? ' disabled' : '') + '>Reveal the estimates</button>' +
     '<span class="muted small" data-testid="self-count">' + rated + ' of ' + RUBRIC.length + ' rated</span>' +
     '<button type="button" data-action="revealRubric" data-id="' + esc(d.id) + '" data-skip="1">Skip and show the estimates</button></div></div>';
@@ -257,11 +257,11 @@ function calibrationResult(d, est) {
   const rows = base.filter((x) => self[x.id] !== undefined && self[x.id] !== '').map((x) => ({ x, you: num(self[x.id]), gap: num(self[x.id]) - x.score }));
   if (!rows.length) return '';
   const high = rows.filter((r) => r.gap >= 2).map((r) => r.x.label), low = rows.filter((r) => r.gap <= -2).map((r) => r.x.label);
-  const summary = high.length || low.length ? (high.length ? 'You rated yourself well above the estimate on ' + high.join(', ') + '. ' : '') + (low.length ? 'You rated yourself well below it on ' + low.join(', ') + '. ' : '') + 'A gap of two or more is worth a second read of that section: either the write-up doesn\'t show what you know, or the heuristic is missing something.'
+  const summary = high.length || low.length ? (high.length ? 'You rated yourself well above the estimate on ' + high.join(', ') + '. ' : '') + (low.length ? 'You rated yourself well below it on ' + low.join(', ') + '. ' : '') + 'A gap of two or more is worth a second read of that section: either the write-up doesn\'t show what you know, or the checklist is missing something.'
     : 'Your ratings and the estimates are within one point everywhere.';
   return '<details class="card" open data-testid="calibration-result"><summary>Your ratings against the estimates</summary><div class="table-wrap"><table><thead><tr><th scope="col">Dimension</th><th scope="col">You</th><th scope="col">Estimate</th><th scope="col">Gap</th></tr></thead><tbody>' +
     rows.map((r) => '<tr><th scope="row">' + esc(r.x.label) + '</th><td>' + r.you + '</td><td>' + r.x.score + '</td><td>' + (Math.abs(r.gap) >= 2 ? pill((r.gap > 0 ? '+' : '') + r.gap, 'warn') : esc((r.gap > 0 ? '+' : '') + r.gap)) + '</td></tr>').join('') + '</tbody></table></div>' +
-    '<p class="small" data-testid="calibration-summary">' + esc(summary) + ' Neither number is the truth; the estimate only reads structure.</p>' +
+    '<p class="small" data-testid="calibration-summary">' + esc(summary) + ' Neither number is the truth; the checklist only reads structure.</p>' +
     '<button type="button" data-action="adoptSelfScores" data-id="' + esc(d.id) + '">Use my ratings</button></details>';
 }
 

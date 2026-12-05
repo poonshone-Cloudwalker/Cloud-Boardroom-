@@ -286,6 +286,84 @@ module.exports = {
     assert.strictEqual(ov.framing, 4, 'adopting copies self-ratings into overrides');
   },
 
+  async 'encrypted backup: sealed with a passphrase, never stored, restores by import, rejects a wrong one'({ page, url }) {
+    await open(page, url);
+    await go(page, '#/settings');
+    await page.fill('#ai-key', 'sk-secret-never-export');
+    await createDecision(page, { title: 'Sealed decision about the payments cell', triggerDate: '2099-01-01' });
+    await go(page, '#/command');
+    assert.strictEqual(await page.locator('[data-testid="backup-nudge"]').count(), 1, 'nudges when there is a recorded call and no encrypted backup');
+    await go(page, '#/settings');
+    await page.fill('#vault-pass', 'short'); await page.fill('#vault-pass2', 'short');
+    await page.click('button:has-text("Download encrypted backup")');
+    assert.match(await page.textContent('.flash.error'), /at least 12/);
+    const pass = 'correct horse battery staple';
+    await page.fill('#vault-pass', pass); await page.fill('#vault-pass2', pass);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Download encrypted backup")')]);
+    const txt = fs.readFileSync(await dl.path(), 'utf8');
+    const env = JSON.parse(txt);
+    assert.strictEqual(env.format, 'cloud-boardroom-encrypted-backup');
+    assert.strictEqual(env.kdf.iterations, 600000);
+    assert.doesNotMatch(txt, /Sealed decision|payments cell|sk-secret/, 'nothing readable in the file');
+    const stored = JSON.stringify(await S(page, () => ({ device: window.CloudBoardroom.S.device, ui: window.CloudBoardroom.S.ui })));
+    assert.ok(!stored.includes(pass), 'passphrase is never kept in state');
+    await go(page, '#/command');
+    assert.strictEqual(await page.locator('[data-testid="backup-nudge"]').count(), 0);
+    // Restore into an empty workspace.
+    await S(page, () => { window.CloudBoardroom.S.ws.decisions.items = []; });
+    await go(page, '#/settings');
+    await page.setInputFiles('#ws-file', tmpFile('sealed.json', env));
+    await page.waitForSelector('[data-testid="vault-restore"]');
+    await page.fill('#vault-open-pass', 'wrong passphrase entirely');
+    await page.click('button:has-text("Decrypt and import")');
+    assert.match(await page.textContent('.flash.error'), /Wrong passphrase/);
+    await page.fill('#vault-open-pass', pass);
+    await page.click('button:has-text("Decrypt and import")');
+    await page.waitForSelector('.flash:has-text("decrypted and merged")');
+    const titles = await S(page, () => window.CloudBoardroom.S.ws.decisions.items.map((d) => d.title));
+    assert.deepStrictEqual(titles, ['Sealed decision about the payments cell']);
+  },
+
+  async 'calendar: revisit dates, re-checks and acceptance expiries export as an .ics with titles only'({ page, url }) {
+    await open(page, url);
+    await page.click('button:has-text("See the loop with a sample call")');
+    await page.waitForSelector('[data-testid="sample-guide"]');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Add all revisit dates to my calendar")')]);
+    const ics = fs.readFileSync(await dl.path(), 'utf8');
+    assert.match(ics, /^BEGIN:VCALENDAR\r\n/);
+    assert.match(ics, /BEGIN:VEVENT[\s\S]*DTSTART;VALUE=DATE:\d{8}[\s\S]*SUMMARY:Revisit: Sample: a three-year compute commitment/);
+    assert.match(ics, /BEGIN:VALARM/);
+    assert.doesNotMatch(ics, /fictional mid-size insurer|claims workloads/, 'no decision content beyond the title');
+    assert.ok(ics.split('\r\n').every((l) => l.length <= 75), 'lines are folded to the iCalendar limit');
+    const ev = await S(page, () => calendarEvents([{ id: 'x', title: 'Accept, risk', status: 'decided', revisitTrigger: { type: 'event', event: {} }, riskAcceptance: { enabled: true, status: 'active', expiry: addDays(todayISO(), 60), owner: 'CISO' } }]));
+    assert.deepStrictEqual(ev.map((e) => e.title), ['Risk acceptance due in 30 days: Accept, risk', 'Risk acceptance expires: Accept, risk']);
+    assert.match(await S(page, () => icsCalendar([{ key: 'k', date: '2027-01-05', title: 'A; B, C', note: 'x' }])), /SUMMARY:A\\; B\\, C/);
+  },
+
+  async 'rigor checklist: four visible checks per dimension; padding the text does not pass checks'({ page, url }) {
+    await open(page, url);
+    const r = await S(page, () => {
+      const base = normalizeDecision({ options: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], criteria: [] });
+      const padded = normalizeDecision(Object.assign(clone(base), { context: 'This is a very important strategic matter that deserves careful thought. '.repeat(30),
+        rationale: 'We think this is good. '.repeat(120), reversibility: 'It is what it is. '.repeat(30) }));
+      const real = normalizeDecision(Object.assign(clone(base), { context: 'We must serve EU customers from the EU because contracts require it; scope is the order service only, and the platform team is fixed for the year.' }));
+      const e = (d) => estimateDecision(d);
+      return { padded: e(padded).est, real: e(real).est, nChecks: Object.values(e(real).checks).map((l) => l.length) };
+    });
+    assert.ok(r.nChecks.every((n) => n === 4), 'four checks per dimension');
+    assert.ok(r.padded.framing <= 1, 'padded context passes at most the length check: ' + r.padded.framing);
+    assert.ok(r.padded.comms <= 2, 'a 600-word rationale is not rewarded: ' + r.padded.comms);
+    assert.ok(r.padded.reversibility <= 1);
+    assert.strictEqual(r.real.framing, 4);
+    const id = await createDecision(page, { record: false });
+    await page.click('button:has-text("Skip and show the estimates")');
+    assert.match(await page.textContent('[data-testid="checklist-note"]'), /not whether the call is right/);
+    const items = await page.locator('[data-testid="checks-ask"] li').allTextContents();
+    assert.strictEqual(items.length, 4);
+    assert.ok(items.every((t) => /^[✓✗]/.test(t.trim())));
+    assert.match(await page.textContent('[data-testid="rubric"]'), /Decision ask[\s\S]*Checklist: \d of 4 checks pass/);
+  },
+
   async 'demo loop: sample call fires today, outcome draft ready, loop closes, removable'({ page, url }) {
     await open(page, url);
     await page.click('button:has-text("See the loop with a sample call")');

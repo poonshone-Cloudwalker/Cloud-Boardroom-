@@ -17,6 +17,21 @@ FEATURES.find((f) => f.id === 'decisions').mergeImport = (cur, inc) => {
   return Object.assign({}, cur, { items: Array.from(byId.values()) });
 };
 
+/* Encrypted backup: download and restore. The passphrase lives only in the form field, never in state. */
+function encryptedBackupHtml() {
+  const last = S.device.lastEncryptedBackup;
+  const pend = S.ui.vaultPending;
+  if (!vaultAvailable()) return '<h3>Encrypted backup</h3><p class="small muted">This browser does not offer encryption on this page. Use Export workspace and keep the file somewhere safe.</p>';
+  return '<h3>Encrypted backup</h3><p class="small">One file you can keep in cloud storage or on a USB key. It is sealed with a passphrase (AES-256-GCM, PBKDF2) that this app never stores: lose the passphrase and the backup cannot be opened by anyone, including you.</p>' +
+    '<p class="small muted" data-testid="last-encrypted">' + (last ? 'Last encrypted backup from this device: ' + esc(fmtDate(last)) + '.' : 'No encrypted backup made from this device yet.') + '</p>' +
+    (pend ? '<div class="card" data-testid="vault-restore"><p><strong>Encrypted backup selected</strong> <span class="muted small">(made ' + esc(fmtDate(pend.createdAt)) + ')</span>. Enter its passphrase to decrypt and merge it into this workspace.</p>' +
+      '<label for="vault-open-pass">Passphrase</label><input type="password" id="vault-open-pass" autocomplete="off">' +
+      '<div class="row"><button type="button" class="primary" data-action="vaultOpen">Decrypt and import</button><button type="button" data-action="vaultCancel">Cancel</button></div></div>' : '') +
+    '<div class="grid"><div><label for="vault-pass">Passphrase <span class="hint">at least ' + VAULT_MIN_PASS + ' characters</span></label><input type="password" id="vault-pass" autocomplete="new-password"></div>' +
+    '<div><label for="vault-pass2">Repeat it</label><input type="password" id="vault-pass2" autocomplete="new-password"></div></div>' +
+    '<div class="row"><button type="button" data-action="vaultSeal">Download encrypted backup</button><span class="small muted">To restore, use Import workspace and pick the backup file.</span></div>';
+}
+
 function viewSettings() {
   const core = S.packStatus.core || {};
   const bundled = S.bundledPacks || [];
@@ -30,7 +45,8 @@ function viewSettings() {
 
     '<section class="card"><h2>Workspace</h2><p class="small muted">Your decisions, outcomes, attempts and settings for redaction. The AI key is never included.</p>' +
       '<div class="row"><button type="button" data-action="exportWs">Export workspace</button><label class="btn" for="ws-file">Import workspace…</label><input type="file" id="ws-file" accept="application/json,.json" data-input="wsFile" class="sr-only"></div>' +
-      '<h3>Daily backups (last ' + MAX_BACKUPS + ')</h3>' + (backups.length ? '<ul data-testid="backups">' + backups.slice().reverse().map((b) => '<li>' + esc(b.day) + ' · ' + plural(b.decisions, 'decision') + ' <button type="button" data-action="restoreBackup" data-day="' + esc(b.day) + '">Restore</button></li>').join('') + '</ul>' : '<p class="muted small">No backups yet. One is kept per day, automatically.</p>') + '</section>' +
+      encryptedBackupHtml() +
+      '<h3>Daily backups (last ' + MAX_BACKUPS + ')</h3><p class="small muted">These live in this browser. Clearing site data removes them, so keep an encrypted backup somewhere else too.</p>' + (backups.length ? '<ul data-testid="backups">' + backups.slice().reverse().map((b) => '<li>' + esc(b.day) + ' · ' + plural(b.decisions, 'decision') + ' <button type="button" data-action="restoreBackup" data-day="' + esc(b.day) + '">Restore</button></li>').join('') + '</ul>' : '<p class="muted small">No backups yet. One is kept per day, automatically.</p>') + '</section>' +
 
     '<section class="card"><h2>Content updates</h2>' +
       '<p class="small" data-testid="core-pack">Core pack ' + esc(core.packVersion || '?') + ': ' + (core.ok ? pill('checksum verified', 'ok') : pill('not verified', 'danger')) + ' <span class="mono small">' + esc(String(core.checksum || '').slice(0, 16)) + '…</span></p>' +
@@ -84,12 +100,37 @@ registerFeature({
     wsFile(v, ds, el) {
       const f = el.files && el.files[0]; el.value = '';
       if (!f) return false;
-      readFileText(f).then((t) => { importWorkspace(JSON.parse(t)); save(); flash('Workspace imported and merged.'); render(); }).catch((e) => { flash('Import failed: ' + e.message, 'error'); render(); });
+      readFileText(f).then((t) => {
+        const obj = JSON.parse(t);
+        if (obj && obj.format === VAULT_FORMAT) { S.ui.vaultPending = obj; flash('Encrypted backup selected. Enter its passphrase below.'); render(); const el = document.getElementById('vault-open-pass'); if (el) el.focus(); return; }
+        importWorkspace(obj); save(); flash('Workspace imported and merged.'); render();
+      }).catch((e) => { flash('Import failed: ' + e.message, 'error'); render(); });
       return false;
     },
   },
   actions: {
     async exportWs() { await settle(); downloadFile('cloud-boardroom-workspace-' + todayISO() + '.json', JSON.stringify(workspaceExport(), null, 2)); flash('Workspace exported. Your AI key was not included.'); render(); },
+    async vaultSeal() {
+      const a = document.getElementById('vault-pass'), b = document.getElementById('vault-pass2');
+      const pass = a ? a.value : '';
+      if (pass !== (b ? b.value : '')) { flash('The two passphrases do not match.', 'error'); render(); return; }
+      try {
+        await settle();
+        const env = await sealJson(workspaceExport(), pass);
+        downloadFile('cloud-boardroom-encrypted-' + todayISO() + '.json', JSON.stringify(env));
+        S.device.lastEncryptedBackup = new Date().toISOString(); saveDevice();
+        flash('Encrypted backup downloaded. Store the passphrase separately: without it the file cannot be opened.');
+      } catch (e) { flash(e.message, 'error'); }
+      render();
+    },
+    async vaultOpen() {
+      const env = S.ui.vaultPending; const el = document.getElementById('vault-open-pass');
+      if (!env) return;
+      try { const obj = await openJson(env, el ? el.value : ''); importWorkspace(obj); save(); S.ui.vaultPending = null; flash('Encrypted backup decrypted and merged.'); }
+      catch (e) { flash(e.message, 'error'); }
+      render();
+    },
+    vaultCancel() { S.ui.vaultPending = null; render(); },
     async restoreBackup(ds) { await restoreBackup(ds.day); flash('Restored the backup from ' + ds.day + '.'); render(); },
     async mergePack() {
       const pv = S.ui.packPreview; if (!pv || !pv.validation.ok) return;

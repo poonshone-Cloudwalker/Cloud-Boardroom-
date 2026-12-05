@@ -22,12 +22,16 @@ function viewCommand() {
     '<div class="row"><button type="button" class="primary" data-action="loadSample">See the loop with a sample call</button><button type="button" data-action="newDecision">New decision</button><a class="btn" href="' + hrefFor('cases') + '">Browse ' + S.lib.decisions.length + ' practice cases</a></div>' +
     (starters.length ? '<h3>Strategy cases to start with</h3><ul>' + starters.map((c) => '<li><a href="' + hrefFor('case', { id: c.id }) + '">' + esc(c.title) + '</a></li>').join('') + '</ul>' : '') + '</section>';
 
-  return pageHead('Command center', 'What needs a call, what needs a second look, and what your outcomes are teaching you.') + welcome +
+  const recorded = all.filter((d) => !d.sample && d.status !== 'open').length;
+  const lastSealed = S.device.lastEncryptedBackup;
+  const nudge = recorded && vaultAvailable() && (!lastSealed || daysBetween(String(lastSealed).slice(0, 10), today) > 30)
+    ? '<div class="verdict warn" data-testid="backup-nudge">' + (lastSealed ? 'Your last encrypted backup is over 30 days old.' : 'You have ' + plural(recorded, 'recorded call') + ' and no encrypted backup.') + ' Everything lives in this browser; clearing it would lose your record. <a href="' + hrefFor('settings') + '">Make an encrypted backup</a></div>' : '';
+  return pageHead('Command center', 'What needs a call, what needs a second look, and what your outcomes are teaching you.') + nudge + welcome +
     '<section aria-labelledby="q-h"><h2 id="q-h">Re-decision Queue <span class="pill ' + (queue.length ? 'danger' : '') + '" data-testid="queue-count">' + queue.length + '</span></h2>' + queueHtml + '</section>' +
     '<div class="grid" style="margin-top:1rem">' +
       '<section class="card"><h2>Open decisions awaiting a call</h2>' + (open.length ? '<ul>' + open.map((d) => '<li><a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a></li>').join('') + '</ul>' : '<p class="muted">None open.</p>') + '</section>' +
       '<section class="card"><h2>Triggers in the next 30 days</h2>' + (upcoming.length || recheck.length ? '<ul>' + upcoming.map((d) => '<li>' + esc(d.revisitTrigger.date) + ' · <a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a></li>').join('') +
-        recheck.map((d) => '<li>' + esc(d.review.due) + ' · re-check · <a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a></li>').join('') + '</ul>' : '<p class="muted">No date triggers coming up.</p>') + '</section>' +
+        recheck.map((d) => '<li>' + esc(d.review.due) + ' · re-check · <a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a></li>').join('') + '</ul>' : '<p class="muted">No date triggers coming up.</p>') + (calendarEvents(all).length ? '<button type="button" data-action="calendarAll">Add all revisit dates to my calendar</button>' : '') + '</section>' +
       '<section class="card" data-testid="acceptances"><h2>Risk acceptances</h2>' + (acceptances.length ? '<ul>' + acceptances.map((d) => { const left = daysBetween(today, d.riskAcceptance.expiry); return '<li><a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a> ' + pill(left < 0 ? 'expired' : left + ' days left', left < 0 ? 'danger' : left <= ACCEPTANCE_WARN_DAYS ? 'warn' : '') + '<div class="small muted">Owner: ' + esc(d.riskAcceptance.owner) + (d.riskAcceptance.renewals.length ? ' · renewed ' + d.riskAcceptance.renewals.length + '×' : '') + '</div></li>'; }).join('') + '</ul>' : '<p class="muted">No active risk acceptances.</p>') + '</section>' +
       '<section class="card"><h2>Recent outcomes</h2>' + (recent.length ? '<ul>' + recent.map(({ d, o }) => '<li><a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a><div class="small muted">' + esc(o.whatHappened.slice(0, 120)) + '</div></li>').join('') + '</ul>' : '<p class="muted">No outcomes logged yet. Outcomes are the most valuable thing you record here.</p>') + '<a href="' + hrefFor('log') + '">Open the Outcome Log</a></section>' +
     '</div>' +
@@ -41,6 +45,8 @@ registerFeature({
   actions: {
     aiPreviewSend() { const p = S.ui.aiPreview; S.ui.aiPreview = null; if (p) p.resolve(true); flash('Sending to the AI provider…'); render(); },
     aiPreviewCancel() { const p = S.ui.aiPreview; S.ui.aiPreview = null; if (p) p.resolve(false); render(); },
+    calendarAll() { downloadCalendar(decisions(), 'cloud-boardroom-revisits-' + todayISO() + '.ics'); },
+    calendarOne(ds) { downloadCalendar([getDec(ds.id)], 'cloud-boardroom-revisit-' + todayISO() + '.ics'); },
     skipToMain() { const m = document.getElementById('main'); if (m) m.focus(); },
     toggleTheme() { S.device.theme = S.device.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = S.device.theme; saveDevice(); render(); },
   },

@@ -6,6 +6,8 @@ You already make these decisions. CLOUD BOARDROOM is the tool that remembers the
 
 CLOUD BOARDROOM is a personal decision-and-artifact workspace for principal and distinguished cloud architects, heads of cloud and platform engineering, and CISOs. It is the operator in the CloudWalker family: CloudWalker walks you up the certification path; CLOUD BOARDROOM walks you through the decisions.
 
+**Trust model.** No network calls, no account, no telemetry; one auditable file. Your record never leaves the device unless you export it, and the encrypted backup is the safe way to keep a copy elsewhere. Calendar exports carry decision titles only.
+
 It ships as **one offline HTML file** (`dist/cloud-boardroom.html`, about 370 KB). No server, no account, no telemetry. Everything stays on your device in IndexedDB.
 
 - Open `dist/cloud-boardroom.html` in a browser, or use the GitHub Pages site once it is enabled (see [Hosting](#hosting-on-github-pages)).
@@ -15,12 +17,12 @@ It ships as **one offline HTML file** (`dist/cloud-boardroom.html`, about 370 KB
 
 | Area | Section | What you get |
 |---|---|---|
-| Command | Command center, Outcome Log | A removable sample call whose trigger fires on first use, so the loop is visible before you record your own; Re-decision Queue, open calls, upcoming triggers, active risk acceptances, recent outcomes; the browsable, filterable, exportable decision-and-outcome record |
-| Decide | Decision Studio, Case library | Context, options, weighted criteria, trade-off simulator with "what would change the answer?", brownfield constraints, cross-role lenses, risk acceptance, assumptions, revisit trigger, score-first calibration (rate your own write-up before the estimates and verdicts are shown, then see the gaps), rubric and Panel Verdict, outcome logging, history; 18 cases (6 per persona) and a 10-minute time-pressure mode |
+| Command | Command center, Outcome Log | A removable sample call whose trigger fires on first use, so the loop is visible before you record your own; Re-decision Queue, a backup reminder when you have recorded calls and no recent encrypted backup, a calendar export of every revisit date, open calls, upcoming triggers, active risk acceptances, recent outcomes; the browsable, filterable, exportable decision-and-outcome record |
+| Decide | Decision Studio, Case library | Context, options, weighted criteria, trade-off simulator with "what would change the answer?", brownfield constraints, cross-role lenses, risk acceptance, assumptions, revisit trigger with calendar (.ics) export, score-first calibration (rate your own write-up before the estimates and verdicts are shown, then see the gaps), rigor checklist (four visible checks per dimension, about structure, not whether the call was right) and Panel Verdict, outcome logging, history; 18 cases (6 per persona) and a 10-minute time-pressure mode |
 | Govern | ARB Simulator, Guardrails & control map | Four-persona panel (CISO, CFO, platform lead, app owner) with 32 static objection cards (8 per persona), each carrying the stakeholder's budget authority, fiscal timing, risk appetite, incentives and leverage; NIST CSF 2.0 + CIS Controls v8.1 control map with unknowns left empty; Guardrail Designer with 13 policy-as-code examples |
 | Build | Reference architectures | 5 enterprise-scale brownfield scenarios, seven-section answers, pack rubrics with a brownfield-fit item, model answers, pitfalls |
 | Prove | Executive comms arena, Platform value, Portfolio | 12 prompts with exemplars and stakeholder context, scored on clarity, decision ask, risk framing, what was left out and adaptation to the stakeholder's leverage and timing; redacted portfolio export with a manifest |
-| Data | Settings & data | Workspace export/import with migration, seven daily backups, content-pack import with dry run, theme, optional AI, redaction terms |
+| Data | Settings & data | Encrypted backup (AES-256-GCM, passphrase never stored) and restore, workspace export/import with migration, seven daily backups in the browser, content-pack import with dry run, theme, optional AI, redaction terms |
 
 ## The revisit-and-outcome loop
 

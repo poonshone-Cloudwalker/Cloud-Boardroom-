@@ -74,6 +74,7 @@ th { font-size: .85rem; color: var(--text-2); }
 .bar.ok > span { background: var(--cw-success); } .bar.warn > span { background: var(--warn-fill); } .bar.danger > span { background: var(--cw-danger); }
 .dim { display: grid; grid-template-columns: minmax(150px, 220px) 1fr auto; gap: .75rem; align-items: center; padding: .35rem 0; border-bottom: 1px dashed var(--border); }
 .dim select { width: auto; min-width: 90px; max-width: 100%; }
+.checks { list-style: none; padding: 0; margin: .3rem 0 0; } .checks li { margin: .1rem 0; } .checks li.ok span[aria-hidden] { color: var(--ok, #2e7d32); } .checks li.miss { color: var(--muted, #666); } .checks li.miss span[aria-hidden] { color: var(--danger); }
 .verdict { border-left: 4px solid var(--border); padding: .5rem .75rem; margin: .5rem 0; background: var(--surface-2); border-radius: 0 8px 8px 0; }
 .verdict.ok { border-color: var(--cw-success); } .verdict.warn { border-color: var(--warn-fill); } .verdict.danger { border-color: var(--cw-danger); }
 .seal { color: var(--gold); font-weight: 700; }

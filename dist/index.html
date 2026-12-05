@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nWlF6fb+/R2yw/QcvkFqQ+L0sKDudXFozGWjM1tkQXc='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6thiep7J43Ds2w1/g3K9jSel1tA8MdI8DqwPd1Sjajc='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="CLOUD BOARDROOM — decide better, defend it, learn from your own outcomes. Offline, local-only decision workspace for principal cloud architects, platform leaders and CISOs.">
 <meta name="color-scheme" content="light dark">
@@ -142,6 +142,7 @@ th { font-size: .85rem; color: var(--text-2); }
 .bar.ok > span { background: var(--cw-success); } .bar.warn > span { background: var(--warn-fill); } .bar.danger > span { background: var(--cw-danger); }
 .dim { display: grid; grid-template-columns: minmax(150px, 220px) 1fr auto; gap: .75rem; align-items: center; padding: .35rem 0; border-bottom: 1px dashed var(--border); }
 .dim select { width: auto; min-width: 90px; max-width: 100%; }
+.checks { list-style: none; padding: 0; margin: .3rem 0 0; } .checks li { margin: .1rem 0; } .checks li.ok span[aria-hidden] { color: var(--ok, #2e7d32); } .checks li.miss { color: var(--muted, #666); } .checks li.miss span[aria-hidden] { color: var(--danger); }
 .verdict { border-left: 4px solid var(--border); padding: .5rem .75rem; margin: .5rem 0; background: var(--surface-2); border-radius: 0 8px 8px 0; }
 .verdict.ok { border-color: var(--cw-success); } .verdict.warn { border-color: var(--warn-fill); } .verdict.danger { border-color: var(--cw-danger); }
 .seal { color: var(--gold); font-weight: 700; }
@@ -344,6 +345,43 @@ function reviewHash(item) {
 
 /* Node (build.js, tests, tools) loads this file with require(); in the browser bundle this is a no-op. */
 if (typeof module === 'object' && module && module.exports) module.exports = { canonical, sha256, reviewHash, REVIEW_FIELDS };
+
+/* ---- core/vault.js ---- */
+/* Encrypted backup: the workspace export, sealed with a passphrase the app never stores.
+ * PBKDF2-SHA-256 (600,000 iterations) derives an AES-256-GCM key; GCM's tag means a wrong passphrase
+ * or a changed byte fails loudly instead of restoring garbage. Runs offline with WebCrypto. */
+const VAULT_FORMAT = 'cloud-boardroom-encrypted-backup';
+const VAULT_ITERATIONS = 600000;
+const VAULT_MIN_PASS = 12;
+
+function vaultAvailable() { return !!(window.crypto && crypto.subtle && crypto.getRandomValues); }
+function b64(bytes) { let s = ''; const u = new Uint8Array(bytes); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+function unb64(str) { const s = atob(str); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+
+async function vaultKey(pass, salt, iterations) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+async function sealJson(obj, pass) {
+  if (!vaultAvailable()) throw new Error('This browser does not offer WebCrypto here, so it cannot encrypt. Use the plain export and store it somewhere safe.');
+  if (String(pass || '').length < VAULT_MIN_PASS) throw new Error('Use a passphrase of at least ' + VAULT_MIN_PASS + ' characters.');
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await vaultKey(pass, salt, VAULT_ITERATIONS);
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(obj)));
+  return { format: VAULT_FORMAT, version: 1, createdAt: new Date().toISOString(), appVersion: APP.version,
+    kdf: { name: 'PBKDF2', hash: 'SHA-256', iterations: VAULT_ITERATIONS, salt: b64(salt) }, cipher: { name: 'AES-GCM', iv: b64(iv) }, ciphertext: b64(ct) };
+}
+
+async function openJson(env, pass) {
+  if (!env || env.format !== VAULT_FORMAT) throw new Error('Not an encrypted CLOUD BOARDROOM backup.');
+  if (!vaultAvailable()) throw new Error('This browser does not offer WebCrypto here, so it cannot decrypt.');
+  try {
+    const key = await vaultKey(pass, unb64(env.kdf.salt), env.kdf.iterations);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(env.cipher.iv) }, key, unb64(env.ciphertext));
+    return JSON.parse(new TextDecoder().decode(pt));
+  } catch (e) { throw new Error('Wrong passphrase, or the file has been changed.'); }
+}
 
 /* ---- core/state.js ---- */
 /* The one state object. User work lives in S.ws (exported, backed up).
@@ -1219,6 +1257,52 @@ function snapshotDecision(d, note) {
   d.history.push({ at: new Date().toISOString(), type: 'snapshot', note: note || 'Re-decision started', snapshot: snap });
 }
 
+/* ---- core/ics.js ---- */
+/* Calendar invites for revisit triggers. The app is offline and cannot send reminders, so it hands
+ * the dates to the user's own calendar instead: date triggers, scheduled re-checks and risk-acceptance
+ * expiries become all-day events in one .ics file. Titles only, no decision content beyond the title. */
+function icsEscape(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+function icsFold(line) { const out = []; let s = line; while (s.length > 74) { out.push(s.slice(0, 74)); s = ' ' + s.slice(74); } out.push(s); return out.join('\r\n'); }
+
+/* Every dated thing that will bring a decision back, from today on. */
+function calendarEvents(list, today) {
+  today = today || todayISO();
+  const ev = [];
+  for (const d of list) {
+    if (d.status === 'open' || d.status === 'superseded') continue;
+    const t = d.revisitTrigger || {};
+    if (t.type === 'date' && t.date && t.date >= today) ev.push({ key: d.id + '-date-' + t.date, date: t.date, title: 'Revisit: ' + d.title, note: 'Revisit date for this call. Open CLOUD BOARDROOM: still holds, re-decide, or log the outcome.' });
+    if (d.review && d.review.due && d.review.due >= today) ev.push({ key: d.id + '-review-' + d.review.due, date: d.review.due, title: 'Re-check: ' + d.title, note: 'Scheduled re-check of this call in CLOUD BOARDROOM.' });
+    const ra = d.riskAcceptance || {};
+    if (ra.enabled && ra.status === 'active' && ra.expiry && ra.expiry >= today) {
+      ev.push({ key: d.id + '-ra-' + ra.expiry, date: ra.expiry, title: 'Risk acceptance expires: ' + d.title, note: 'Renew with fresh justification or close it. Owner: ' + (ra.owner || 'unassigned') + '.' });
+      const warn = addDays(ra.expiry, -ACCEPTANCE_WARN_DAYS);
+      if (warn >= today) ev.push({ key: d.id + '-ra-warn-' + ra.expiry, date: warn, title: 'Risk acceptance due in ' + ACCEPTANCE_WARN_DAYS + ' days: ' + d.title, note: 'Start the renewal or closure now.' });
+    }
+  }
+  return ev.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function icsCalendar(events) {
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CLOUD BOARDROOM//Revisit triggers//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+  for (const e of events) {
+    const day = e.date.replace(/-/g, ''), next = addDays(e.date, 1).replace(/-/g, '');
+    lines.push('BEGIN:VEVENT', 'UID:' + icsEscape(e.key) + '@cloud-boardroom.local', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + day, 'DTEND;VALUE=DATE:' + next,
+      icsFold('SUMMARY:' + icsEscape(e.title)), icsFold('DESCRIPTION:' + icsEscape(e.note)), 'TRANSP:TRANSPARENT',
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT9H', icsFold('DESCRIPTION:' + icsEscape(e.title)), 'END:VALARM', 'END:VEVENT');
+  }
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n') + '\r\n';
+}
+
+function downloadCalendar(list, name) {
+  const ev = calendarEvents(list);
+  if (!ev.length) { flash('No upcoming dates to add. Metric and event triggers have no date; set a date trigger or a re-check to get one.', 'error'); render(); return; }
+  downloadFile(name, icsCalendar(ev), 'text/calendar');
+  flash('Calendar file with ' + plural(ev.length, 'date') + ' downloaded. Open it to add the reminders to your calendar. Only decision titles are included.'); render();
+}
+
 /* ---- core/scoring.js ---- */
 /* Scoring model. Rubric dimensions with weights summing to 100; output is dimension scores plus
  * panel verdicts, never a single pass mark. Offline estimates are heuristics from structure and are
@@ -1328,40 +1412,61 @@ function whatWouldChange(d) {
 }
 
 /* Offline estimates for a decision, 0–4 per dimension, with the signal that produced each. */
-function estimateDecision(d) {
+/* Rigor checklist for a decision: four plain checks per dimension, and the estimate is the number that
+ * pass (0-4). It checks the structure of the write-up, not whether the call is right; only outcomes can
+ * say that. Every check is shown to the user, so nothing is a hidden verdict. Length alone never passes
+ * a check except where the check is about length (a rationale short enough to read in one pass). */
+const MITIGATION_RE = /\b(mitigat|control|compensat|monitor|runbook|rollback|guardrail|isolat|least privilege|segment|encrypt)/i;
+const EXPOSURE_RE = /\b(risk|exposure|threat|breach|blast radius|compliance|audit|regulat|vulnerab|failure|outage)/i;
+const RUNCOST_RE = /\b(cost|spend|run rate|budget|licen[cs]e|unit econom|finops|egress|commit)/i;
+const OPERATE_RE = /\b(on-?call|operat|toil|headcount|owner|team|support|maintain)/i;
+function decisionChecks(d) {
   const L = d.lenses || {};
-  const text = [d.context, d.rationale, d.consequences, d.reversibility, L.security, L.finance, L.architecture].join(' ');
-  const est = {}, why = {};
-  const ctxLen = String(d.context || '').length;
-  est.framing = ctxLen === 0 ? 0 : ctxLen < 120 ? 1 : ctxLen < 300 ? 2 : (/constraint|scope|must|cannot|because/i.test(d.context) ? 4 : 3);
-  why.framing = ctxLen + ' characters of context';
-  const nA = (d.assumptions || []).filter((a) => a.text.trim()).length;
+  const ctx = String(d.context || ''), rat = String(d.rationale || ''), cons = String(d.consequences || ''), rv = String(d.reversibility || ''), ask = String(d.decisionAsk || '');
+  const as = (d.assumptions || []).filter((a) => String(a.text || '').trim());
+  const nO = (d.options || []).length, nC = (d.criteria || []).length, ws = weightSum(d);
+  const rw = words(rat);
   const trig = d.revisitTrigger || {};
-  const hasTrigger = (trig.type === 'date' && trig.date) || (trig.type === 'metric' && trig.metric.name && trig.metric.threshold !== '') || (trig.type === 'event' && trig.event.desc);
-  est.assumptions = Math.min(4, Math.min(3, nA) + (hasTrigger && nA ? 1 : 0));
-  why.assumptions = plural(nA, 'assumption') + (hasTrigger ? ', revisit trigger set' : ', no revisit trigger');
-  const nO = (d.options || []).length;
-  const hasDefer = (d.options || []).some((o) => KW.defer.test(o.name + ' ' + (o.notes || '')));
-  est.options = Math.min(4, (nO >= 3 ? 3 : nO) + (hasDefer && nO >= 3 ? 1 : 0));
-  why.options = plural(nO, 'option') + (hasDefer ? ' including a do-nothing/defer option' : '');
-  const ws = weightSum(d), nC = (d.criteria || []).length;
-  est.tradeoffs = (nC >= 3 && ws === 100 && allScored(d) ? 3 : nC >= 2 && ws === 100 ? 2 : nC ? 1 : 0) + (KW.change.test(d.rationale || '') ? 1 : 0);
-  est.tradeoffs = Math.min(4, est.tradeoffs);
-  why.tradeoffs = plural(nC, 'criterion').replace('criterions', 'criteria') + ', weights sum ' + ws + (allScored(d) ? ', all options scored' : ', scoring incomplete');
-  const rk = countKw(KW.risk, text); est.risk = rk === 0 ? 0 : rk < 2 ? 1 : rk < 4 ? 2 : rk < 7 ? 3 : 4; why.risk = rk + ' risk/compliance references';
-  const ck = countKw(KW.cost, text); est.cost = ck === 0 ? 0 : ck < 2 ? 1 : ck < 4 ? 2 : ck < 7 ? 3 : 4; why.cost = ck + ' cost/operability references';
-  const rv = String(d.reversibility || '');
-  est.reversibility = !rv ? 0 : rv.length < 40 ? 1 : /one-way|two-way|exit|rollback|lock-?in|point of no return/i.test(rv) ? (rv.length > 140 ? 4 : 3) : 2;
-  why.reversibility = rv ? rv.length + ' characters on reversibility' : 'reversibility not stated';
-  const rw = words(d.rationale);
-  est.comms = rw === 0 ? 0 : rw < 25 ? 1 : rw > 400 ? 2 : (d.chosen ? 3 : 2) + (rw <= 220 && d.decisionAsk ? 1 : 0);
-  est.comms = Math.min(4, est.comms);
-  why.comms = rw + ' words of rationale';
-  const ask = String(d.decisionAsk || '');
-  est.ask = !ask ? 0 : ask.length < 20 ? 1 : KW.ask.test(ask) ? (/\b(by|before)\b/i.test(ask) ? 4 : 3) : 2;
-  why.ask = ask ? 'ask stated' + (/\b(by|before)\b/i.test(ask) ? ' with a date' : '') : 'no decision ask';
-  const bf = brownfieldFit(d); est.brownfield = bf.score; why.brownfield = bf.why;
-  return { est, why };
+  const hasTrig = !!((trig.type === 'date' && trig.date) || (trig.type === 'metric' && trig.metric && trig.metric.name && trig.metric.threshold !== '') || (trig.type === 'event' && trig.event && trig.event.desc));
+  const bfList = (d.brownfield || []).filter((c) => String(c.statement || '').trim());
+  const bfAddr = bfList.filter((c) => words(c.response) >= 12).length;
+  const chosen = (d.options || []).find((o) => o.id === d.chosen);
+  const broken = chosen ? (chosen.violates || []).filter((id) => bfList.some((c) => c.id === id)) : [];
+  const C = (label, ok) => ({ label, ok: !!ok });
+  return {
+    framing: [C('States the problem in at least 25 words', words(ctx) >= 25), C('Names a constraint (must, cannot, budget, deadline…)', /\b(must|cannot|can't|constraint|limit|deadline|budget|fixed|frozen|contract)/i.test(ctx)),
+      C('Names the scope (only, in scope, excluding…)', /\b(scope|only|excluding|limited to|out of scope|in scope)\b/i.test(ctx)), C('Names who is affected', /\b(customer|user|team|staff|stakeholder|board|business unit|owner|partner|regulator)/i.test(ctx))],
+    assumptions: [C('At least one assumption (' + plural(as.length, 'assumption') + ' so far)', as.length >= 1), C('Three or more assumptions', as.length >= 3),
+      C('Each assumption is specific (six words or more)', as.length && as.every((a) => words(a.text) >= 6)), C('A revisit trigger is set', hasTrig)],
+    options: [C('At least two options', nO >= 2), C('Three or more options', nO >= 3), C('Includes do-nothing or defer', (d.options || []).some((o) => KW.defer.test(o.name + ' ' + (o.notes || '')))),
+      C('Every option has a note on what it means', nO && (d.options || []).every((o) => String(o.notes || o.summary || '').trim()))],
+    tradeoffs: [C('Three or more criteria', nC >= 3), C('Weights sum to 100 (now ' + ws + ')', ws === 100), C('Every option is scored', allScored(d)), C('The rationale says what would change the answer', KW.change.test(rat))],
+    brownfield: [C('At least one brownfield constraint stated', bfList.length >= 1), C('Half or more of the constraints have a response', bfList.length && bfAddr * 2 >= bfList.length),
+      C('Every constraint has a response', bfList.length && bfAddr === bfList.length), C('Your call breaks no constraint', chosen && bfList.length && !broken.length)],
+    risk: [C('Security lens addressed', words(L.security) >= LENS_MIN_WORDS_SCORING), C('Names an exposure (risk, breach, failure, audit…)', EXPOSURE_RE.test([L.security, cons, rat].join(' '))),
+      C('Names a mitigation or control', MITIGATION_RE.test([L.security, cons, rat].join(' '))), C('Consequences cover what could go wrong', EXPOSURE_RE.test(cons))],
+    cost: [C('Finance lens addressed', words(L.finance) >= LENS_MIN_WORDS_SCORING), C('Names run cost or commitment', RUNCOST_RE.test([L.finance, cons, rat].join(' '))),
+      C('Names who operates it', OPERATE_RE.test([L.finance, L.architecture, cons].join(' '))), C('Consequences cover cost or operability', RUNCOST_RE.test(cons) || OPERATE_RE.test(cons))],
+    reversibility: [C('Reversibility stated', words(rv) >= 5), C('Says one-way or two-way door', /\b(one-way|two-way|irreversible|reversible)\b/i.test(rv)),
+      C('Names an exit cost or rollback', /\b(exit|rollback|roll back|undo|unwind|back out|revert)/i.test(rv)), C('Names the point of no return', /\b(point of no return|once|after|until|becomes|lock-?in)\b/i.test(rv))],
+    comms: [C('A call is chosen', !!chosen), C('Rationale of at least 25 words', rw >= 25), C('Rationale short enough for one read (220 words or fewer)', rw > 0 && rw <= 220), C('Rationale says why (because, so that…)', /\b(because|so that|since|which means|in order to)\b/i.test(rat))],
+    ask: [C('A decision ask is stated', words(ask) >= 3), C('Names the action (approve, fund, decide…)', /\b(approve|decide|fund|sign|agree|endorse|accept)/i.test(ask)),
+      C('Names who decides or owns it', /\b(owner|cfo|cto|ciso|ceo|board|committee|lead|head|vp|director|chief|arb|council)\b/i.test(ask)), C('Gives a date or deadline', /\b(by|before|deadline|until)\b|\b(mon|tues|wednes|thurs|fri)day\b|\d{4}-\d{2}-\d{2}|\bq[1-4]\b/i.test(ask))],
+  };
+}
+const LENS_MIN_WORDS_SCORING = 12;
+
+function estimateDecision(d) {
+  const checks = decisionChecks(d);
+  const est = {}, why = {};
+  for (const r of RUBRIC) {
+    const list = checks[r.id];
+    est[r.id] = list.filter((c) => c.ok).length;
+    why[r.id] = est[r.id] + ' of ' + list.length + ' checks pass';
+  }
+  const bf = brownfieldFit(d);
+  if (bf.score <= 1 && est.brownfield > 1 && /non-negotiable/.test(bf.why)) { est.brownfield = 1; why.brownfield += '; capped at 1: ' + bf.why.split('; ').slice(1).join('; '); }
+  return { est, why, checks };
 }
 
 /* Merge estimate with the user's own ratings. */
@@ -1369,7 +1474,7 @@ function dimensionScores(estimates, overrides) {
   return RUBRIC.map((r) => {
     const o = overrides && overrides[r.id];
     const has = o !== undefined && o !== '' && o !== null;
-    return { id: r.id, label: r.label, weight: r.weight, score: has ? num(o) : estimates.est[r.id], source: has ? 'you' : 'estimate', why: estimates.why[r.id] };
+    return { id: r.id, label: r.label, weight: r.weight, score: has ? num(o) : estimates.est[r.id], estimate: estimates.est[r.id], source: has ? 'you' : 'estimate', why: estimates.why[r.id], checks: estimates.checks ? estimates.checks[r.id] : null };
   });
 }
 
@@ -1398,7 +1503,9 @@ function rubricPanel(dims, inputName, idPrefix, extra) {
     const kind = x.score >= 3 ? 'ok' : x.score >= 2 ? 'warn' : 'danger';
     const sel = '<select id="' + esc(idPrefix + '-' + x.id) + '" data-input="' + esc(inputName) + '" data-dim="' + esc(x.id) + '"' + (extra ? ' data-ref="' + esc(extra) + '"' : '') + ' aria-label="Your rating for ' + esc(x.label) + '">' +
       '<option value="">estimate (' + x.score + ')</option>' + RUBRIC_ANCHORS.map((a, i) => '<option value="' + i + '"' + (x.source === 'you' && x.score === i ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select>';
-    return '<div class="dim"><div><strong>' + esc(x.label) + '</strong> <span class="muted small">· weight ' + x.weight + '</span><div class="hint">' + esc(x.source === 'you' ? 'Your rating' : 'Heuristic estimate, not a measurement — from: ' + (x.why || '')) + '</div></div>' + bar(x.score, 4, kind) + sel + '</div>';
+    const checks = x.checks ? '<ul class="checks small" data-testid="checks-' + esc(x.id) + '">' + x.checks.map((c) => '<li class="' + (c.ok ? 'ok' : 'miss') + '"><span aria-hidden="true">' + (c.ok ? '✓' : '✗') + '</span> <span class="sr-only">' + (c.ok ? 'Passed: ' : 'Not yet: ') + '</span>' + esc(c.label) + '</li>').join('') + '</ul>' : '';
+    const hint = x.checks ? (x.source === 'you' ? 'Your rating. Checklist: ' + x.why : 'Checklist: ' + x.why) : (x.source === 'you' ? 'Your rating' : 'Heuristic estimate, not a measurement — from: ' + (x.why || ''));
+    return '<div class="dim"><div><strong>' + esc(x.label) + '</strong> <span class="muted small">· weight ' + x.weight + '</span><div class="hint">' + esc(hint) + '</div>' + checks + '</div>' + bar(x.score, 4, kind) + sel + '</div>';
   }).join('');
   return rows;
 }
@@ -1496,12 +1603,16 @@ function viewCommand() {
     '<div class="row"><button type="button" class="primary" data-action="loadSample">See the loop with a sample call</button><button type="button" data-action="newDecision">New decision</button><a class="btn" href="' + hrefFor('cases') + '">Browse ' + S.lib.decisions.length + ' practice cases</a></div>' +
     (starters.length ? '<h3>Strategy cases to start with</h3><ul>' + starters.map((c) => '<li><a href="' + hrefFor('case', { id: c.id }) + '">' + esc(c.title) + '</a></li>').join('') + '</ul>' : '') + '</section>';
 
-  return pageHead('Command center', 'What needs a call, what needs a second look, and what your outcomes are teaching you.') + welcome +
+  const recorded = all.filter((d) => !d.sample && d.status !== 'open').length;
+  const lastSealed = S.device.lastEncryptedBackup;
+  const nudge = recorded && vaultAvailable() && (!lastSealed || daysBetween(String(lastSealed).slice(0, 10), today) > 30)
+    ? '<div class="verdict warn" data-testid="backup-nudge">' + (lastSealed ? 'Your last encrypted backup is over 30 days old.' : 'You have ' + plural(recorded, 'recorded call') + ' and no encrypted backup.') + ' Everything lives in this browser; clearing it would lose your record. <a href="' + hrefFor('settings') + '">Make an encrypted backup</a></div>' : '';
+  return pageHead('Command center', 'What needs a call, what needs a second look, and what your outcomes are teaching you.') + nudge + welcome +
     '<section aria-labelledby="q-h"><h2 id="q-h">Re-decision Queue <span class="pill ' + (queue.length ? 'danger' : '') + '" data-testid="queue-count">' + queue.length + '</span></h2>' + queueHtml + '</section>' +
     '<div class="grid" style="margin-top:1rem">' +
       '<section class="card"><h2>Open decisions awaiting a call</h2>' + (open.length ? '<ul>' + open.map((d) => '<li><a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a></li>').join('') + '</ul>' : '<p class="muted">None open.</p>') + '</section>' +
       '<section class="card"><h2>Triggers in the next 30 days</h2>' + (upcoming.length || recheck.length ? '<ul>' + upcoming.map((d) => '<li>' + esc(d.revisitTrigger.date) + ' · <a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a></li>').join('') +
-        recheck.map((d) => '<li>' + esc(d.review.due) + ' · re-check · <a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a></li>').join('') + '</ul>' : '<p class="muted">No date triggers coming up.</p>') + '</section>' +
+        recheck.map((d) => '<li>' + esc(d.review.due) + ' · re-check · <a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a></li>').join('') + '</ul>' : '<p class="muted">No date triggers coming up.</p>') + (calendarEvents(all).length ? '<button type="button" data-action="calendarAll">Add all revisit dates to my calendar</button>' : '') + '</section>' +
       '<section class="card" data-testid="acceptances"><h2>Risk acceptances</h2>' + (acceptances.length ? '<ul>' + acceptances.map((d) => { const left = daysBetween(today, d.riskAcceptance.expiry); return '<li><a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a> ' + pill(left < 0 ? 'expired' : left + ' days left', left < 0 ? 'danger' : left <= ACCEPTANCE_WARN_DAYS ? 'warn' : '') + '<div class="small muted">Owner: ' + esc(d.riskAcceptance.owner) + (d.riskAcceptance.renewals.length ? ' · renewed ' + d.riskAcceptance.renewals.length + '×' : '') + '</div></li>'; }).join('') + '</ul>' : '<p class="muted">No active risk acceptances.</p>') + '</section>' +
       '<section class="card"><h2>Recent outcomes</h2>' + (recent.length ? '<ul>' + recent.map(({ d, o }) => '<li><a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a><div class="small muted">' + esc(o.whatHappened.slice(0, 120)) + '</div></li>').join('') + '</ul>' : '<p class="muted">No outcomes logged yet. Outcomes are the most valuable thing you record here.</p>') + '<a href="' + hrefFor('log') + '">Open the Outcome Log</a></section>' +
     '</div>' +
@@ -1515,6 +1626,8 @@ registerFeature({
   actions: {
     aiPreviewSend() { const p = S.ui.aiPreview; S.ui.aiPreview = null; if (p) p.resolve(true); flash('Sending to the AI provider…'); render(); },
     aiPreviewCancel() { const p = S.ui.aiPreview; S.ui.aiPreview = null; if (p) p.resolve(false); render(); },
+    calendarAll() { downloadCalendar(decisions(), 'cloud-boardroom-revisits-' + todayISO() + '.ics'); },
+    calendarOne(ds) { downloadCalendar([getDec(ds.id)], 'cloud-boardroom-revisit-' + todayISO() + '.ics'); },
     skipToMain() { const m = document.getElementById('main'); if (m) m.focus(); },
     toggleTheme() { S.device.theme = S.device.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = S.device.theme; saveDevice(); render(); },
   },
@@ -1730,7 +1843,7 @@ function viewDecision(p) {
           '<div class="row" style="margin-top:.5rem"><button type="button" class="primary" data-action="renewAcceptance" data-id="' + esc(id) + '">Renew acceptance</button><button type="button" data-action="closeAcceptance" data-id="' + esc(id) + '">Close: risk remediated or no longer accepted</button></div></details>' : '') : ''), ' data-testid="risk-acceptance"') +
     section(6, 'Assumptions', '<p class="muted small">Every call rests on assumptions. Mark one "No longer true" and the decision returns to the Re-decision Queue.</p>' + (assumptions || emptyState('No assumptions stated yet.')) + '<button type="button" data-action="addAssumption" data-id="' + esc(id) + '">Add assumption</button>') +
     section(7, 'Revisit trigger', trig +
-      (function () { const co = d.options.find((o) => o.id === d.chosen); return co && co.deferTrigger ? String(html`<div class="verdict warn" data-testid="defer-hint">You chose to defer. Per the case, this becomes a decision again when: <strong>${co.deferTrigger}</strong> (window: ${co.deferWindowMonths || '?'} months). <button type="button" data-action="useDeferTrigger" data-id="${d.id}">Set the revisit date to the end of the window</button></div>`) : ''; })() + '<p class="small muted" style="margin-top:.5rem" data-testid="trigger-summary">' + esc(triggerSummary(t)) + '</p>') +
+      (function () { const co = d.options.find((o) => o.id === d.chosen); return co && co.deferTrigger ? String(html`<div class="verdict warn" data-testid="defer-hint">You chose to defer. Per the case, this becomes a decision again when: <strong>${co.deferTrigger}</strong> (window: ${co.deferWindowMonths || '?'} months). <button type="button" data-action="useDeferTrigger" data-id="${d.id}">Set the revisit date to the end of the window</button></div>`) : ''; })() + '<p class="small muted" style="margin-top:.5rem" data-testid="trigger-summary">' + esc(triggerSummary(t)) + '</p>' + (calendarEvents([d]).length ? '<button type="button" data-action="calendarOne" data-id="' + esc(d.id) + '">Add to my calendar</button>' : '')) +
     '<div class="row" style="margin-bottom:1rem">' +
       (d.status === 'open' ? '<button type="button" class="primary" data-action="markDecided" data-id="' + esc(id) + '">Record the call</button>' : '') +
       (d.status !== 'superseded' && d.status !== 'open' ? '<button type="button" data-action="redecide" data-id="' + esc(id) + '">Re-decide</button>' : '') +
@@ -1738,7 +1851,7 @@ function viewDecision(p) {
       '<a class="btn" href="' + hrefFor('arb', { subject: 'decision:' + id }) + '">Present to the ARB Simulator</a>' +
       '<button type="button" data-action="addToPortfolio" data-kind="decision" data-ref="' + esc(id) + '">Add to Portfolio</button>' +
     '</div>' +
-    section(8, 'Rubric and Panel Verdict', (rubricBlind(d) ? calibrationPanel(d, src) : '<p class="muted small">Dimension scores, not a pass mark. Estimates come from the structure of your write-up; set your own rating to override. A call that differs from any model answer can score well.</p>' +
+    section(8, 'Rigor checklist and Panel Verdict', (rubricBlind(d) ? calibrationPanel(d, src) : '<p class="small" data-testid="checklist-note"><strong>This checks the structure of your write-up, not whether the call is right.</strong> Each dimension has four plain checks; its estimate is how many pass. Only outcomes can tell you whether the call was good. Set your own rating to override any estimate. A call that differs from any model answer can score well.</p>' +
       calibrationResult(d, est) +
       '<div data-testid="rubric">' + rubricPanel(dims, 'decRubric', 'dr-' + id, id) + '</div><h3>Panel Verdict</h3><div data-testid="verdicts">' + verdictBlock(verdicts) + '</div>') +
       '<div class="row" style="margin-top:.5rem"><button type="button" data-action="rescoreDecision" data-id="' + esc(id) + '">Re-score</button>' + (d.rubric.scoredAt ? '<span class="muted small">Last scored ' + esc(fmtDate(d.rubric.scoredAt)) + '</span>' : '') +
@@ -1769,7 +1882,7 @@ function calibrationPanel(d, src) {
     '<select id="self-' + esc(d.id) + '-' + esc(r.id) + '" data-input="selfScore" data-id="' + esc(d.id) + '" data-dim="' + esc(r.id) + '" aria-label="Your own rating for ' + esc(r.label) + '"><option value="">Rate it…</option>' +
     RUBRIC_ANCHORS.map((a, i) => '<option value="' + i + '"' + (String(self[r.id]) === String(i) ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select></div>').join('');
   const example = src && src.modelJustification ? '<details class="card" data-testid="worked-example"><summary>Worked example: the case\'s model answer</summary><p class="small muted">One defensible answer, not an answer key. Use it to calibrate what a 3 or 4 reads like on framing, trade-offs and the ask.</p><p>' + esc(src.modelJustification) + '</p></details>' : '';
-  return '<div data-testid="calibration"><p><strong>Rate your own write-up first.</strong> The heuristic estimates and panel verdicts stay hidden until you do, so you can see where your judgment and the structure of what you wrote disagree.</p>' + example + rows +
+  return '<div data-testid="calibration"><p><strong>Rate your own write-up first.</strong> The checklist results and panel verdicts stay hidden until you do, so you can see where your judgment and the structure of what you wrote disagree.</p>' + example + rows +
     '<div class="row" style="margin-top:.5rem"><button type="button" class="primary" data-action="revealRubric" data-id="' + esc(d.id) + '"' + (rated < RUBRIC.length ? ' disabled' : '') + '>Reveal the estimates</button>' +
     '<span class="muted small" data-testid="self-count">' + rated + ' of ' + RUBRIC.length + ' rated</span>' +
     '<button type="button" data-action="revealRubric" data-id="' + esc(d.id) + '" data-skip="1">Skip and show the estimates</button></div></div>';
@@ -1780,11 +1893,11 @@ function calibrationResult(d, est) {
   const rows = base.filter((x) => self[x.id] !== undefined && self[x.id] !== '').map((x) => ({ x, you: num(self[x.id]), gap: num(self[x.id]) - x.score }));
   if (!rows.length) return '';
   const high = rows.filter((r) => r.gap >= 2).map((r) => r.x.label), low = rows.filter((r) => r.gap <= -2).map((r) => r.x.label);
-  const summary = high.length || low.length ? (high.length ? 'You rated yourself well above the estimate on ' + high.join(', ') + '. ' : '') + (low.length ? 'You rated yourself well below it on ' + low.join(', ') + '. ' : '') + 'A gap of two or more is worth a second read of that section: either the write-up doesn\'t show what you know, or the heuristic is missing something.'
+  const summary = high.length || low.length ? (high.length ? 'You rated yourself well above the estimate on ' + high.join(', ') + '. ' : '') + (low.length ? 'You rated yourself well below it on ' + low.join(', ') + '. ' : '') + 'A gap of two or more is worth a second read of that section: either the write-up doesn\'t show what you know, or the checklist is missing something.'
     : 'Your ratings and the estimates are within one point everywhere.';
   return '<details class="card" open data-testid="calibration-result"><summary>Your ratings against the estimates</summary><div class="table-wrap"><table><thead><tr><th scope="col">Dimension</th><th scope="col">You</th><th scope="col">Estimate</th><th scope="col">Gap</th></tr></thead><tbody>' +
     rows.map((r) => '<tr><th scope="row">' + esc(r.x.label) + '</th><td>' + r.you + '</td><td>' + r.x.score + '</td><td>' + (Math.abs(r.gap) >= 2 ? pill((r.gap > 0 ? '+' : '') + r.gap, 'warn') : esc((r.gap > 0 ? '+' : '') + r.gap)) + '</td></tr>').join('') + '</tbody></table></div>' +
-    '<p class="small" data-testid="calibration-summary">' + esc(summary) + ' Neither number is the truth; the estimate only reads structure.</p>' +
+    '<p class="small" data-testid="calibration-summary">' + esc(summary) + ' Neither number is the truth; the checklist only reads structure.</p>' +
     '<button type="button" data-action="adoptSelfScores" data-id="' + esc(d.id) + '">Use my ratings</button></details>';
 }
 
@@ -2994,6 +3107,21 @@ FEATURES.find((f) => f.id === 'decisions').mergeImport = (cur, inc) => {
   return Object.assign({}, cur, { items: Array.from(byId.values()) });
 };
 
+/* Encrypted backup: download and restore. The passphrase lives only in the form field, never in state. */
+function encryptedBackupHtml() {
+  const last = S.device.lastEncryptedBackup;
+  const pend = S.ui.vaultPending;
+  if (!vaultAvailable()) return '<h3>Encrypted backup</h3><p class="small muted">This browser does not offer encryption on this page. Use Export workspace and keep the file somewhere safe.</p>';
+  return '<h3>Encrypted backup</h3><p class="small">One file you can keep in cloud storage or on a USB key. It is sealed with a passphrase (AES-256-GCM, PBKDF2) that this app never stores: lose the passphrase and the backup cannot be opened by anyone, including you.</p>' +
+    '<p class="small muted" data-testid="last-encrypted">' + (last ? 'Last encrypted backup from this device: ' + esc(fmtDate(last)) + '.' : 'No encrypted backup made from this device yet.') + '</p>' +
+    (pend ? '<div class="card" data-testid="vault-restore"><p><strong>Encrypted backup selected</strong> <span class="muted small">(made ' + esc(fmtDate(pend.createdAt)) + ')</span>. Enter its passphrase to decrypt and merge it into this workspace.</p>' +
+      '<label for="vault-open-pass">Passphrase</label><input type="password" id="vault-open-pass" autocomplete="off">' +
+      '<div class="row"><button type="button" class="primary" data-action="vaultOpen">Decrypt and import</button><button type="button" data-action="vaultCancel">Cancel</button></div></div>' : '') +
+    '<div class="grid"><div><label for="vault-pass">Passphrase <span class="hint">at least ' + VAULT_MIN_PASS + ' characters</span></label><input type="password" id="vault-pass" autocomplete="new-password"></div>' +
+    '<div><label for="vault-pass2">Repeat it</label><input type="password" id="vault-pass2" autocomplete="new-password"></div></div>' +
+    '<div class="row"><button type="button" data-action="vaultSeal">Download encrypted backup</button><span class="small muted">To restore, use Import workspace and pick the backup file.</span></div>';
+}
+
 function viewSettings() {
   const core = S.packStatus.core || {};
   const bundled = S.bundledPacks || [];
@@ -3007,7 +3135,8 @@ function viewSettings() {
 
     '<section class="card"><h2>Workspace</h2><p class="small muted">Your decisions, outcomes, attempts and settings for redaction. The AI key is never included.</p>' +
       '<div class="row"><button type="button" data-action="exportWs">Export workspace</button><label class="btn" for="ws-file">Import workspace…</label><input type="file" id="ws-file" accept="application/json,.json" data-input="wsFile" class="sr-only"></div>' +
-      '<h3>Daily backups (last ' + MAX_BACKUPS + ')</h3>' + (backups.length ? '<ul data-testid="backups">' + backups.slice().reverse().map((b) => '<li>' + esc(b.day) + ' · ' + plural(b.decisions, 'decision') + ' <button type="button" data-action="restoreBackup" data-day="' + esc(b.day) + '">Restore</button></li>').join('') + '</ul>' : '<p class="muted small">No backups yet. One is kept per day, automatically.</p>') + '</section>' +
+      encryptedBackupHtml() +
+      '<h3>Daily backups (last ' + MAX_BACKUPS + ')</h3><p class="small muted">These live in this browser. Clearing site data removes them, so keep an encrypted backup somewhere else too.</p>' + (backups.length ? '<ul data-testid="backups">' + backups.slice().reverse().map((b) => '<li>' + esc(b.day) + ' · ' + plural(b.decisions, 'decision') + ' <button type="button" data-action="restoreBackup" data-day="' + esc(b.day) + '">Restore</button></li>').join('') + '</ul>' : '<p class="muted small">No backups yet. One is kept per day, automatically.</p>') + '</section>' +
 
     '<section class="card"><h2>Content updates</h2>' +
       '<p class="small" data-testid="core-pack">Core pack ' + esc(core.packVersion || '?') + ': ' + (core.ok ? pill('checksum verified', 'ok') : pill('not verified', 'danger')) + ' <span class="mono small">' + esc(String(core.checksum || '').slice(0, 16)) + '…</span></p>' +
@@ -3061,12 +3190,37 @@ registerFeature({
     wsFile(v, ds, el) {
       const f = el.files && el.files[0]; el.value = '';
       if (!f) return false;
-      readFileText(f).then((t) => { importWorkspace(JSON.parse(t)); save(); flash('Workspace imported and merged.'); render(); }).catch((e) => { flash('Import failed: ' + e.message, 'error'); render(); });
+      readFileText(f).then((t) => {
+        const obj = JSON.parse(t);
+        if (obj && obj.format === VAULT_FORMAT) { S.ui.vaultPending = obj; flash('Encrypted backup selected. Enter its passphrase below.'); render(); const el = document.getElementById('vault-open-pass'); if (el) el.focus(); return; }
+        importWorkspace(obj); save(); flash('Workspace imported and merged.'); render();
+      }).catch((e) => { flash('Import failed: ' + e.message, 'error'); render(); });
       return false;
     },
   },
   actions: {
     async exportWs() { await settle(); downloadFile('cloud-boardroom-workspace-' + todayISO() + '.json', JSON.stringify(workspaceExport(), null, 2)); flash('Workspace exported. Your AI key was not included.'); render(); },
+    async vaultSeal() {
+      const a = document.getElementById('vault-pass'), b = document.getElementById('vault-pass2');
+      const pass = a ? a.value : '';
+      if (pass !== (b ? b.value : '')) { flash('The two passphrases do not match.', 'error'); render(); return; }
+      try {
+        await settle();
+        const env = await sealJson(workspaceExport(), pass);
+        downloadFile('cloud-boardroom-encrypted-' + todayISO() + '.json', JSON.stringify(env));
+        S.device.lastEncryptedBackup = new Date().toISOString(); saveDevice();
+        flash('Encrypted backup downloaded. Store the passphrase separately: without it the file cannot be opened.');
+      } catch (e) { flash(e.message, 'error'); }
+      render();
+    },
+    async vaultOpen() {
+      const env = S.ui.vaultPending; const el = document.getElementById('vault-open-pass');
+      if (!env) return;
+      try { const obj = await openJson(env, el ? el.value : ''); importWorkspace(obj); save(); S.ui.vaultPending = null; flash('Encrypted backup decrypted and merged.'); }
+      catch (e) { flash(e.message, 'error'); }
+      render();
+    },
+    vaultCancel() { S.ui.vaultPending = null; render(); },
     async restoreBackup(ds) { await restoreBackup(ds.day); flash('Restored the backup from ' + ds.day + '.'); render(); },
     async mergePack() {
       const pv = S.ui.packPreview; if (!pv || !pv.validation.ok) return;

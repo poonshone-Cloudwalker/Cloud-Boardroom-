@@ -17,6 +17,7 @@
   "js": [
     "core/util.js",
     "core/canonical.js",
+    "core/vault.js",
     "core/state.js",
     "core/store.js",
     "core/registry.js",
@@ -25,6 +26,7 @@
     "core/packs.js",
     "core/review.js",
     "core/retention.js",
+    "core/ics.js",
     "core/scoring.js",
     "core/ai.js",
     "features/command.js",
