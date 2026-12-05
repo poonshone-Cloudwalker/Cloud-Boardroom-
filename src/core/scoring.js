@@ -183,3 +183,47 @@ function rubricPanel(dims, inputName, idPrefix, extra) {
 function verdictBlock(verdicts) {
   return String(html`${verdicts.map((v) => html`<div class="verdict ${v.kind}"><strong>${v.title}</strong> ${raw(pill(v.label, v.kind))}<div>${v.text}</div></div>`)}`);
 }
+
+
+/* Rigor checklist: concrete structure checks derived from the decision. Each is Met / Partial / Missing.
+ * This checks the structure of the decision, not whether the call was right. No answer key is consulted; the
+ * rubric and panel verdicts below stay dimension scores, never a pass mark. */
+function rigorChecks(d) {
+  const out = [];
+  const ctx = String(d.context || '').trim();
+  const ctxNamed = /scope|constraint|must|cannot|because|affected|stakeholder|owner/i.test(ctx);
+  out.push({ id: 'framing', label: 'Problem framed', state: !ctx ? 'missing' : (ctx.length >= 120 && ctxNamed) ? 'met' : ctx.length >= 60 ? 'partial' : 'missing', detail: !ctx ? 'no context written' : ctx.length + ' characters' + (ctxNamed ? ' · names scope, constraints or who is affected' : ' · say the scope, constraints and who is affected') });
+  const nA = (d.assumptions || []).filter(function (a) { return a.text.trim(); }).length;
+  out.push({ id: 'assumptions', label: 'Assumptions named', state: nA >= 2 ? 'met' : nA === 1 ? 'partial' : 'missing', detail: plural(nA, 'assumption') + ' stated' });
+  const nO = (d.options || []).length;
+  const hasDefer = (d.options || []).some(function (o) { return KW.defer.test(o.name + ' ' + (o.notes || '')); });
+  out.push({ id: 'options', label: 'Options considered', state: (nO >= 3 && hasDefer) ? 'met' : nO >= 2 ? 'partial' : 'missing', detail: plural(nO, 'option') + (hasDefer ? ' including a do-nothing or defer' : ' — add a do-nothing or defer option') });
+  const ws = weightSum(d);
+  out.push({ id: 'tradeoffs', label: 'Criteria weighted', state: (ws === 100 && allScored(d)) ? 'met' : ws === 100 ? 'partial' : 'missing', detail: 'weights sum ' + ws + (allScored(d) ? ' · all options scored' : ' · scoring incomplete') });
+  const bf = brownfieldFit(d);
+  out.push({ id: 'brownfield', label: 'Brownfield fit', state: bf.score >= 3 ? 'met' : bf.score >= 1 ? 'partial' : 'missing', detail: bf.why });
+  const rk = countKw(KW.risk, [d.context, d.rationale, d.consequences, d.reversibility, (d.lenses || {}).security].join(' '));
+  out.push({ id: 'risk', label: 'Risk and compliance', state: rk >= 2 ? 'met' : rk === 1 ? 'partial' : 'missing', detail: rk + ' risk or compliance references' });
+  const rv = String(d.reversibility || '').trim();
+  const rvNamed = /one-way|two-way|exit|rollback|lock-?in|point of no return/i.test(rv);
+  out.push({ id: 'reversibility', label: 'Reversibility stated', state: (rv && rvNamed && rv.length >= 80) ? 'met' : rv ? 'partial' : 'missing', detail: rv ? rv.length + ' characters' + (rvNamed ? ' · names the door and exit' : ' · say one-way or two-way door and the exit cost') : 'reversibility not stated' });
+  const ask = String(d.decisionAsk || '').trim();
+  const askDated = /\b(by|before|deadline|owner|approve|fund|decide)\b/i.test(ask);
+  out.push({ id: 'ask', label: 'Decision ask', state: (ask && askDated) ? 'met' : ask ? 'partial' : 'missing', detail: ask ? 'ask stated' + (askDated ? ' · with owner or date' : ' · add who decides what, by when') : 'no decision ask' });
+  const trig = d.revisitTrigger || {};
+  const hasTrig = (trig.type === 'date' && trig.date) || (trig.type === 'metric' && trig.metric.name && trig.metric.threshold !== '') || (trig.type === 'event' && trig.event.desc);
+  out.push({ id: 'revisit', label: 'Revisit trigger set', state: hasTrig ? 'met' : 'missing', detail: hasTrig ? 'trigger set' : 'no revisit trigger — set a date, metric or event' });
+  const rw = words(d.rationale);
+  out.push({ id: 'comms', label: 'Rationale written', state: rw >= 60 ? 'met' : rw >= 25 ? 'partial' : 'missing', detail: rw + ' words of rationale' });
+  return out;
+}
+function rigorChecklistHtml(d) {
+  const checks = rigorChecks(d);
+  const met = checks.filter(function (c) { return c.state === 'met'; }).length;
+  const rows = checks.map(function (c) {
+    const label = c.state === 'met' ? 'Met' : c.state === 'partial' ? 'Partial' : 'Missing';
+    const kind = c.state === 'met' ? 'ok' : c.state === 'partial' ? 'warn' : 'danger';
+    return '<div class="dim"><div><strong>' + esc(c.label) + '</strong><div class="hint">' + esc(c.detail) + '</div></div>' + pill(label, kind) + '</div>';
+  }).join('');
+  return '<div data-testid="rigor-checklist"><p class="muted small">Rigor checklist — checks the structure of your decision, not whether your call was right. ' + met + ' of ' + checks.length + ' met.</p>' + rows + '</div>';
+}
