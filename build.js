@@ -40,7 +40,7 @@ function main() {
   try { manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); }
   catch (e) { fail('src/manifest.json does not parse: ' + e.message); return finish(); }
 
-  const listed = ['manifest.json', manifest.shell, ...(manifest.css || []), ...(manifest.js || []), ...(manifest.content || [])];
+  const listed = ['manifest.json', manifest.shell, ...(manifest.css || []), ...(manifest.js || []), ...(manifest.content || []), ...(manifest.bundledPacks || [])];
   const seen = new Set();
   for (const f of listed) {
     if (!f) { fail('manifest has an empty entry'); continue; }
@@ -105,6 +105,19 @@ function main() {
     content,
   };
   const packJson = JSON.stringify(pack).replace(/</g, '\\u003c');
+  // Bundled packs: verify each checksum, then collect for inlining so no import is needed.
+  const bundledPacks = [];
+  for (const f of (manifest.bundledPacks || [])) {
+    let env;
+    try { env = JSON.parse(read(f)); }
+    catch (e) { fail('bundled pack does not parse: ' + f + ' — ' + e.message); continue; }
+    if (!env || !env.content || !env.checksum || !env.packId || !env.packVersion || !env.title || !env.publishedAt) { fail('bundled pack missing envelope fields: ' + f); continue; }
+    const calc = integrity.sha256(canonical(env.content));
+    if (env.checksum.alg !== 'SHA-256' || !env.checksum.value || calc !== env.checksum.value) fail('bundled pack checksum mismatch: ' + f);
+    bundledPacks.push(env);
+  }
+  const bundledJson = JSON.stringify(bundledPacks).replace(/</g, '\\u003c');
+
   const css = manifest.css.map((f) => '/* ---- ' + f + ' ---- */\n' + read(f)).join('\n');
   const safeScript = script.replace(/<\/script/gi, '<\\/script');
   // The shell wraps the script as "<script>\n{{SCRIPT}}\n</script>", so the hashed text includes those newlines.
@@ -120,7 +133,7 @@ function main() {
   ].join('; ');
 
   let shell = read(manifest.shell);
-  for (const t of ['{{CSP}}', '{{CSS}}', '{{PACK}}', '{{SCRIPT}}', '{{VERSION}}']) {
+  for (const t of ['{{CSP}}', '{{CSS}}', '{{PACK}}', '{{SCRIPT}}', '{{VERSION}}', '{{BUNDLED_PACKS}}']) {
     if (!shell.includes(t)) fail('shell is missing placeholder ' + t);
   }
   if (errors.length) return finish();
@@ -129,6 +142,7 @@ function main() {
     .split('{{VERSION}}').join(manifest.version || '1.0.0')
     .replace('{{CSS}}', () => css)
     .replace('{{PACK}}', () => packJson)
+    .replace('{{BUNDLED_PACKS}}', () => bundledJson)
     .replace('{{SCRIPT}}', () => safeScript);
 
   const bytes = Buffer.byteLength(html, 'utf8');
@@ -142,9 +156,10 @@ function main() {
     // The download copy at the repository root comes from the same build, never by hand.
     if (OUT === path.join(ROOT, 'dist')) fs.writeFileSync(path.join(ROOT, 'cloud-boardroom.html'), html);
     fs.writeFileSync(path.join(OUT, 'packs', 'core-pack.json'), JSON.stringify(pack, null, 2));
+    for (const env of bundledPacks) fs.writeFileSync(path.join(OUT, 'packs', env.packId + '.json'), JSON.stringify(env, null, 2));
   }
   const counts = KNOWN.map((k) => k + '=' + content[k].length).join(' ');
-  console.log('build ok: ' + (bytes / 1024).toFixed(0) + ' KB, ' + manifest.js.length + ' JS files, ' + counts + (CHECK_ONLY ? ' (check only)' : ''));
+  console.log('build ok: ' + (bytes / 1024).toFixed(0) + ' KB, ' + manifest.js.length + ' JS files, ' + counts + (bundledPacks.length ? ', bundled: ' + bundledPacks.map((p) => p.packId + '@' + p.packVersion).join(', ') : '') + (CHECK_ONLY ? ' (check only)' : ''));
   return finish();
 }
 
