@@ -132,8 +132,6 @@ dist/                 built single-file app + core pack
 
 The build can bundle additional content packs so they ship inside the app and appear automatically, with no manual import. List pack envelope files in `manifest.json` under `bundledPacks` (paths relative to `src/`). At build time `build.js` verifies each pack's checksum and inlines it into `dist/cloud-boardroom.html`; at boot `loadBundledPacks()` validates each pack with the same validator as imports and merges it into the library **before** any user-imported pack, so newer-wins still applies and there are no duplicate items. Bundled packs are shown read-only in Settings & data → Content updates.
 
-This app bundles **Scenario pack 01 (Genspark draft, revised)** (`scenarios-genspark-01` v1.1.0): 10 decision cases, 4 architectures, 4 objection cards and 2 executive communications prompts. All items ship as `reviewStatus: draft` — AI-generated content is never marked reviewed.
-
 ## Content pack schema (version 2)
 
 Packs are JSON files imported in **Settings & data → Content updates**. Every import shows a dry run (added / changed / unchanged / skipped) before anything merges. Items merge by permanent `id`; newer wins (same `packId`: higher `packVersion`; different packs: later `publishedAt`).

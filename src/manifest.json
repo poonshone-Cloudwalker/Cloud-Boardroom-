@@ -9,7 +9,7 @@
     "publishedAt": "2026-12-02",
     "minAppSchema": 2
   },
-  "bundledPacks": ["packs/scenarios-genspark-01.json"],
+  "bundledPacks": [],
   "css": [
     "css/tokens.css",
     "css/app.css"

@@ -100,7 +100,7 @@ module.exports = {
   async 'core pack: counts, personas, seven-section answers, unknowns empty'({ page, url }) {
     await open(page, url);
     const r = await S(page, () => {
-      const L = window.CloudBoardroom.S.corePack.content;
+      const L = window.CloudBoardroom.S.lib;
       const by = (arr, k) => arr.reduce((m, x) => { m[x[k]] = (m[x[k]] || 0) + 1; return m; }, {});
       return { d: L.decisions.length, dp: by(L.decisions, 'persona'), a: L.architectures.length, a7: L.architectures.every((x) => x.modelAnswer.length === 7),
         o: by(L.objections, 'persona'), c: L.artifacts.length, m: L.controlMappings.length,
@@ -356,7 +356,7 @@ module.exports = {
 
   async 'case library: 50 cases, start in studio, compare after the call'({ page, url }) {
     await open(page, url, '#/cases');
-    assert.match(await page.textContent('[data-testid="case-count"]'), /28 cases/);
+    assert.match(await page.textContent('[data-testid="case-count"]'), /18 cases/);
     assert.strictEqual(await page.locator('[data-testid="case-card"]').first().locator('text=Strategy').count(), 1, 'strategy persona first');
     await go(page, '#/case?id=sec-secrets-management');
     await page.click('button:has-text("Work it in Decision Studio")');
@@ -377,7 +377,7 @@ module.exports = {
 
   async 'architectures: ten scenarios, seven sections, rubric, model answer per section'({ page, url }) {
     await open(page, url, '#/archs');
-    assert.strictEqual(await page.locator('main .card h3').count(), 9);
+    assert.strictEqual(await page.locator('main .card h3').count(), 5);
     await go(page, '#/arch?id=arch-hybrid-ai-platform');
     assert.strictEqual(await page.locator('textarea[data-input="archSection"]').count(), 7);
     const before = await page.textContent('[data-testid="arch-rubric"]');
@@ -434,7 +434,7 @@ module.exports = {
 
     async 'exec comms arena: 20 prompts, four-dimension rubric, exemplar'({ page, url }) {
     await open(page, url, '#/comms');
-    assert.strictEqual(await page.locator('[data-testid="comms-card"]').count(), 14);
+    assert.strictEqual(await page.locator('[data-testid="comms-card"]').count(), 12);
     await go(page, '#/comm?id=cm-no-vp-region');
     assert.strictEqual(await page.locator('[data-testid="comm-rubric"] .dim').count(), 5);
     assert.match(await page.textContent('[data-testid="stakeholder"]'), /Quarter closes in seven weeks/);
@@ -458,16 +458,16 @@ module.exports = {
     await page.waitForSelector('[data-testid="pack-preview"]');
     const pv = await page.textContent('[data-testid="pack-preview"]');
     assert.match(pv, /checksum verified/); assert.match(pv, /Added \(1\)/); assert.match(pv, /Changed \(1\)/); assert.match(pv, /Unchanged \(1\)/);
-    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.length), 28, 'dry run must not merge');
+    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.length), 18, 'dry run must not merge');
     await page.click('button:has-text("Merge into library")');
     await page.waitForSelector('.flash:has-text("Checksum verified")');
-    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.length), 29);
+    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.length), 19);
     await go(page, '#/case?id=tst-new-case');
     await page.click('button:has-text("Work it in Decision Studio")');
     await page.waitForSelector('#dec-title');
     assert.strictEqual(await page.inputValue('#dec-title'), 'Imported case from test pack');
     await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
-    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.length), 29, 'imported pack persists');
+    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.length), 19, 'imported pack persists');
   },
 
   async 'pack import: checksum mismatch and bad schema are rejected'({ page, url }) {
@@ -1031,49 +1031,4 @@ module.exports = {
     fs.unlinkSync(path.join(tmp, 'core', 'ai.js'));
     r = run(); assert.strictEqual(r.status, 1); assert.match(r.stderr, /missing file listed in manifest: core\/ai\.js/);
   },
-
-  async 'bundled pack: fresh app shows Genspark content without import'({ page, url }) {
-    await open(page, url);
-    const r = await S(page, () => {
-      const L = window.CloudBoardroom.S.lib;
-      const src = (x) => x._src && x._src.packId;
-      return {
-        dec: L.decisions.length, arch: L.architectures.length, obj: L.objections.length, art: L.artifacts.length,
-        hasStrOrder: L.decisions.some((d) => d.id === 'str-order-path-second-region'),
-        hasArchGcp: L.architectures.some((a) => a.id === 'arch-gcp-clinical-data-ai'),
-        hasObjCiso: L.objections.some((o) => o.id === 'obj-ciso-nonhuman-identity'),
-        hasArtMemo: L.artifacts.some((a) => a.id === 'cm-memo-cfo-fiscal-freeze'),
-        status: window.CloudBoardroom.S.packStatus['scenarios-genspark-01'],
-        draft: [].concat(L.decisions, L.architectures, L.objections, L.artifacts).filter((x) => src(x) === 'scenarios-genspark-01').every((x) => x.reviewStatus === 'draft'),
-      };
-    });
-    assert.strictEqual(r.dec, 28, '18 core + 10 Genspark decisions');
-    assert.strictEqual(r.arch, 9, '5 core + 4 Genspark architectures');
-    assert.strictEqual(r.obj, 36, '32 core + 4 Genspark objections');
-    assert.strictEqual(r.art, 14, '12 core + 2 Genspark artifacts');
-    assert.ok(r.hasStrOrder && r.hasArchGcp && r.hasObjCiso && r.hasArtMemo, 'representative Genspark items present');
-    assert.ok(r.status && r.status.ok && r.status.bundled, 'bundled pack verified at boot and marked bundled');
-    assert.ok(r.draft, 'all bundled items stay draft (AI-generated content is not marked reviewed)');
-    await go(page, '#/settings');
-    assert.match(await page.textContent('[data-testid="bundled-pack"]'), /scenarios-genspark-01/);
-    assert.match(await page.textContent('[data-testid="bundled-pack"]'), /checksum verified/);
-  },
-
-  async 'bundled pack: re-importing the same pack does not duplicate items'({ page, url, root }) {
-    await open(page, url);
-    const before = await S(page, () => ({ d: window.CloudBoardroom.S.lib.decisions.length, a: window.CloudBoardroom.S.lib.architectures.length, o: window.CloudBoardroom.S.lib.objections.length, c: window.CloudBoardroom.S.lib.artifacts.length }));
-    await go(page, '#/settings');
-    await page.setInputFiles('#pack-file', path.join(root, 'src', 'packs', 'scenarios-genspark-01.json'));
-    await page.waitForSelector('[data-testid="pack-preview"]');
-    const pv = await page.textContent('[data-testid="pack-preview"]');
-    assert.match(pv, /checksum verified/);
-    assert.match(pv, /Added \(0\)/, 'nothing added — every item is already in the library from the bundle');
-    await page.click('button:has-text("Merge into library")');
-    await page.waitForSelector('.flash:has-text("Checksum verified")');
-    const after = await S(page, () => ({ d: window.CloudBoardroom.S.lib.decisions.length, a: window.CloudBoardroom.S.lib.architectures.length, o: window.CloudBoardroom.S.lib.objections.length, c: window.CloudBoardroom.S.lib.artifacts.length }));
-    assert.deepStrictEqual(after, before, 'no duplicate items after re-import');
-    const imported = await S(page, () => window.CloudBoardroom.S.packs.some((p) => p.packId === 'scenarios-genspark-01'));
-    assert.ok(imported, 'the imported envelope is recorded in S.packs');
-  },
-
 };
