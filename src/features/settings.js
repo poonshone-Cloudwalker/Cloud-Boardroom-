@@ -19,6 +19,7 @@ FEATURES.find((f) => f.id === 'decisions').mergeImport = (cur, inc) => {
 
 function viewSettings() {
   const core = S.packStatus.core || {};
+  const bundled = S.bundledPacks || [];
   const pv = S.ui.packPreview;
   const ai = S.device.ai;
   const backups = S.backupsList || [];
@@ -33,13 +34,21 @@ function viewSettings() {
 
     '<section class="card"><h2>Content updates</h2>' +
       '<p class="small" data-testid="core-pack">Core pack ' + esc(core.packVersion || '?') + ': ' + (core.ok ? pill('checksum verified', 'ok') : pill('not verified', 'danger')) + ' <span class="mono small">' + esc(String(core.checksum || '').slice(0, 16)) + '…</span></p>' +
+      (bundled.length ? '<h3>Bundled packs (included automatically)</h3>' + bundled.map((p) => {
+        const st = S.packStatus[p.packId] || {};
+        const cnt = Object.entries(st.counts || {}).filter(([, v]) => v).map(([k, v]) => v + ' ' + k).join(', ');
+        return '<p class="small" data-testid="bundled-pack">' + pill('bundled', 'ok') + ' ' + esc(p.title + ' · ' + p.packId + ' ' + p.packVersion + ' · published ' + p.publishedAt) + ' ' + (st.ok ? pill('checksum verified', 'ok') : pill('not verified', 'danger')) + (cnt ? ' <span class="muted">' + esc(cnt) + '</span>' : '') + '</p>';
+      }).join('') : '') +
       '<label class="btn" for="pack-file">Import a content pack…</label><input type="file" id="pack-file" accept="application/json,.json" data-input="packFile" class="sr-only">' +
       (pv ? '<div class="card" style="margin-top:1rem" data-testid="pack-preview"><h3>Dry run: ' + esc(pv.env.title || pv.env.packId || 'pack') + ' ' + esc(pv.env.packVersion || '') + '</h3>' +
         (pv.validation.ok ? '<p>' + pill('checksum verified', 'ok') + ' ' + pill('valid', 'ok') + '</p>' : '<div class="flash error" role="alert"><strong>Rejected.</strong><ul>' + pv.validation.errors.slice(0, 20).map((e) => '<li>' + esc(e) + '</li>').join('') + '</ul></div>') +
         (pv.validation.warnings.length ? '<ul class="small">' + pv.validation.warnings.map((w) => '<li>' + esc(w) + '</li>').join('') + '</ul>' : '') +
         (pv.diff ? '<div class="grid"><div><h4 class="diff-added">Added (' + pv.diff.added.length + ')</h4>' + diffList(pv.diff.added, 'diff-added') + '</div><div><h4 class="diff-changed">Changed (' + pv.diff.changed.length + ')</h4>' + diffList(pv.diff.changed, 'diff-changed') + '</div><div><h4 class="diff-unchanged">Unchanged (' + pv.diff.unchanged.length + ')</h4><p class="small muted">' + pv.diff.unchanged.length + ' item(s)</p>' + (pv.diff.skipped.length ? '<h4>Skipped (' + pv.diff.skipped.length + ')</h4>' + diffList(pv.diff.skipped, '') : '') + '</div></div>' : '') +
         '<div class="row"><button type="button" class="primary" data-action="mergePack"' + (pv.validation.ok ? '' : ' disabled') + '>Merge into library</button><button type="button" data-action="cancelPack">Cancel</button></div></div>' : '') +
-      '<h3>Installed packs</h3>' + (S.packs.length ? '<ul>' + S.packs.map((p) => '<li>' + esc(p.title + ' · ' + p.packId + ' ' + p.packVersion + ' · published ' + p.publishedAt) + ' <button type="button" data-action="removePack" data-id="' + esc(p.packId) + '">Remove</button></li>').join('') + '</ul>' : '<p class="muted small">Only the core pack.</p>') + '</section>' +
+      '<h3>Installed packs</h3>' + (S.packs.length ? '<ul>' + S.packs.map((p) => {
+        const alsoBundled = bundled.some((b) => b.packId === p.packId);
+        return '<li>' + esc(p.title + ' · ' + p.packId + ' ' + p.packVersion + ' · published ' + p.publishedAt) + (alsoBundled ? ' <span class="muted small">(also bundled — content already included)</span>' : '') + ' <button type="button" data-action="removePack" data-id="' + esc(p.packId) + '">Remove</button></li>';
+      }).join('') + '</ul>' : '<p class="muted small">Only the core pack and bundled packs.</p>') + '</section>' +
 
     '<section class="card"><h2>Optional AI</h2><p class="small">Off by default. The app is fully usable without it. With your own key, AI feedback is labelled as AI, can be marked wrong, and goes stale when you edit. Text is redacted before it is sent. ' +
       '<strong>The key is stored on this device only and is never exported.</strong></p>' +
