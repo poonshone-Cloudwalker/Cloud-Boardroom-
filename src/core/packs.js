@@ -153,6 +153,7 @@ function mergePack(env, lib) {
 function rebuildLibrary() {
   const lib = {}; COLLECTIONS.forEach((k) => { lib[k] = []; });
   if (S.corePack) mergePack(S.corePack, lib);
+  for (const p of (S.bundledPacks || [])) mergePack(p, lib);
   const packs = S.packs.slice().sort((a, b) => String(a.publishedAt).localeCompare(String(b.publishedAt)) || semverCmp(a.packVersion, b.packVersion));
   for (const p of packs) mergePack(p, lib);
   S.lib = lib;
@@ -166,5 +167,19 @@ function loadCorePack() {
     S.packStatus.core = { ok: v.ok, errors: v.errors, counts: v.counts, checksum: env.checksum && env.checksum.value, packVersion: env.packVersion, verified: v.ok };
     if (v.ok) S.corePack = env;
   } catch (e) { S.packStatus.core = { ok: false, errors: ['Core pack does not parse: ' + e.message] }; }
+}
+function loadBundledPacks() {
+  S.bundledPacks = [];
+  const el = document.getElementById('bundled-packs');
+  if (!el) return;
+  let arr;
+  try { arr = JSON.parse(el.textContent); } catch (e) { return; }
+  if (!Array.isArray(arr)) arr = [arr];
+  for (const env of arr) {
+    if (!env || !env.packId) continue;
+    const v = validatePack(env);
+    S.packStatus[env.packId] = { ok: v.ok, errors: v.errors, counts: v.counts, checksum: env.checksum && env.checksum.value, packVersion: env.packVersion, title: env.title, bundled: true };
+    if (v.ok) S.bundledPacks.push(env);
+  }
 }
 function libItem(collection, id) { return (S.lib[collection] || []).find((x) => x.id === id); }
