@@ -11,6 +11,7 @@ async function boot() {
   catch (e) { S.ws = defaultWs(); flash('Stored workspace could not be read (' + e.message + '). Started fresh; your daily backups are still available in Settings & data.', 'error'); }
 
   loadCorePack();
+  loadBundledPacks();
   S.packs = (await idbGet('packs')) || [];
   rebuildLibrary();
   const backups = (await idbGet('backups')) || [];
