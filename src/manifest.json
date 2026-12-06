@@ -33,6 +33,7 @@
     "features/decisions.js",
     "features/calibration.js",
     "features/patterns.js",
+    "features/rep.js",
     "features/sample.js",
     "features/cases.js",
     "features/arb.js",

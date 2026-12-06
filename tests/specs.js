@@ -1249,4 +1249,58 @@ module.exports = {
     });
     assert.ok(filterVal && filterVal !== '', 'studio persona filter is set after drill-down');
   },
+
+  async 'weekly rep: deterministic ISO week rotation, nav link, command center link'({ page, url }) {
+    await open(page, url);
+    // Nav link exists
+    assert.ok(await page.locator('a[href="#/rep"]').count() > 0, 'weekly rep in nav');
+    // Command center links to it
+    assert.match(await page.textContent('[data-testid="rep-prompt"]'), /This week's rep/);
+    await go(page, '#/rep');
+    await page.waitForSelector('[data-testid="rep-current"]');
+    // Week label and title present
+    assert.match(await page.textContent('[data-testid="rep-current"]'), /Week \d+ · \d{4}/);
+    const title = await page.textContent('[data-testid="rep-title"]');
+    assert.ok(title && title.trim().length > 0, 'rep title rendered');
+    // Upcoming section shows next two reps
+    assert.ok(await page.locator('[data-testid="rep-upcoming"] li').count() >= 2, 'two upcoming reps shown');
+  },
+
+  async 'weekly rep: same ISO week always picks the same case'({ page, url }) {
+    // Use a fixed clock at a known date to get a deterministic ISO week
+    const t0 = new Date('2027-06-15T10:00:00').getTime(); // ISO week 24 of 2027
+    await page.clock.install({ time: t0 });
+    await open(page, url);
+    await go(page, '#/rep');
+    await page.waitForSelector('[data-testid="rep-title"]');
+    const titleA = (await page.textContent('[data-testid="rep-title"]')).trim();
+    // Reload at the same clock time — the rep must not change
+    await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
+    await go(page, '#/rep');
+    await page.waitForSelector('[data-testid="rep-title"]');
+    const titleB = (await page.textContent('[data-testid="rep-title"]')).trim();
+    assert.strictEqual(titleA, titleB, 'same week picks the same case');
+    // Advance one week — the rep must change (18 cases, so +1 week = different index)
+    await page.clock.setSystemTime(t0 + 7 * DAY);
+    await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
+    await go(page, '#/rep');
+    await page.waitForSelector('[data-testid="rep-title"]');
+    const titleC = (await page.textContent('[data-testid="rep-title"]')).trim();
+    assert.notStrictEqual(titleC, titleA, 'next week picks a different case');
+    // Verify the deterministic index: week 24 -> index (24-1) % 18 = 5
+    const expected = await S(page, () => window.CloudBoardroom.S.lib.decisions[5].title);
+    assert.strictEqual(titleA, expected, 'ISO week 24 maps to library index 5');
+  },
+
+  async 'weekly rep: start copies case into Decision Studio'({ page, url }) {
+    await open(page, url);
+    await go(page, '#/rep');
+    await page.waitForSelector('[data-testid="rep-current"]');
+    const repTitle = (await page.textContent('[data-testid="rep-title"]')).trim();
+    await page.click('button:has-text("Work it in Decision Studio")');
+    await page.waitForSelector('#dec-title');
+    assert.strictEqual(await page.inputValue('#dec-title'), repTitle, 'studio opens with the rep case');
+    const sourceCaseId = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].sourceCaseId);
+    assert.ok(sourceCaseId, 'decision records its source case');
+  },
 };
