@@ -1480,4 +1480,57 @@ module.exports = {
     assert.strictEqual(high.kind, 'ok');
     assert.match(high.question, /The exemplar agrees with you here/);
   },
+
+  async 'socratic: session and responses survive a page reload (IndexedDB)'({ page, url }) {
+    await open(page, url);
+    // Start a decision from a case that has calibration exemplars
+    await go(page, '#/case?id=str-dc-exit-pace');
+    await page.click('button:has-text("Work it in Decision Studio")');
+    await page.waitForSelector('#dec-title');
+    const decId = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].id);
+    // Convene the Socratic panel
+    await go(page, '#/socratic');
+    await page.waitForSelector('[data-testid="socratic-setup"]');
+    await page.selectOption('#socratic-subject', decId);
+    await page.click('button:has-text("Convene the Socratic panel")');
+    await page.waitForSelector('[data-testid="socratic-card"]');
+    const sessionId = await S(page, () => window.CloudBoardroom.S.ws.socratic.sessions[0].id);
+    // Respond to two counter-perspectives
+    const cisoResp = 'If I framed risk the way the exemplar did, I would add a blast-radius analysis before committing.';
+    await page.locator('[data-testid="socratic-card"][data-persona="ciso"] textarea').fill(cisoResp);
+    await settle(page);
+    const cfoResp = 'On cost, I would model the second cell before approving the full amount.';
+    await page.locator('[data-testid="socratic-card"][data-persona="cfo"] textarea').fill(cfoResp);
+    await settle(page);
+    // Verify responses are in state before reload
+    const before = await S(page, () => {
+      const s = window.CloudBoardroom.S.ws.socratic.sessions[0];
+      return { count: window.CloudBoardroom.S.ws.socratic.sessions.length, responses: s.responses };
+    });
+    assert.strictEqual(before.count, 1, 'one session before reload');
+    assert.ok(before.responses.ciso && before.responses.cfo, 'both responses saved before reload');
+    // Reload — IndexedDB must restore the session and its responses
+    await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
+    const after = await S(page, () => {
+      const sessions = window.CloudBoardroom.S.ws.socratic.sessions || [];
+      return { count: sessions.length, session: sessions[0] };
+    });
+    assert.strictEqual(after.count, 1, 'one session survived reload');
+    assert.ok(after.session, 'session object exists after reload');
+    assert.strictEqual(after.session.id, sessionId, 'session id matches');
+    assert.strictEqual(after.session.subjectRef, decId, 'subject ref matches');
+    assert.strictEqual(after.session.responses.ciso, cisoResp, 'CISO response survived reload');
+    assert.strictEqual(after.session.responses.cfo, cfoResp, 'CFO response survived reload');
+    assert.strictEqual((after.session.perspectives || []).length, 4, 'all four perspectives survived reload');
+    // The session list on the landing page shows the saved session with engagement progress
+    await go(page, '#/socratic');
+    await page.waitForSelector('[data-testid="socratic-setup"]');
+    assert.match(await page.textContent('main'), /2\/4 engaged/, 'session list shows engagement progress after reload');
+    // Open the session and verify the responses are visible in the textareas
+    await page.click('a[href*="#/socraticSession?id=' + sessionId + '"]');
+    await page.waitForSelector('[data-testid="socratic-card"]');
+    assert.strictEqual(await page.locator('[data-testid="socratic-card"][data-persona="ciso"] textarea').inputValue(), cisoResp, 'CISO response visible in textarea after reload');
+    assert.strictEqual(await page.locator('[data-testid="socratic-card"][data-persona="cfo"] textarea').inputValue(), cfoResp, 'CFO response visible in textarea after reload');
+    assert.match(await page.textContent('[data-testid="socratic-summary"]'), /2 of 4/);
+  },
 };
