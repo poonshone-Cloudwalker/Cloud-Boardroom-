@@ -84,7 +84,13 @@ function viewSocratic() {
     '</section>' +
     '<h2>Past sessions</h2>' +
     (sessions.length ?
-      '<ul>' + sessions.map((s) => '<li><a href="' + hrefFor('socraticSession', { id: s.id }) + '">' + esc(s.subjectTitle) + '</a> <span class="muted small">' + esc(fmtDate(s.createdAt)) + '</span></li>').join('') + '</ul>'
+      '<ul>' + sessions.map((s) => {
+        const total = (s.perspectives || []).length;
+        const done = (s.perspectives || []).filter((p) => String((s.responses || {})[p.persona] || '').trim()).length;
+        const progress = total ? done + '/' + total + ' engaged' : '—';
+        return '<li><a href="' + hrefFor('socraticSession', { id: s.id }) + '">' + esc(s.subjectTitle) + '</a> ' +
+          '<span class="muted small">' + esc(fmtDate(s.createdAt)) + ' · ' + esc(progress) + '</span></li>';
+      }).join('') + '</ul>'
       : '<p class="muted">None yet.</p>');
 }
 
@@ -138,6 +144,18 @@ registerFeature({
   defaults: () => ({ sessions: [] }),
   views: { socratic: viewSocratic, socraticSession: viewSocraticSession },
   nav: [{ view: 'socratic', group: 'Govern', label: 'Socratic panel', order: 2, also: ['socraticSession'] }],
+  onBoot() {
+    // Flush pending saves on tab close so the user's last response is not lost
+    // to the 120ms debounce.  Registered once at boot; settle() is async-safe.
+    window.addEventListener('pagehide', () => { try { settle(); } catch (e) { /* best effort */ } });
+  },
+  mergeImport(cur, inc) {
+    const curSessions = (cur && cur.sessions) || [];
+    const incSessions = (inc && inc.sessions) || [];
+    const byId = new Map(curSessions.map((s) => [s.id, s]));
+    for (const s of incSessions) { const ex = byId.get(s.id); if (!ex || String(s.createdAt) > String(ex.createdAt)) byId.set(s.id, s); }
+    return { sessions: Array.from(byId.values()) };
+  },
   inputs: {
     socraticSubject(v) { S.ui.socraticSubject = v; return false; },
     socraticResponse(v, ds) {
