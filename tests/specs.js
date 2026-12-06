@@ -1250,6 +1250,25 @@ module.exports = {
     assert.ok(filterVal && filterVal !== '', 'studio persona filter is set after drill-down');
   },
 
+  async 'patterns: transitions from progress prompt to full report on the 10th decision'({ page, url }) {
+    await open(page, url);
+    // Create 9 decisions — still below the threshold
+    for (let i = 0; i < 9; i++) await createDecision(page, { title: 'Transition test ' + (i + 1), triggerDate: isoDay(Date.now() + (30 + i) * DAY) });
+    await go(page, '#/patterns');
+    await page.waitForSelector('[data-testid="pattern-threshold"]');
+    assert.match(await page.textContent('[data-testid="pattern-threshold"]'), /9 recorded decision/);
+    assert.strictEqual(await page.locator('[data-testid="pattern-dimensions"]').count(), 0, 'no dimension card below threshold');
+    // Record the 10th decision
+    await createDecision(page, { title: 'Transition test 10 — the one that tips it', triggerDate: isoDay(Date.now() + 39 * DAY) });
+    // Reload the patterns view — the progress prompt must be gone and the full report visible
+    await go(page, '#/patterns');
+    await page.waitForSelector('[data-testid="pattern-dimensions"]');
+    assert.strictEqual(await page.locator('[data-testid="pattern-threshold"]').count(), 0, 'threshold card gone after 10th decision');
+    const ids = ['pattern-dimensions', 'pattern-calibration', 'pattern-persona', 'pattern-outcomes', 'pattern-reversibility', 'pattern-risk', 'pattern-triggers'];
+    for (const id of ids) assert.ok(await page.locator('[data-testid="' + id + '"]').count() > 0, id + ' card rendered after transition');
+    assert.match(await page.textContent('[data-testid="pattern-count"]'), /10 recorded decisions/);
+  },
+
   async 'weekly rep: deterministic ISO week rotation, nav link, command center link'({ page, url }) {
     await open(page, url);
     // Nav link exists
