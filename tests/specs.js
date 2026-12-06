@@ -1362,4 +1362,122 @@ module.exports = {
     // Summary reflects engagement
     assert.match(await page.textContent('[data-testid="socratic-summary"]'), /1 of 4/);
   },
+
+  async 'socratic: weakest dimension per persona identified with score-appropriate question'({ page, url }) {
+    await open(page, url);
+    // Start a decision from a case whose score-4 exemplar has notes for all 10 dimensions
+    await go(page, '#/case?id=str-dc-exit-pace');
+    await page.click('button:has-text("Work it in Decision Studio")');
+    await page.waitForSelector('#dec-title');
+    const decId = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].id);
+
+    // Set overrides so each persona's domain has a clear weakest at a distinct score level:
+    //   CISO:          risk=1,         assumptions=4, reversibility=4, brownfield=4 → weakest = risk (1, danger)
+    //   CFO:           tradeoffs=2,    cost=4,       ask=4,            comms=4      → weakest = tradeoffs (2, warn)
+    //   Platform lead: options=3,      brownfield=4, reversibility=4, framing=4   → weakest = options (3, ok)
+    //   App owner:     all dims at 4,  first in RUBRIC order = framing               → weakest = framing (4, ok)
+    await S(page, (id) => {
+      const d = window.CloudBoardroom.S.ws.decisions.items.find((x) => x.id === id);
+      d.rubric = d.rubric || {};
+      d.rubric.overrides = { framing: 4, assumptions: 4, options: 3, tradeoffs: 2, brownfield: 4, risk: 1, cost: 4, reversibility: 4, comms: 4, ask: 4 };
+    }, decId);
+    await settle(page);
+
+    // Convene the Socratic panel
+    await go(page, '#/socratic');
+    await page.waitForSelector('[data-testid="socratic-setup"]');
+    await page.selectOption('#socratic-subject', decId);
+    await page.click('button:has-text("Convene the Socratic panel")');
+    await page.waitForSelector('[data-testid="socratic-card"]');
+
+    // Verify the internal perspective data: weakest dimension id, score, kind, and label per persona
+    const perspectives = await S(page, () =>
+      Object.fromEntries(window.CloudBoardroom.S.ws.socratic.sessions[0].perspectives.map((p) =>
+        [p.persona, { dimension: p.dimension, dimensionLabel: p.dimensionLabel, userScore: p.userScore, kind: p.kind }])));
+    // CISO — weakest is "risk" at score 1 (danger)
+    assert.strictEqual(perspectives.ciso.dimension, 'risk');
+    assert.strictEqual(perspectives.ciso.userScore, 1);
+    assert.strictEqual(perspectives.ciso.kind, 'danger');
+    assert.strictEqual(perspectives.ciso.dimensionLabel, 'Risk and compliance');
+    // CFO — weakest is "tradeoffs" at score 2 (warn)
+    assert.strictEqual(perspectives.cfo.dimension, 'tradeoffs');
+    assert.strictEqual(perspectives.cfo.userScore, 2);
+    assert.strictEqual(perspectives.cfo.kind, 'warn');
+    assert.strictEqual(perspectives.cfo.dimensionLabel, 'Trade-off reasoning');
+    // Platform lead — weakest is "options" at score 3 (ok)
+    assert.strictEqual(perspectives['platform-lead'].dimension, 'options');
+    assert.strictEqual(perspectives['platform-lead'].userScore, 3);
+    assert.strictEqual(perspectives['platform-lead'].kind, 'ok');
+    assert.strictEqual(perspectives['platform-lead'].dimensionLabel, 'Option coverage');
+    // App owner — all dims tied at 4, stable sort keeps first in RUBRIC order: framing (ok)
+    assert.strictEqual(perspectives['app-owner'].dimension, 'framing');
+    assert.strictEqual(perspectives['app-owner'].userScore, 4);
+    assert.strictEqual(perspectives['app-owner'].kind, 'ok');
+    assert.strictEqual(perspectives['app-owner'].dimensionLabel, 'Problem framing');
+
+    // CISO card (score 1 ≤ 2): "What would change" question, "barely addresses" assessment, danger pill
+    const cisoCard = page.locator('[data-testid="socratic-card"][data-persona="ciso"]');
+    assert.match(await cisoCard.textContent(), /What would change in your call if you framed risk and compliance the way the exemplar did\?/);
+    assert.match(await cisoCard.textContent(), /barely addresses this \(1\/4\)/);
+    assert.ok(await cisoCard.locator('.pill.danger').count() > 0, 'CISO card has a danger pill');
+
+    // CFO card (score 2 ≤ 2): "What would change" question, "thin here" assessment, warn pill
+    const cfoCard = page.locator('[data-testid="socratic-card"][data-persona="cfo"]');
+    assert.match(await cfoCard.textContent(), /What would change in your call if you framed trade-off reasoning the way the exemplar did\?/);
+    assert.match(await cfoCard.textContent(), /thin here \(2\/4\)/);
+    assert.ok(await cfoCard.locator('.pill.warn').count() > 0, 'CFO card has a warn pill');
+
+    // Platform lead card (score 3 > 2): "agrees with you" question, "solid here" assessment, ok pill
+    const pltCard = page.locator('[data-testid="socratic-card"][data-persona="platform-lead"]');
+    assert.match(await pltCard.textContent(), /The exemplar agrees with you here/);
+    assert.match(await pltCard.textContent(), /solid here \(3\/4\)/);
+    assert.ok(await pltCard.locator('.pill.ok').count() > 0, 'platform-lead card has an ok pill');
+
+    // App owner card (score 4 > 2): "agrees with you" question, "solid here" assessment, ok pill
+    const appCard = page.locator('[data-testid="socratic-card"][data-persona="app-owner"]');
+    assert.match(await appCard.textContent(), /The exemplar agrees with you here/);
+    assert.match(await appCard.textContent(), /solid here \(4\/4\)/);
+    assert.ok(await appCard.locator('.pill.ok').count() > 0, 'app-owner card has an ok pill');
+  },
+
+  async 'socratic: question switches from challenge to agreement at the score 2/3 boundary'({ page, url }) {
+    await open(page, url);
+    // Two decisions from the same exemplar case: one with all dims at 2, one with all dims at 3
+    async function panelWithScores(scores) {
+      await go(page, '#/case?id=str-dc-exit-pace');
+      await page.click('button:has-text("Work it in Decision Studio")');
+      await page.waitForSelector('#dec-title');
+      const decId = await S(page, () => window.CloudBoardroom.S.ws.decisions.items.slice().pop().id);
+      await S(page, (arg) => {
+        const d = window.CloudBoardroom.S.ws.decisions.items.find((x) => x.id === arg.id);
+        d.rubric = d.rubric || {};
+        d.rubric.overrides = arg.scores;
+      }, { id: decId, scores });
+      await settle(page);
+      await go(page, '#/socratic');
+      await page.waitForSelector('[data-testid="socratic-setup"]');
+      await page.selectOption('#socratic-subject', decId);
+      await page.click('button:has-text("Convene the Socratic panel")');
+      await page.waitForSelector('[data-testid="socratic-card"]');
+      const ciso = await S(page, () => {
+        const p = window.CloudBoardroom.S.ws.socratic.sessions.slice().pop().perspectives.find((x) => x.persona === 'ciso');
+        return { score: p.userScore, kind: p.kind, dimension: p.dimension };
+      });
+      const cisoCard = page.locator('[data-testid="socratic-card"][data-persona="ciso"]');
+      const question = await cisoCard.locator('strong').last().textContent();
+      return { score: ciso.score, kind: ciso.kind, question };
+    }
+
+    // All dims at 2: score ≤ 2 → "What would change" question, warn pill
+    const low = await panelWithScores({ framing: 2, assumptions: 2, options: 2, tradeoffs: 2, brownfield: 2, risk: 2, cost: 2, reversibility: 2, comms: 2, ask: 2 });
+    assert.strictEqual(low.score, 2);
+    assert.strictEqual(low.kind, 'warn');
+    assert.match(low.question, /What would change in your call if you framed/);
+
+    // All dims at 3: score > 2 → "agrees with you" question, ok pill
+    const high = await panelWithScores({ framing: 3, assumptions: 3, options: 3, tradeoffs: 3, brownfield: 3, risk: 3, cost: 3, reversibility: 3, comms: 3, ask: 3 });
+    assert.strictEqual(high.score, 3);
+    assert.strictEqual(high.kind, 'ok');
+    assert.match(high.question, /The exemplar agrees with you here/);
+  },
 };
