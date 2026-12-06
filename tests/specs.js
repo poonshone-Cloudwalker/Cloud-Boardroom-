@@ -1303,4 +1303,63 @@ module.exports = {
     const sourceCaseId = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].sourceCaseId);
     assert.ok(sourceCaseId, 'decision records its source case');
   },
+
+  async 'socratic: nav link, command center link, empty state without eligible decisions'({ page, url }) {
+    await open(page, url);
+    assert.ok(await page.locator('a[href="#/socratic"]').count() > 0, 'socratic panel in nav');
+    assert.match(await page.textContent('[data-testid="socratic-prompt"]'), /Socratic ARB panel/);
+    await go(page, '#/socratic');
+    await page.waitForSelector('[data-testid="socratic-setup"]');
+    // No eligible decisions yet — should show guidance, no select
+    assert.strictEqual(await page.locator('#socratic-subject').count(), 0, 'no selector when no eligible decisions');
+    assert.match(await page.textContent('[data-testid="socratic-setup"]'), /calibration exemplars/);
+  },
+
+  async 'socratic: convenes panel from a decision with exemplars, four counter-perspectives render'({ page, url }) {
+    await open(page, url);
+    // Start a decision from a case that has calibration exemplars
+    await go(page, '#/case?id=str-dc-exit-pace');
+    await page.click('button:has-text("Work it in Decision Studio")');
+    await page.waitForSelector('#dec-title');
+    const decId = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].id);
+    // Convene the Socratic panel
+    await go(page, '#/socratic');
+    await page.waitForSelector('[data-testid="socratic-setup"]');
+    await page.selectOption('#socratic-subject', decId);
+    await page.click('button:has-text("Convene the Socratic panel")');
+    await page.waitForSelector('[data-testid="socratic-card"]');
+    // Four counter-perspective cards (one per persona)
+    assert.strictEqual(await page.locator('[data-testid="socratic-card"]').count(), 4, 'four persona counter-perspectives');
+    // Each card has a persona pill and an exemplar note
+    const personas = await page.$$eval('[data-testid="socratic-card"] .pill.gold', (e) => e.map((x) => x.textContent.trim()));
+    assert.deepStrictEqual(personas.sort(), ['App owner', 'CFO', 'CISO', 'Platform lead']);
+    assert.strictEqual(await page.locator('[data-testid="socratic-exemplar-note"]').count(), 4, 'each card draws on an exemplar note');
+    // The summary line mentions the panel uses exemplars
+    assert.match(await page.textContent('[data-testid="socratic-summary"]'), /exemplars/);
+  },
+
+  async 'socratic: user can respond to a counter-perspective and it persists'({ page, url }) {
+    await open(page, url);
+    await go(page, '#/case?id=str-dc-exit-pace');
+    await page.click('button:has-text("Work it in Decision Studio")');
+    await page.waitForSelector('#dec-title');
+    const decId = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].id);
+    await go(page, '#/socratic');
+    await page.selectOption('#socratic-subject', decId);
+    await page.click('button:has-text("Convene the Socratic panel")');
+    await page.waitForSelector('[data-testid="socratic-card"]');
+    // Respond to the CISO counter-perspective
+    const cisoCard = page.locator('[data-testid="socratic-card"][data-persona="ciso"]');
+    const textarea = cisoCard.locator('textarea');
+    await textarea.fill('I had not considered that framing. If I approached risk the way the exemplar did, I would add a blast-radius analysis before committing.');
+    await settle(page);
+    // The response is saved in the session
+    const saved = await S(page, () => {
+      const s = window.CloudBoardroom.S.ws.socratic.sessions[0];
+      return s.responses.ciso;
+    });
+    assert.ok(saved && saved.includes('blast-radius'), 'CISO response persisted in the session');
+    // Summary reflects engagement
+    assert.match(await page.textContent('[data-testid="socratic-summary"]'), /1 of 4/);
+  },
 };
