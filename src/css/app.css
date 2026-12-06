@@ -124,3 +124,12 @@ details { margin: .5rem 0; } summary { cursor: pointer; min-height: 44px; displa
 /* Verified-only filter toggle used on the Case library and Control map. */
 .filter-toggle { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; font-size: .875rem; color: var(--text-2); }
 .filter-toggle input { width: 22px; height: 22px; accent-color: var(--primary-fill); }
+
+/* Calibration exemplars panel (Mentorship layer). */
+.cal-exemplars-header { margin-bottom: .5rem; }
+.cal-exemplar { margin-bottom: .5rem; }
+.cal-exemplar-header { display: flex; align-items: center; gap: .5rem; width: 100%; text-align: left; background: none; border: none; cursor: pointer; min-height: 44px; font-size: inherit; color: inherit; padding: .5rem 0; }
+.cal-exemplar-toggle { margin-left: auto; font-size: .8rem; }
+.cal-exemplar-body { margin-top: .75rem; }
+.cal-exemplar-notes { margin-top: .5rem; padding-left: 1.2rem; }
+.cal-exemplar-notes li { margin-bottom: .35rem; }

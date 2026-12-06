@@ -1155,4 +1155,58 @@ module.exports = {
     fs.unlinkSync(path.join(tmp, 'core', 'ai.js'));
     r = run(); assert.strictEqual(r.status, 1); assert.match(r.stderr, /missing file listed in manifest: core\/ai\.js/);
   },
+
+  async 'calibration: exemplars hidden until self-rating complete, then shown with disclaimer'({ page, url }) {
+    await open(page, url, '#/case?id=str-dc-exit-pace');
+    await page.click('button:has-text("Work it in Decision Studio")');
+    await page.waitForSelector('#dec-title');
+    // Before self-rating: no exemplar panel
+    assert.strictEqual(await page.locator('[data-testid="cal-exemplars"]').count(), 0, 'exemplars hidden before self-rating');
+    // Self-rate all 10 dimensions
+    const selves = page.locator('[data-input="selfScore"]');
+    for (let i = 0; i < 10; i++) await selves.nth(i).selectOption('3');
+    // After self-rating: exemplar panel appears
+    await page.waitForSelector('[data-testid="cal-exemplars"]');
+    assert.match(await page.textContent('[data-testid="cal-exemplars-disclaimer"]'), /These are not the answer/);
+    // Three cards, collapsed by default
+    assert.strictEqual(await page.locator('[data-testid^="cal-exemplar-"]').count(), 3);
+    assert.strictEqual(await page.locator('.cal-exemplar-body').count(), 0, 'cards collapsed by default');
+  },
+
+  async 'calibration: expand, read, collapse, return to call without losing state'({ page, url }) {
+    await open(page, url, '#/case?id=str-dc-exit-pace');
+    await page.click('button:has-text("Work it in Decision Studio")');
+    await page.waitForSelector('#dec-title');
+    const title = 'Test exemplar decision';
+    await page.fill('#dec-title', title);
+    const selves = page.locator('[data-input="selfScore"]');
+    for (let i = 0; i < 10; i++) await selves.nth(i).selectOption('2');
+    await page.waitForSelector('[data-testid="cal-exemplars"]');
+    // Expand the score-4 card
+    await page.click('[data-testid="cal-exemplar-4"] .cal-exemplar-header');
+    await page.waitForSelector('[data-testid="cal-exemplar-4"] .cal-exemplar-body');
+    assert.ok((await page.textContent('[data-testid="cal-exemplar-4"] .cal-exemplar-body')).length > 100, 'response text visible');
+    // Expand the score-1 card too
+    await page.click('[data-testid="cal-exemplar-1"] .cal-exemplar-header');
+    assert.strictEqual(await page.locator('.cal-exemplar-body').count(), 2, 'two cards expanded');
+    // Collapse all via "Back to my call"
+    await page.click('button:has-text("Back to my call")');
+    assert.strictEqual(await page.locator('.cal-exemplar-body').count(), 0, 'all cards collapsed');
+    // State preserved
+    assert.strictEqual(await page.inputValue('#dec-title'), title, 'decision title preserved');
+    // Re-expand works
+    await page.click('[data-testid="cal-exemplar-2"] .cal-exemplar-header');
+    await page.waitForSelector('[data-testid="cal-exemplar-2"] .cal-exemplar-body');
+  },
+
+  async 'calibration: fallback when a case has no exemplars'({ page, url }) {
+    await open(page, url, '#/case?id=str-multicloud-default');
+    await page.click('button:has-text("Work it in Decision Studio")');
+    await page.waitForSelector('#dec-title');
+    const selves = page.locator('[data-input="selfScore"]');
+    for (let i = 0; i < 10; i++) await selves.nth(i).selectOption('3');
+    await page.waitForSelector('[data-testid="cal-exemplars"]');
+    assert.match(await page.textContent('[data-testid="cal-exemplars"]'), /No exemplars yet for this case/);
+    assert.strictEqual(await page.locator('[data-testid^="cal-exemplar-"]').count(), 0, 'no exemplar cards for a case without exemplars');
+  },
 };
