@@ -146,7 +146,7 @@ registerFeature({
       s.responses = s.responses || {};
       s.responses[ds.persona] = v;
       save();
-      return false;
+      return true;
     },
   },
   actions: {
