@@ -30,6 +30,7 @@ function viewCommand() {
     '<p class="small muted" data-testid="mentorship-line">The Mentorship layer shows you what a 4 looks like, what your own patterns are, and what a skeptical panel would ask. It does not tell you what to decide.</p>' +
     '<p class="small" data-testid="cal-exemplars-prompt">Three cases now have calibration exemplars. <a href="' + hrefFor('cases') + '">Compare your last call</a>.</p>' +
     '<p class="small" data-testid="pattern-report-prompt"><a href="' + hrefFor('patterns') + '">See your own patterns</a> — what your decision history says about how you decide.</p>' +
+    '<p class="small" data-testid="rep-prompt"><a href="' + hrefFor('rep') + '">This week\'s rep</a> — one case chosen for you each week. Work it your way.</p>' +
     '<section aria-labelledby="q-h"><h2 id="q-h">Re-decision Queue <span class="pill ' + (queue.length ? 'danger' : '') + '" data-testid="queue-count">' + queue.length + '</span></h2>' + queueHtml + '</section>' +
     '<div class="grid" style="margin-top:1rem">' +
       '<section class="card"><h2>Open decisions awaiting a call</h2>' + (open.length ? '<ul>' + open.map((d) => '<li><a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a></li>').join('') + '</ul>' : '<p class="muted">None open.</p>') + '</section>' +
