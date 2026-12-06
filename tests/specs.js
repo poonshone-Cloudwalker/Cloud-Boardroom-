@@ -65,6 +65,62 @@ async function createDecision(page, opts) {
   return id;
 }
 
+/* ── Mentorship Layer test helpers ── */
+
+// Navigate to a library case and start it in Decision Studio; returns the decision id.
+async function startFromCase(page, caseId) {
+  await go(page, '#/case?id=' + caseId);
+  await page.click('button:has-text("Work it in Decision Studio")');
+  await page.waitForSelector('#dec-title');
+  return S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].id);
+}
+
+// Self-rate all 10 calibration dimensions to the given score.
+async function selfRateAll(page, score) {
+  const selves = page.locator('[data-input="selfScore"]');
+  for (let i = 0; i < 10; i++) await selves.nth(i).selectOption(String(score));
+}
+
+// Convene the Socratic panel for a decision; waits for cards to render.
+async function convenePanel(page, decId) {
+  await go(page, '#/socratic');
+  await page.waitForSelector('[data-testid="socratic-setup"]');
+  await page.selectOption('#socratic-subject', decId);
+  await page.click('button:has-text("Convene the Socratic panel")');
+  await page.waitForSelector('[data-testid="socratic-card"]');
+}
+
+// Record N decisions with a title prefix and spaced trigger dates.
+async function recordDecisions(page, count, prefix) {
+  for (let i = 0; i < count; i++) await createDecision(page, { title: prefix + ' ' + (i + 1), triggerDate: isoDay(Date.now() + (30 + i) * DAY) });
+}
+
+// The seven card testids that a full pattern report renders.
+const PATTERN_CARD_IDS = ['pattern-dimensions', 'pattern-calibration', 'pattern-persona', 'pattern-outcomes', 'pattern-reversibility', 'pattern-risk', 'pattern-triggers'];
+
+// Assert all seven pattern report cards are rendered.
+async function assertPatternCards(page) {
+  for (const id of PATTERN_CARD_IDS) assert.ok(await page.locator('[data-testid="' + id + '"]').count() > 0, id + ' card rendered');
+}
+
+// Assert the weekly rep renders with a week label, title, and two upcoming entries.
+async function assertRepRenders(page) {
+  await page.waitForSelector('[data-testid="rep-current"]');
+  assert.match(await page.textContent('[data-testid="rep-current"]'), /Week \d+ · \d{4}/);
+  assert.ok((await page.textContent('[data-testid="rep-title"]')).trim().length > 0, 'rep has a title');
+  assert.ok(await page.locator('[data-testid="rep-upcoming"] li').count() >= 2, 'two upcoming reps shown');
+}
+
+// Clear all workspace decisions and Socratic sessions for consistent teardown.
+async function clearWorkspace(page) {
+  await S(page, () => {
+    const ws = window.CloudBoardroom.S.ws;
+    if (ws.decisions) ws.decisions.items = [];
+    if (ws.socratic) ws.socratic.sessions = [];
+  });
+  await settle(page);
+}
+
 module.exports = {
   async 'boots offline with no key, CSP set, no network requests'({ page, url }) {
     const external = [];
@@ -1157,499 +1213,470 @@ module.exports = {
   },
 
   async 'calibration: exemplars hidden until self-rating complete, then shown with disclaimer'({ page, url }) {
-    await open(page, url, '#/case?id=str-dc-exit-pace');
-    await page.click('button:has-text("Work it in Decision Studio")');
-    await page.waitForSelector('#dec-title');
-    // Before self-rating: no exemplar panel
-    assert.strictEqual(await page.locator('[data-testid="cal-exemplars"]').count(), 0, 'exemplars hidden before self-rating');
-    // Self-rate all 10 dimensions
-    const selves = page.locator('[data-input="selfScore"]');
-    for (let i = 0; i < 10; i++) await selves.nth(i).selectOption('3');
-    // After self-rating: exemplar panel appears
-    await page.waitForSelector('[data-testid="cal-exemplars"]');
-    assert.match(await page.textContent('[data-testid="cal-exemplars-disclaimer"]'), /These are not the answer/);
-    // Three cards, collapsed by default
-    assert.strictEqual(await page.locator('[data-testid^="cal-exemplar-"]').count(), 3);
-    assert.strictEqual(await page.locator('.cal-exemplar-body').count(), 0, 'cards collapsed by default');
+    try {
+      await open(page, url, '#/case?id=str-dc-exit-pace');
+      await page.click('button:has-text("Work it in Decision Studio")');
+      await page.waitForSelector('#dec-title');
+      // Before self-rating: no exemplar panel
+      assert.strictEqual(await page.locator('[data-testid="cal-exemplars"]').count(), 0, 'exemplars hidden before self-rating');
+      // Self-rate all 10 dimensions
+      await selfRateAll(page, 3);
+      // After self-rating: exemplar panel appears
+      await page.waitForSelector('[data-testid="cal-exemplars"]');
+      assert.match(await page.textContent('[data-testid="cal-exemplars-disclaimer"]'), /These are not the answer/);
+      // Three cards, collapsed by default
+      assert.strictEqual(await page.locator('[data-testid^="cal-exemplar-"]').count(), 3);
+      assert.strictEqual(await page.locator('.cal-exemplar-body').count(), 0, 'cards collapsed by default');
+    } finally { await clearWorkspace(page); }
   },
 
   async 'calibration: expand, read, collapse, return to call without losing state'({ page, url }) {
-    await open(page, url, '#/case?id=str-dc-exit-pace');
-    await page.click('button:has-text("Work it in Decision Studio")');
-    await page.waitForSelector('#dec-title');
-    const title = 'Test exemplar decision';
-    await page.fill('#dec-title', title);
-    const selves = page.locator('[data-input="selfScore"]');
-    for (let i = 0; i < 10; i++) await selves.nth(i).selectOption('2');
-    await page.waitForSelector('[data-testid="cal-exemplars"]');
-    // Expand the score-4 card
-    await page.click('[data-testid="cal-exemplar-4"] .cal-exemplar-header');
-    await page.waitForSelector('[data-testid="cal-exemplar-4"] .cal-exemplar-body');
-    assert.ok((await page.textContent('[data-testid="cal-exemplar-4"] .cal-exemplar-body')).length > 100, 'response text visible');
-    // Expand the score-1 card too
-    await page.click('[data-testid="cal-exemplar-1"] .cal-exemplar-header');
-    assert.strictEqual(await page.locator('.cal-exemplar-body').count(), 2, 'two cards expanded');
-    // Collapse all via "Back to my call"
-    await page.click('button:has-text("Back to my call")');
-    assert.strictEqual(await page.locator('.cal-exemplar-body').count(), 0, 'all cards collapsed');
-    // State preserved
-    assert.strictEqual(await page.inputValue('#dec-title'), title, 'decision title preserved');
-    // Re-expand works
-    await page.click('[data-testid="cal-exemplar-2"] .cal-exemplar-header');
-    await page.waitForSelector('[data-testid="cal-exemplar-2"] .cal-exemplar-body');
+    try {
+      await open(page, url, '#/case?id=str-dc-exit-pace');
+      await page.click('button:has-text("Work it in Decision Studio")');
+      await page.waitForSelector('#dec-title');
+      const title = 'Test exemplar decision';
+      await page.fill('#dec-title', title);
+      await selfRateAll(page, 2);
+      await page.waitForSelector('[data-testid="cal-exemplars"]');
+      // Expand the score-4 card
+      await page.click('[data-testid="cal-exemplar-4"] .cal-exemplar-header');
+      await page.waitForSelector('[data-testid="cal-exemplar-4"] .cal-exemplar-body');
+      assert.ok((await page.textContent('[data-testid="cal-exemplar-4"] .cal-exemplar-body')).length > 100, 'response text visible');
+      // Expand the score-1 card too
+      await page.click('[data-testid="cal-exemplar-1"] .cal-exemplar-header');
+      assert.strictEqual(await page.locator('.cal-exemplar-body').count(), 2, 'two cards expanded');
+      // Collapse all via "Back to my call"
+      await page.click('button:has-text("Back to my call")');
+      assert.strictEqual(await page.locator('.cal-exemplar-body').count(), 0, 'all cards collapsed');
+      // State preserved
+      assert.strictEqual(await page.inputValue('#dec-title'), title, 'decision title preserved');
+      // Re-expand works
+      await page.click('[data-testid="cal-exemplar-2"] .cal-exemplar-header');
+      await page.waitForSelector('[data-testid="cal-exemplar-2"] .cal-exemplar-body');
+    } finally { await clearWorkspace(page); }
   },
 
   async 'calibration: fallback when a case has no exemplars'({ page, url }) {
-    await open(page, url, '#/case?id=str-multicloud-default');
-    await page.click('button:has-text("Work it in Decision Studio")');
-    await page.waitForSelector('#dec-title');
-    const selves = page.locator('[data-input="selfScore"]');
-    for (let i = 0; i < 10; i++) await selves.nth(i).selectOption('3');
-    await page.waitForSelector('[data-testid="cal-exemplars"]');
-    assert.match(await page.textContent('[data-testid="cal-exemplars"]'), /No exemplars yet for this case/);
-    assert.strictEqual(await page.locator('[data-testid^="cal-exemplar-"]').count(), 0, 'no exemplar cards for a case without exemplars');
+    try {
+      await open(page, url, '#/case?id=str-multicloud-default');
+      await page.click('button:has-text("Work it in Decision Studio")');
+      await page.waitForSelector('#dec-title');
+      await selfRateAll(page, 3);
+      await page.waitForSelector('[data-testid="cal-exemplars"]');
+      assert.match(await page.textContent('[data-testid="cal-exemplars"]'), /No exemplars yet for this case/);
+      assert.strictEqual(await page.locator('[data-testid^="cal-exemplar-"]').count(), 0, 'no exemplar cards for a case without exemplars');
+    } finally { await clearWorkspace(page); }
   },
 
   async 'patterns: threshold below 10, full report at 10+, all cards render'({ page, url }) {
-    await open(page, url);
-    // Nav link exists
-    assert.ok(await page.locator('a[href="#/patterns"]').count() > 0, 'pattern report in nav');
-    // Command center links to it
-    assert.match(await page.textContent('[data-testid="pattern-report-prompt"]'), /See your own patterns/);
-    // Below threshold: shows progress card
-    await go(page, '#/patterns');
-    await page.waitForSelector('[data-testid="pattern-threshold"]');
-    assert.match(await page.textContent('[data-testid="pattern-threshold"]'), /at least 10/);
-    assert.strictEqual(await page.locator('[data-testid^="pattern-"]').count(), 1, 'only the threshold card below 10');
-    // Create 10 recorded decisions
-    for (let i = 0; i < 10; i++) await createDecision(page, { title: 'Pattern test ' + (i + 1), triggerDate: isoDay(Date.now() + (30 + i) * DAY) });
-    // Full report: threshold gone, all 8 cards present
-    await go(page, '#/patterns');
-    await page.waitForSelector('[data-testid="pattern-dimensions"]');
-    assert.strictEqual(await page.locator('[data-testid="pattern-threshold"]').count(), 0, 'threshold card gone at 10');
-    const ids = ['pattern-dimensions', 'pattern-calibration', 'pattern-persona', 'pattern-outcomes', 'pattern-reversibility', 'pattern-risk', 'pattern-triggers'];
-    for (const id of ids) assert.ok(await page.locator('[data-testid="' + id + '"]').count() > 0, id + ' card rendered');
-    assert.match(await page.textContent('[data-testid="pattern-count"]'), /10 recorded decisions/);
+    try {
+      await open(page, url);
+      // Nav link exists
+      assert.ok(await page.locator('a[href="#/patterns"]').count() > 0, 'pattern report in nav');
+      // Command center links to it
+      assert.match(await page.textContent('[data-testid="pattern-report-prompt"]'), /See your own patterns/);
+      // Below threshold: shows progress card
+      await go(page, '#/patterns');
+      await page.waitForSelector('[data-testid="pattern-threshold"]');
+      assert.match(await page.textContent('[data-testid="pattern-threshold"]'), /at least 10/);
+      assert.strictEqual(await page.locator('[data-testid^="pattern-"]').count(), 1, 'only the threshold card below 10');
+      // Create 10 recorded decisions to cross the threshold
+      await recordDecisions(page, 10, 'Pattern test');
+      // Full report: threshold gone, all seven cards present
+      await go(page, '#/patterns');
+      await page.waitForSelector('[data-testid="pattern-dimensions"]');
+      assert.strictEqual(await page.locator('[data-testid="pattern-threshold"]').count(), 0, 'threshold card gone at 10');
+      await assertPatternCards(page);
+      assert.match(await page.textContent('[data-testid="pattern-count"]'), /10 recorded decisions/);
+    } finally { await clearWorkspace(page); }
   },
 
   async 'patterns: drill-down link filters the Decision Studio by persona'({ page, url }) {
-    await open(page, url);
-    for (let i = 0; i < 10; i++) await createDecision(page, { title: 'Pattern drill test ' + (i + 1), triggerDate: isoDay(Date.now() + (30 + i) * DAY) });
-    await go(page, '#/patterns');
-    await page.waitForSelector('[data-testid="pattern-persona"]');
-    // All decisions are strategy persona (default), so the drill-down button should exist
-    const btn = page.locator('[data-testid="pattern-persona"] button[data-action="patternFilter"]');
-    assert.ok(await btn.count() > 0, 'persona drill-down button exists');
-    await btn.click();
-    await page.waitForSelector('h1:has-text("Decision Studio")');
-    // The studio persona filter should be set to the dominant persona
-    const filterVal = await page.evaluate(() => {
-      const sel = document.querySelector('select[data-input="decFilter"][data-field="persona"]');
-      return sel ? sel.value : null;
-    });
-    assert.ok(filterVal && filterVal !== '', 'studio persona filter is set after drill-down');
+    try {
+      await open(page, url);
+      await recordDecisions(page, 10, 'Pattern drill test');
+      await go(page, '#/patterns');
+      await page.waitForSelector('[data-testid="pattern-persona"]');
+      // All decisions are strategy persona (default), so the drill-down button should exist
+      const btn = page.locator('[data-testid="pattern-persona"] button[data-action="patternFilter"]');
+      assert.ok(await btn.count() > 0, 'persona drill-down button exists');
+      await btn.click();
+      await page.waitForSelector('h1:has-text("Decision Studio")');
+      // The studio persona filter should be set to the dominant persona
+      const filterVal = await page.evaluate(() => {
+        const sel = document.querySelector('select[data-input="decFilter"][data-field="persona"]');
+        return sel ? sel.value : null;
+      });
+      assert.ok(filterVal && filterVal !== '', 'studio persona filter is set after drill-down');
+    } finally { await clearWorkspace(page); }
   },
 
   async 'patterns: transitions from progress prompt to full report on the 10th decision'({ page, url }) {
-    await open(page, url);
-    // Create 9 decisions — still below the threshold
-    for (let i = 0; i < 9; i++) await createDecision(page, { title: 'Transition test ' + (i + 1), triggerDate: isoDay(Date.now() + (30 + i) * DAY) });
-    await go(page, '#/patterns');
-    await page.waitForSelector('[data-testid="pattern-threshold"]');
-    assert.match(await page.textContent('[data-testid="pattern-threshold"]'), /9 recorded decision/);
-    assert.strictEqual(await page.locator('[data-testid="pattern-dimensions"]').count(), 0, 'no dimension card below threshold');
-    // Record the 10th decision
-    await createDecision(page, { title: 'Transition test 10 — the one that tips it', triggerDate: isoDay(Date.now() + 39 * DAY) });
-    // Reload the patterns view — the progress prompt must be gone and the full report visible
-    await go(page, '#/patterns');
-    await page.waitForSelector('[data-testid="pattern-dimensions"]');
-    assert.strictEqual(await page.locator('[data-testid="pattern-threshold"]').count(), 0, 'threshold card gone after 10th decision');
-    const ids = ['pattern-dimensions', 'pattern-calibration', 'pattern-persona', 'pattern-outcomes', 'pattern-reversibility', 'pattern-risk', 'pattern-triggers'];
-    for (const id of ids) assert.ok(await page.locator('[data-testid="' + id + '"]').count() > 0, id + ' card rendered after transition');
-    assert.match(await page.textContent('[data-testid="pattern-count"]'), /10 recorded decisions/);
+    try {
+      await open(page, url);
+      // Create 9 decisions — still below the threshold
+      await recordDecisions(page, 9, 'Transition test');
+      await go(page, '#/patterns');
+      await page.waitForSelector('[data-testid="pattern-threshold"]');
+      assert.match(await page.textContent('[data-testid="pattern-threshold"]'), /9 recorded decision/);
+      assert.strictEqual(await page.locator('[data-testid="pattern-dimensions"]').count(), 0, 'no dimension card below threshold');
+      // Record the 10th decision
+      await createDecision(page, { title: 'Transition test 10 — the one that tips it', triggerDate: isoDay(Date.now() + 39 * DAY) });
+      // Reload the patterns view — the progress prompt must be gone and the full report visible
+      await go(page, '#/patterns');
+      await page.waitForSelector('[data-testid="pattern-dimensions"]');
+      assert.strictEqual(await page.locator('[data-testid="pattern-threshold"]').count(), 0, 'threshold card gone after 10th decision');
+      await assertPatternCards(page);
+      assert.match(await page.textContent('[data-testid="pattern-count"]'), /10 recorded decisions/);
+    } finally { await clearWorkspace(page); }
   },
 
   async 'weekly rep: deterministic ISO week rotation, nav link, command center link'({ page, url }) {
-    await open(page, url);
-    // Nav link exists
-    assert.ok(await page.locator('a[href="#/rep"]').count() > 0, 'weekly rep in nav');
-    // Command center links to it
-    assert.match(await page.textContent('[data-testid="rep-prompt"]'), /This week's rep/);
-    await go(page, '#/rep');
-    await page.waitForSelector('[data-testid="rep-current"]');
-    // Week label and title present
-    assert.match(await page.textContent('[data-testid="rep-current"]'), /Week \d+ · \d{4}/);
-    const title = await page.textContent('[data-testid="rep-title"]');
-    assert.ok(title && title.trim().length > 0, 'rep title rendered');
-    // Upcoming section shows next two reps
-    assert.ok(await page.locator('[data-testid="rep-upcoming"] li').count() >= 2, 'two upcoming reps shown');
+    try {
+      await open(page, url);
+      // Nav link exists
+      assert.ok(await page.locator('a[href="#/rep"]').count() > 0, 'weekly rep in nav');
+      // Command center links to it
+      assert.match(await page.textContent('[data-testid="rep-prompt"]'), /This week's rep/);
+      await go(page, '#/rep');
+      await assertRepRenders(page);
+    } finally { await clearWorkspace(page); }
   },
 
   async 'weekly rep: same ISO week always picks the same case'({ page, url }) {
-    // Use a fixed clock at a known date to get a deterministic ISO week
-    const t0 = new Date('2027-06-15T10:00:00').getTime(); // ISO week 24 of 2027
-    await page.clock.install({ time: t0 });
-    await open(page, url);
-    await go(page, '#/rep');
-    await page.waitForSelector('[data-testid="rep-title"]');
-    const titleA = (await page.textContent('[data-testid="rep-title"]')).trim();
-    // Reload at the same clock time — the rep must not change
-    await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
-    await go(page, '#/rep');
-    await page.waitForSelector('[data-testid="rep-title"]');
-    const titleB = (await page.textContent('[data-testid="rep-title"]')).trim();
-    assert.strictEqual(titleA, titleB, 'same week picks the same case');
-    // Advance one week — the rep must change (18 cases, so +1 week = different index)
-    await page.clock.setSystemTime(t0 + 7 * DAY);
-    await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
-    await go(page, '#/rep');
-    await page.waitForSelector('[data-testid="rep-title"]');
-    const titleC = (await page.textContent('[data-testid="rep-title"]')).trim();
-    assert.notStrictEqual(titleC, titleA, 'next week picks a different case');
-    // Verify the deterministic index: week 24 -> index (24-1) % 18 = 5
-    const expected = await S(page, () => window.CloudBoardroom.S.lib.decisions[5].title);
-    assert.strictEqual(titleA, expected, 'ISO week 24 maps to library index 5');
+    try {
+      // Use a fixed clock at a known date to get a deterministic ISO week
+      const t0 = new Date('2027-06-15T10:00:00').getTime(); // ISO week 24 of 2027
+      await page.clock.install({ time: t0 });
+      await open(page, url);
+      await go(page, '#/rep');
+      await page.waitForSelector('[data-testid="rep-title"]');
+      const titleA = (await page.textContent('[data-testid="rep-title"]')).trim();
+      // Reload at the same clock time — the rep must not change
+      await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
+      await go(page, '#/rep');
+      await page.waitForSelector('[data-testid="rep-title"]');
+      const titleB = (await page.textContent('[data-testid="rep-title"]')).trim();
+      assert.strictEqual(titleA, titleB, 'same week picks the same case');
+      // Advance one week — the rep must change (18 cases, so +1 week = different index)
+      await page.clock.setSystemTime(t0 + 7 * DAY);
+      await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
+      await go(page, '#/rep');
+      await page.waitForSelector('[data-testid="rep-title"]');
+      const titleC = (await page.textContent('[data-testid="rep-title"]')).trim();
+      assert.notStrictEqual(titleC, titleA, 'next week picks a different case');
+      // Verify the deterministic index: week 24 -> index (24-1) % 18 = 5
+      const expected = await S(page, () => window.CloudBoardroom.S.lib.decisions[5].title);
+      assert.strictEqual(titleA, expected, 'ISO week 24 maps to library index 5');
+    } finally { await clearWorkspace(page); }
   },
 
   async 'weekly rep: start copies case into Decision Studio'({ page, url }) {
-    await open(page, url);
-    await go(page, '#/rep');
-    await page.waitForSelector('[data-testid="rep-current"]');
-    const repTitle = (await page.textContent('[data-testid="rep-title"]')).trim();
-    await page.click('button:has-text("Work it in Decision Studio")');
-    await page.waitForSelector('#dec-title');
-    assert.strictEqual(await page.inputValue('#dec-title'), repTitle, 'studio opens with the rep case');
-    const sourceCaseId = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].sourceCaseId);
-    assert.ok(sourceCaseId, 'decision records its source case');
+    try {
+      await open(page, url);
+      await go(page, '#/rep');
+      await page.waitForSelector('[data-testid="rep-current"]');
+      const repTitle = (await page.textContent('[data-testid="rep-title"]')).trim();
+      await page.click('button:has-text("Work it in Decision Studio")');
+      await page.waitForSelector('#dec-title');
+      assert.strictEqual(await page.inputValue('#dec-title'), repTitle, 'studio opens with the rep case');
+      const sourceCaseId = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].sourceCaseId);
+      assert.ok(sourceCaseId, 'decision records its source case');
+    } finally { await clearWorkspace(page); }
   },
 
   async 'socratic: nav link, command center link, empty state without eligible decisions'({ page, url }) {
-    await open(page, url);
-    assert.ok(await page.locator('a[href="#/socratic"]').count() > 0, 'socratic panel in nav');
-    assert.match(await page.textContent('[data-testid="socratic-prompt"]'), /Socratic ARB panel/);
-    await go(page, '#/socratic');
-    await page.waitForSelector('[data-testid="socratic-setup"]');
-    // No eligible decisions yet — should show guidance, no select
-    assert.strictEqual(await page.locator('#socratic-subject').count(), 0, 'no selector when no eligible decisions');
-    assert.match(await page.textContent('[data-testid="socratic-setup"]'), /calibration exemplars/);
+    try {
+      await open(page, url);
+      assert.ok(await page.locator('a[href="#/socratic"]').count() > 0, 'socratic panel in nav');
+      assert.match(await page.textContent('[data-testid="socratic-prompt"]'), /Socratic ARB panel/);
+      await go(page, '#/socratic');
+      await page.waitForSelector('[data-testid="socratic-setup"]');
+      // No eligible decisions yet — should show guidance, no select
+      assert.strictEqual(await page.locator('#socratic-subject').count(), 0, 'no selector when no eligible decisions');
+      assert.match(await page.textContent('[data-testid="socratic-setup"]'), /calibration exemplars/);
+    } finally { await clearWorkspace(page); }
   },
 
   async 'socratic: convenes panel from a decision with exemplars, four counter-perspectives render'({ page, url }) {
-    await open(page, url);
-    // Start a decision from a case that has calibration exemplars
-    await go(page, '#/case?id=str-dc-exit-pace');
-    await page.click('button:has-text("Work it in Decision Studio")');
-    await page.waitForSelector('#dec-title');
-    const decId = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].id);
-    // Convene the Socratic panel
-    await go(page, '#/socratic');
-    await page.waitForSelector('[data-testid="socratic-setup"]');
-    await page.selectOption('#socratic-subject', decId);
-    await page.click('button:has-text("Convene the Socratic panel")');
-    await page.waitForSelector('[data-testid="socratic-card"]');
-    // Four counter-perspective cards (one per persona)
-    assert.strictEqual(await page.locator('[data-testid="socratic-card"]').count(), 4, 'four persona counter-perspectives');
-    // Each card has a persona pill and an exemplar note
-    const personas = await page.$$eval('[data-testid="socratic-card"] .pill.gold', (e) => e.map((x) => x.textContent.trim()));
-    assert.deepStrictEqual(personas.sort(), ['App owner', 'CFO', 'CISO', 'Platform lead']);
-    assert.strictEqual(await page.locator('[data-testid="socratic-exemplar-note"]').count(), 4, 'each card draws on an exemplar note');
-    // The summary line mentions the panel uses exemplars
-    assert.match(await page.textContent('[data-testid="socratic-summary"]'), /exemplars/);
+    try {
+      await open(page, url);
+      // Start a decision from a case that has calibration exemplars
+      const decId = await startFromCase(page, 'str-dc-exit-pace');
+      // Convene the Socratic panel
+      await convenePanel(page, decId);
+      // Four counter-perspective cards (one per persona)
+      assert.strictEqual(await page.locator('[data-testid="socratic-card"]').count(), 4, 'four persona counter-perspectives');
+      // Each card has a persona pill and an exemplar note
+      const personas = await page.$$eval('[data-testid="socratic-card"] .pill.gold', (e) => e.map((x) => x.textContent.trim()));
+      assert.deepStrictEqual(personas.sort(), ['App owner', 'CFO', 'CISO', 'Platform lead']);
+      assert.strictEqual(await page.locator('[data-testid="socratic-exemplar-note"]').count(), 4, 'each card draws on an exemplar note');
+      // The summary line mentions the panel uses exemplars
+      assert.match(await page.textContent('[data-testid="socratic-summary"]'), /exemplars/);
+    } finally { await clearWorkspace(page); }
   },
 
   async 'socratic: user can respond to a counter-perspective and it persists'({ page, url }) {
-    await open(page, url);
-    await go(page, '#/case?id=str-dc-exit-pace');
-    await page.click('button:has-text("Work it in Decision Studio")');
-    await page.waitForSelector('#dec-title');
-    const decId = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].id);
-    await go(page, '#/socratic');
-    await page.selectOption('#socratic-subject', decId);
-    await page.click('button:has-text("Convene the Socratic panel")');
-    await page.waitForSelector('[data-testid="socratic-card"]');
-    // Respond to the CISO counter-perspective
-    const cisoCard = page.locator('[data-testid="socratic-card"][data-persona="ciso"]');
-    const textarea = cisoCard.locator('textarea');
-    await textarea.fill('I had not considered that framing. If I approached risk the way the exemplar did, I would add a blast-radius analysis before committing.');
-    await settle(page);
-    // The response is saved in the session
-    const saved = await S(page, () => {
-      const s = window.CloudBoardroom.S.ws.socratic.sessions[0];
-      return s.responses.ciso;
-    });
-    assert.ok(saved && saved.includes('blast-radius'), 'CISO response persisted in the session');
-    // Summary reflects engagement
-    assert.match(await page.textContent('[data-testid="socratic-summary"]'), /1 of 4/);
+    try {
+      await open(page, url);
+      const decId = await startFromCase(page, 'str-dc-exit-pace');
+      await convenePanel(page, decId);
+      // Respond to the CISO counter-perspective
+      const cisoCard = page.locator('[data-testid="socratic-card"][data-persona="ciso"]');
+      const textarea = cisoCard.locator('textarea');
+      await textarea.fill('I had not considered that framing. If I approached risk the way the exemplar did, I would add a blast-radius analysis before committing.');
+      await settle(page);
+      // The response is saved in the session
+      const saved = await S(page, () => {
+        const s = window.CloudBoardroom.S.ws.socratic.sessions[0];
+        return s.responses.ciso;
+      });
+      assert.ok(saved && saved.includes('blast-radius'), 'CISO response persisted in the session');
+      // Summary reflects engagement
+      assert.match(await page.textContent('[data-testid="socratic-summary"]'), /1 of 4/);
+    } finally { await clearWorkspace(page); }
   },
 
   async 'socratic: weakest dimension per persona identified with score-appropriate question'({ page, url }) {
-    await open(page, url);
-    // Start a decision from a case whose score-4 exemplar has notes for all 10 dimensions
-    await go(page, '#/case?id=str-dc-exit-pace');
-    await page.click('button:has-text("Work it in Decision Studio")');
-    await page.waitForSelector('#dec-title');
-    const decId = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].id);
+    try {
+      await open(page, url);
+      const decId = await startFromCase(page, 'str-dc-exit-pace');
 
-    // Set overrides so each persona's domain has a clear weakest at a distinct score level:
-    //   CISO:          risk=1,         assumptions=4, reversibility=4, brownfield=4 → weakest = risk (1, danger)
-    //   CFO:           tradeoffs=2,    cost=4,       ask=4,            comms=4      → weakest = tradeoffs (2, warn)
-    //   Platform lead: options=3,      brownfield=4, reversibility=4, framing=4   → weakest = options (3, ok)
-    //   App owner:     all dims at 4,  first in RUBRIC order = framing               → weakest = framing (4, ok)
-    await S(page, (id) => {
-      const d = window.CloudBoardroom.S.ws.decisions.items.find((x) => x.id === id);
-      d.rubric = d.rubric || {};
-      d.rubric.overrides = { framing: 4, assumptions: 4, options: 3, tradeoffs: 2, brownfield: 4, risk: 1, cost: 4, reversibility: 4, comms: 4, ask: 4 };
-    }, decId);
-    await settle(page);
+      // Set overrides so each persona's domain has a clear weakest at a distinct score level:
+      //   CISO:          risk=1,         assumptions=4, reversibility=4, brownfield=4 → weakest = risk (1, danger)
+      //   CFO:           tradeoffs=2,    cost=4,       ask=4,            comms=4      → weakest = tradeoffs (2, warn)
+      //   Platform lead: options=3,      brownfield=4, reversibility=4, framing=4   → weakest = options (3, ok)
+      //   App owner:     all dims at 4,  first in RUBRIC order = framing               → weakest = framing (4, ok)
+      await S(page, (id) => {
+        const d = window.CloudBoardroom.S.ws.decisions.items.find((x) => x.id === id);
+        d.rubric = d.rubric || {};
+        d.rubric.overrides = { framing: 4, assumptions: 4, options: 3, tradeoffs: 2, brownfield: 4, risk: 1, cost: 4, reversibility: 4, comms: 4, ask: 4 };
+      }, decId);
+      await settle(page);
 
-    // Convene the Socratic panel
-    await go(page, '#/socratic');
-    await page.waitForSelector('[data-testid="socratic-setup"]');
-    await page.selectOption('#socratic-subject', decId);
-    await page.click('button:has-text("Convene the Socratic panel")');
-    await page.waitForSelector('[data-testid="socratic-card"]');
+      await convenePanel(page, decId);
 
-    // Verify the internal perspective data: weakest dimension id, score, kind, and label per persona
-    const perspectives = await S(page, () =>
-      Object.fromEntries(window.CloudBoardroom.S.ws.socratic.sessions[0].perspectives.map((p) =>
-        [p.persona, { dimension: p.dimension, dimensionLabel: p.dimensionLabel, userScore: p.userScore, kind: p.kind }])));
-    // CISO — weakest is "risk" at score 1 (danger)
-    assert.strictEqual(perspectives.ciso.dimension, 'risk');
-    assert.strictEqual(perspectives.ciso.userScore, 1);
-    assert.strictEqual(perspectives.ciso.kind, 'danger');
-    assert.strictEqual(perspectives.ciso.dimensionLabel, 'Risk and compliance');
-    // CFO — weakest is "tradeoffs" at score 2 (warn)
-    assert.strictEqual(perspectives.cfo.dimension, 'tradeoffs');
-    assert.strictEqual(perspectives.cfo.userScore, 2);
-    assert.strictEqual(perspectives.cfo.kind, 'warn');
-    assert.strictEqual(perspectives.cfo.dimensionLabel, 'Trade-off reasoning');
-    // Platform lead — weakest is "options" at score 3 (ok)
-    assert.strictEqual(perspectives['platform-lead'].dimension, 'options');
-    assert.strictEqual(perspectives['platform-lead'].userScore, 3);
-    assert.strictEqual(perspectives['platform-lead'].kind, 'ok');
-    assert.strictEqual(perspectives['platform-lead'].dimensionLabel, 'Option coverage');
-    // App owner — all dims tied at 4, stable sort keeps first in RUBRIC order: framing (ok)
-    assert.strictEqual(perspectives['app-owner'].dimension, 'framing');
-    assert.strictEqual(perspectives['app-owner'].userScore, 4);
-    assert.strictEqual(perspectives['app-owner'].kind, 'ok');
-    assert.strictEqual(perspectives['app-owner'].dimensionLabel, 'Problem framing');
+      // Verify the internal perspective data: weakest dimension id, score, kind, and label per persona
+      const perspectives = await S(page, () =>
+        Object.fromEntries(window.CloudBoardroom.S.ws.socratic.sessions[0].perspectives.map((p) =>
+          [p.persona, { dimension: p.dimension, dimensionLabel: p.dimensionLabel, userScore: p.userScore, kind: p.kind }])));
+      // CISO — weakest is "risk" at score 1 (danger)
+      assert.strictEqual(perspectives.ciso.dimension, 'risk');
+      assert.strictEqual(perspectives.ciso.userScore, 1);
+      assert.strictEqual(perspectives.ciso.kind, 'danger');
+      assert.strictEqual(perspectives.ciso.dimensionLabel, 'Risk and compliance');
+      // CFO — weakest is "tradeoffs" at score 2 (warn)
+      assert.strictEqual(perspectives.cfo.dimension, 'tradeoffs');
+      assert.strictEqual(perspectives.cfo.userScore, 2);
+      assert.strictEqual(perspectives.cfo.kind, 'warn');
+      assert.strictEqual(perspectives.cfo.dimensionLabel, 'Trade-off reasoning');
+      // Platform lead — weakest is "options" at score 3 (ok)
+      assert.strictEqual(perspectives['platform-lead'].dimension, 'options');
+      assert.strictEqual(perspectives['platform-lead'].userScore, 3);
+      assert.strictEqual(perspectives['platform-lead'].kind, 'ok');
+      assert.strictEqual(perspectives['platform-lead'].dimensionLabel, 'Option coverage');
+      // App owner — all dims tied at 4, stable sort keeps first in RUBRIC order: framing (ok)
+      assert.strictEqual(perspectives['app-owner'].dimension, 'framing');
+      assert.strictEqual(perspectives['app-owner'].userScore, 4);
+      assert.strictEqual(perspectives['app-owner'].kind, 'ok');
+      assert.strictEqual(perspectives['app-owner'].dimensionLabel, 'Problem framing');
 
-    // CISO card (score 1 ≤ 2): "What would change" question, "barely addresses" assessment, danger pill
-    const cisoCard = page.locator('[data-testid="socratic-card"][data-persona="ciso"]');
-    assert.match(await cisoCard.textContent(), /What would change in your call if you framed risk and compliance the way the exemplar did\?/);
-    assert.match(await cisoCard.textContent(), /barely addresses this \(1\/4\)/);
-    assert.ok(await cisoCard.locator('.pill.danger').count() > 0, 'CISO card has a danger pill');
+      // CISO card (score 1 ≤ 2): "What would change" question, "barely addresses" assessment, danger pill
+      const cisoCard = page.locator('[data-testid="socratic-card"][data-persona="ciso"]');
+      assert.match(await cisoCard.textContent(), /What would change in your call if you framed risk and compliance the way the exemplar did\?/);
+      assert.match(await cisoCard.textContent(), /barely addresses this \(1\/4\)/);
+      assert.ok(await cisoCard.locator('.pill.danger').count() > 0, 'CISO card has a danger pill');
 
-    // CFO card (score 2 ≤ 2): "What would change" question, "thin here" assessment, warn pill
-    const cfoCard = page.locator('[data-testid="socratic-card"][data-persona="cfo"]');
-    assert.match(await cfoCard.textContent(), /What would change in your call if you framed trade-off reasoning the way the exemplar did\?/);
-    assert.match(await cfoCard.textContent(), /thin here \(2\/4\)/);
-    assert.ok(await cfoCard.locator('.pill.warn').count() > 0, 'CFO card has a warn pill');
+      // CFO card (score 2 ≤ 2): "What would change" question, "thin here" assessment, warn pill
+      const cfoCard = page.locator('[data-testid="socratic-card"][data-persona="cfo"]');
+      assert.match(await cfoCard.textContent(), /What would change in your call if you framed trade-off reasoning the way the exemplar did\?/);
+      assert.match(await cfoCard.textContent(), /thin here \(2\/4\)/);
+      assert.ok(await cfoCard.locator('.pill.warn').count() > 0, 'CFO card has a warn pill');
 
-    // Platform lead card (score 3 > 2): "agrees with you" question, "solid here" assessment, ok pill
-    const pltCard = page.locator('[data-testid="socratic-card"][data-persona="platform-lead"]');
-    assert.match(await pltCard.textContent(), /The exemplar agrees with you here/);
-    assert.match(await pltCard.textContent(), /solid here \(3\/4\)/);
-    assert.ok(await pltCard.locator('.pill.ok').count() > 0, 'platform-lead card has an ok pill');
+      // Platform lead card (score 3 > 2): "agrees with you" question, "solid here" assessment, ok pill
+      const pltCard = page.locator('[data-testid="socratic-card"][data-persona="platform-lead"]');
+      assert.match(await pltCard.textContent(), /The exemplar agrees with you here/);
+      assert.match(await pltCard.textContent(), /solid here \(3\/4\)/);
+      assert.ok(await pltCard.locator('.pill.ok').count() > 0, 'platform-lead card has an ok pill');
 
-    // App owner card (score 4 > 2): "agrees with you" question, "solid here" assessment, ok pill
-    const appCard = page.locator('[data-testid="socratic-card"][data-persona="app-owner"]');
-    assert.match(await appCard.textContent(), /The exemplar agrees with you here/);
-    assert.match(await appCard.textContent(), /solid here \(4\/4\)/);
-    assert.ok(await appCard.locator('.pill.ok').count() > 0, 'app-owner card has an ok pill');
+      // App owner card (score 4 > 2): "agrees with you" question, "solid here" assessment, ok pill
+      const appCard = page.locator('[data-testid="socratic-card"][data-persona="app-owner"]');
+      assert.match(await appCard.textContent(), /The exemplar agrees with you here/);
+      assert.match(await appCard.textContent(), /solid here \(4\/4\)/);
+      assert.ok(await appCard.locator('.pill.ok').count() > 0, 'app-owner card has an ok pill');
+    } finally { await clearWorkspace(page); }
   },
 
   async 'socratic: question switches from challenge to agreement at the score 2/3 boundary'({ page, url }) {
-    await open(page, url);
-    // Two decisions from the same exemplar case: one with all dims at 2, one with all dims at 3
-    async function panelWithScores(scores) {
-      await go(page, '#/case?id=str-dc-exit-pace');
-      await page.click('button:has-text("Work it in Decision Studio")');
-      await page.waitForSelector('#dec-title');
-      const decId = await S(page, () => window.CloudBoardroom.S.ws.decisions.items.slice().pop().id);
-      await S(page, (arg) => {
-        const d = window.CloudBoardroom.S.ws.decisions.items.find((x) => x.id === arg.id);
-        d.rubric = d.rubric || {};
-        d.rubric.overrides = arg.scores;
-      }, { id: decId, scores });
-      await settle(page);
-      await go(page, '#/socratic');
-      await page.waitForSelector('[data-testid="socratic-setup"]');
-      await page.selectOption('#socratic-subject', decId);
-      await page.click('button:has-text("Convene the Socratic panel")');
-      await page.waitForSelector('[data-testid="socratic-card"]');
-      const ciso = await S(page, () => {
-        const p = window.CloudBoardroom.S.ws.socratic.sessions.slice().pop().perspectives.find((x) => x.persona === 'ciso');
-        return { score: p.userScore, kind: p.kind, dimension: p.dimension };
-      });
-      const cisoCard = page.locator('[data-testid="socratic-card"][data-persona="ciso"]');
-      const question = await cisoCard.locator('strong').last().textContent();
-      return { score: ciso.score, kind: ciso.kind, question };
-    }
+    try {
+      await open(page, url);
+      // Two decisions from the same exemplar case: one with all dims at 2, one with all dims at 3
+      async function panelWithScores(scores) {
+        const decId = await startFromCase(page, 'str-dc-exit-pace');
+        await S(page, (arg) => {
+          const d = window.CloudBoardroom.S.ws.decisions.items.find((x) => x.id === arg.id);
+          d.rubric = d.rubric || {};
+          d.rubric.overrides = arg.scores;
+        }, { id: decId, scores });
+        await settle(page);
+        await convenePanel(page, decId);
+        const ciso = await S(page, () => {
+          const p = window.CloudBoardroom.S.ws.socratic.sessions.slice().pop().perspectives.find((x) => x.persona === 'ciso');
+          return { score: p.userScore, kind: p.kind, dimension: p.dimension };
+        });
+        const cisoCard = page.locator('[data-testid="socratic-card"][data-persona="ciso"]');
+        const question = await cisoCard.locator('strong').last().textContent();
+        return { score: ciso.score, kind: ciso.kind, question };
+      }
 
-    // All dims at 2: score ≤ 2 → "What would change" question, warn pill
-    const low = await panelWithScores({ framing: 2, assumptions: 2, options: 2, tradeoffs: 2, brownfield: 2, risk: 2, cost: 2, reversibility: 2, comms: 2, ask: 2 });
-    assert.strictEqual(low.score, 2);
-    assert.strictEqual(low.kind, 'warn');
-    assert.match(low.question, /What would change in your call if you framed/);
+      // All dims at 2: score ≤ 2 → "What would change" question, warn pill
+      const low = await panelWithScores({ framing: 2, assumptions: 2, options: 2, tradeoffs: 2, brownfield: 2, risk: 2, cost: 2, reversibility: 2, comms: 2, ask: 2 });
+      assert.strictEqual(low.score, 2);
+      assert.strictEqual(low.kind, 'warn');
+      assert.match(low.question, /What would change in your call if you framed/);
 
-    // All dims at 3: score > 2 → "agrees with you" question, ok pill
-    const high = await panelWithScores({ framing: 3, assumptions: 3, options: 3, tradeoffs: 3, brownfield: 3, risk: 3, cost: 3, reversibility: 3, comms: 3, ask: 3 });
-    assert.strictEqual(high.score, 3);
-    assert.strictEqual(high.kind, 'ok');
-    assert.match(high.question, /The exemplar agrees with you here/);
+      // All dims at 3: score > 2 → "agrees with you" question, ok pill
+      const high = await panelWithScores({ framing: 3, assumptions: 3, options: 3, tradeoffs: 3, brownfield: 3, risk: 3, cost: 3, reversibility: 3, comms: 3, ask: 3 });
+      assert.strictEqual(high.score, 3);
+      assert.strictEqual(high.kind, 'ok');
+      assert.match(high.question, /The exemplar agrees with you here/);
+    } finally { await clearWorkspace(page); }
   },
 
   async 'socratic: session and responses survive a page reload (IndexedDB)'({ page, url }) {
-    await open(page, url);
-    // Start a decision from a case that has calibration exemplars
-    await go(page, '#/case?id=str-dc-exit-pace');
-    await page.click('button:has-text("Work it in Decision Studio")');
-    await page.waitForSelector('#dec-title');
-    const decId = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].id);
-    // Convene the Socratic panel
-    await go(page, '#/socratic');
-    await page.waitForSelector('[data-testid="socratic-setup"]');
-    await page.selectOption('#socratic-subject', decId);
-    await page.click('button:has-text("Convene the Socratic panel")');
-    await page.waitForSelector('[data-testid="socratic-card"]');
-    const sessionId = await S(page, () => window.CloudBoardroom.S.ws.socratic.sessions[0].id);
-    // Respond to two counter-perspectives
-    const cisoResp = 'If I framed risk the way the exemplar did, I would add a blast-radius analysis before committing.';
-    await page.locator('[data-testid="socratic-card"][data-persona="ciso"] textarea').fill(cisoResp);
-    await settle(page);
-    const cfoResp = 'On cost, I would model the second cell before approving the full amount.';
-    await page.locator('[data-testid="socratic-card"][data-persona="cfo"] textarea').fill(cfoResp);
-    await settle(page);
-    // Verify responses are in state before reload
-    const before = await S(page, () => {
-      const s = window.CloudBoardroom.S.ws.socratic.sessions[0];
-      return { count: window.CloudBoardroom.S.ws.socratic.sessions.length, responses: s.responses };
-    });
-    assert.strictEqual(before.count, 1, 'one session before reload');
-    assert.ok(before.responses.ciso && before.responses.cfo, 'both responses saved before reload');
-    // Reload — IndexedDB must restore the session and its responses
-    await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
-    const after = await S(page, () => {
-      const sessions = window.CloudBoardroom.S.ws.socratic.sessions || [];
-      return { count: sessions.length, session: sessions[0] };
-    });
-    assert.strictEqual(after.count, 1, 'one session survived reload');
-    assert.ok(after.session, 'session object exists after reload');
-    assert.strictEqual(after.session.id, sessionId, 'session id matches');
-    assert.strictEqual(after.session.subjectRef, decId, 'subject ref matches');
-    assert.strictEqual(after.session.responses.ciso, cisoResp, 'CISO response survived reload');
-    assert.strictEqual(after.session.responses.cfo, cfoResp, 'CFO response survived reload');
-    assert.strictEqual((after.session.perspectives || []).length, 4, 'all four perspectives survived reload');
-    // The session list on the landing page shows the saved session with engagement progress
-    await go(page, '#/socratic');
-    await page.waitForSelector('[data-testid="socratic-setup"]');
-    assert.match(await page.textContent('main'), /2\/4 engaged/, 'session list shows engagement progress after reload');
-    // Open the session and verify the responses are visible in the textareas
-    await page.click('a[href*="#/socraticSession?id=' + sessionId + '"]');
-    await page.waitForSelector('[data-testid="socratic-card"]');
-    assert.strictEqual(await page.locator('[data-testid="socratic-card"][data-persona="ciso"] textarea').inputValue(), cisoResp, 'CISO response visible in textarea after reload');
-    assert.strictEqual(await page.locator('[data-testid="socratic-card"][data-persona="cfo"] textarea').inputValue(), cfoResp, 'CFO response visible in textarea after reload');
-    assert.match(await page.textContent('[data-testid="socratic-summary"]'), /2 of 4/);
+    try {
+      await open(page, url);
+      const decId = await startFromCase(page, 'str-dc-exit-pace');
+      await convenePanel(page, decId);
+      const sessionId = await S(page, () => window.CloudBoardroom.S.ws.socratic.sessions[0].id);
+      // Respond to two counter-perspectives
+      const cisoResp = 'If I framed risk the way the exemplar did, I would add a blast-radius analysis before committing.';
+      await page.locator('[data-testid="socratic-card"][data-persona="ciso"] textarea').fill(cisoResp);
+      await settle(page);
+      const cfoResp = 'On cost, I would model the second cell before approving the full amount.';
+      await page.locator('[data-testid="socratic-card"][data-persona="cfo"] textarea').fill(cfoResp);
+      await settle(page);
+      // Verify responses are in state before reload
+      const before = await S(page, () => {
+        const s = window.CloudBoardroom.S.ws.socratic.sessions[0];
+        return { count: window.CloudBoardroom.S.ws.socratic.sessions.length, responses: s.responses };
+      });
+      assert.strictEqual(before.count, 1, 'one session before reload');
+      assert.ok(before.responses.ciso && before.responses.cfo, 'both responses saved before reload');
+      // Reload — IndexedDB must restore the session and its responses
+      await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
+      const after = await S(page, () => {
+        const sessions = window.CloudBoardroom.S.ws.socratic.sessions || [];
+        return { count: sessions.length, session: sessions[0] };
+      });
+      assert.strictEqual(after.count, 1, 'one session survived reload');
+      assert.ok(after.session, 'session object exists after reload');
+      assert.strictEqual(after.session.id, sessionId, 'session id matches');
+      assert.strictEqual(after.session.subjectRef, decId, 'subject ref matches');
+      assert.strictEqual(after.session.responses.ciso, cisoResp, 'CISO response survived reload');
+      assert.strictEqual(after.session.responses.cfo, cfoResp, 'CFO response survived reload');
+      assert.strictEqual((after.session.perspectives || []).length, 4, 'all four perspectives survived reload');
+      // The session list on the landing page shows the saved session with engagement progress
+      await go(page, '#/socratic');
+      await page.waitForSelector('[data-testid="socratic-setup"]');
+      assert.match(await page.textContent('main'), /2\/4 engaged/, 'session list shows engagement progress after reload');
+      // Open the session and verify the responses are visible in the textareas
+      await page.click('a[href*="#/socraticSession?id=' + sessionId + '"]');
+      await page.waitForSelector('[data-testid="socratic-card"]');
+      assert.strictEqual(await page.locator('[data-testid="socratic-card"][data-persona="ciso"] textarea').inputValue(), cisoResp, 'CISO response visible in textarea after reload');
+      assert.strictEqual(await page.locator('[data-testid="socratic-card"][data-persona="cfo"] textarea').inputValue(), cfoResp, 'CFO response visible in textarea after reload');
+      assert.match(await page.textContent('[data-testid="socratic-summary"]'), /2 of 4/);
+    } finally { await clearWorkspace(page); }
   },
 
   /* ── Mentorship Layer integration: full lifecycle ── */
 
   async 'mentorship lifecycle: decision flows through all four features end-to-end'({ page, url }) {
-    await open(page, url);
+    try {
+      await open(page, url);
 
-    // 0. All four Mentorship Layer features are reachable from the nav
-    for (const hash of ['#/rep', '#/patterns', '#/socratic']) {
-      assert.ok(await page.locator('a[href="' + hash + '"]').count() > 0, hash + ' in nav');
-    }
+      // 0. All four Mentorship Layer features are reachable from the nav
+      for (const hash of ['#/rep', '#/patterns', '#/socratic']) {
+        assert.ok(await page.locator('a[href="' + hash + '"]').count() > 0, hash + ' in nav');
+      }
 
-    // 1. Calibration ladder — start from a case with exemplars, self-rate, see exemplars
-    await go(page, '#/case?id=str-dc-exit-pace');
-    await page.click('button:has-text("Work it in Decision Studio")');
-    await page.waitForSelector('#dec-title');
-    await page.fill('#dec-title', 'Lifecycle: data residency cell strategy');
-    assert.strictEqual(await page.locator('[data-testid="cal-exemplars"]').count(), 0, 'exemplars hidden before self-rating');
-    const selves = page.locator('[data-input="selfScore"]');
-    for (let i = 0; i < 10; i++) await selves.nth(i).selectOption('3');
-    await page.waitForSelector('[data-testid="cal-exemplars"]');
-    assert.match(await page.textContent('[data-testid="cal-exemplars-disclaimer"]'), /not the answer/);
-    assert.strictEqual(await page.locator('[data-testid^="cal-exemplar-"]').count(), 3, 'three exemplar cards shown');
-    const decId = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].id);
+      // 1. Calibration ladder — start from a case with exemplars, self-rate, see exemplars
+      const decId = await startFromCase(page, 'str-dc-exit-pace');
+      await page.fill('#dec-title', 'Lifecycle: data residency cell strategy');
+      assert.strictEqual(await page.locator('[data-testid="cal-exemplars"]').count(), 0, 'exemplars hidden before self-rating');
+      await selfRateAll(page, 3);
+      await page.waitForSelector('[data-testid="cal-exemplars"]');
+      assert.match(await page.textContent('[data-testid="cal-exemplars-disclaimer"]'), /not the answer/);
+      assert.strictEqual(await page.locator('[data-testid^="cal-exemplar-"]').count(), 3, 'three exemplar cards shown');
 
-    // 2. Socratic ARB panel — convene from the case-derived decision
-    await go(page, '#/socratic');
-    await page.waitForSelector('[data-testid="socratic-setup"]');
-    await page.selectOption('#socratic-subject', decId);
-    await page.click('button:has-text("Convene the Socratic panel")');
-    await page.waitForSelector('[data-testid="socratic-card"]');
-    assert.strictEqual(await page.locator('[data-testid="socratic-card"]').count(), 4, 'four counter-perspectives');
-    const personas = await page.$$eval('[data-testid="socratic-card"] .pill.gold', (e) => e.map((x) => x.textContent.trim()));
-    assert.deepStrictEqual(personas.sort(), ['App owner', 'CFO', 'CISO', 'Platform lead']);
-    assert.strictEqual(await page.locator('[data-testid="socratic-exemplar-note"]').count(), 4, 'each card has an exemplar note');
-    assert.match(await page.textContent('[data-testid="socratic-summary"]'), /exemplars/);
+      // 2. Socratic ARB panel — convene from the case-derived decision
+      await convenePanel(page, decId);
+      assert.strictEqual(await page.locator('[data-testid="socratic-card"]').count(), 4, 'four counter-perspectives');
+      const personas = await page.$$eval('[data-testid="socratic-card"] .pill.gold', (e) => e.map((x) => x.textContent.trim()));
+      assert.deepStrictEqual(personas.sort(), ['App owner', 'CFO', 'CISO', 'Platform lead']);
+      assert.strictEqual(await page.locator('[data-testid="socratic-exemplar-note"]').count(), 4, 'each card has an exemplar note');
+      assert.match(await page.textContent('[data-testid="socratic-summary"]'), /exemplars/);
 
-    // 3. Weekly rep — current week renders, upcoming shows two
-    await go(page, '#/rep');
-    await page.waitForSelector('[data-testid="rep-current"]');
-    assert.match(await page.textContent('[data-testid="rep-current"]'), /Week \d+ · \d{4}/);
-    assert.ok((await page.textContent('[data-testid="rep-title"]')).trim().length > 0, 'rep has a title');
-    assert.ok(await page.locator('[data-testid="rep-upcoming"] li').count() >= 2, 'two upcoming reps shown');
+      // 3. Weekly rep — current week renders, upcoming shows two
+      await go(page, '#/rep');
+      await assertRepRenders(page);
 
-    // 4. Pattern report — below threshold (case-derived decision is open, not recorded)
-    await go(page, '#/patterns');
-    await page.waitForSelector('[data-testid="pattern-threshold"]');
-    assert.match(await page.textContent('[data-testid="pattern-threshold"]'), /at least 10/);
-    assert.strictEqual(await page.locator('[data-testid="pattern-dimensions"]').count(), 0, 'no full report below 10');
+      // 4. Pattern report — below threshold (case-derived decision is open, not recorded)
+      await go(page, '#/patterns');
+      await page.waitForSelector('[data-testid="pattern-threshold"]');
+      assert.match(await page.textContent('[data-testid="pattern-threshold"]'), /at least 10/);
+      assert.strictEqual(await page.locator('[data-testid="pattern-dimensions"]').count(), 0, 'no full report below 10');
 
-    // 5. Record 10 complete decisions via createDecision to cross the threshold
-    for (let i = 0; i < 10; i++) await createDecision(page, { title: 'Lifecycle decision ' + (i + 1), triggerDate: isoDay(Date.now() + (30 + i) * DAY) });
+      // 5. Record 10 complete decisions to cross the threshold
+      await recordDecisions(page, 10, 'Lifecycle decision');
 
-    // 6. Pattern report now shows the full analysis with all seven cards
-    await go(page, '#/patterns');
-    await page.waitForSelector('[data-testid="pattern-dimensions"]');
-    assert.strictEqual(await page.locator('[data-testid="pattern-threshold"]').count(), 0, 'threshold gone at 10');
-    const cardIds = ['pattern-dimensions', 'pattern-calibration', 'pattern-persona', 'pattern-outcomes', 'pattern-reversibility', 'pattern-risk', 'pattern-triggers'];
-    for (const id of cardIds) assert.ok(await page.locator('[data-testid="' + id + '"]').count() > 0, id + ' card rendered');
-    assert.match(await page.textContent('[data-testid="pattern-count"]'), /10 recorded decisions/);
+      // 6. Pattern report now shows the full analysis with all seven cards
+      await go(page, '#/patterns');
+      await page.waitForSelector('[data-testid="pattern-dimensions"]');
+      assert.strictEqual(await page.locator('[data-testid="pattern-threshold"]').count(), 0, 'threshold gone at 10');
+      await assertPatternCards(page);
+      assert.match(await page.textContent('[data-testid="pattern-count"]'), /10 recorded decisions/);
 
-    // 7. Cross-feature consistency: the Socratic session from step 2 still listed
-    await go(page, '#/socratic');
-    await page.waitForSelector('[data-testid="socratic-setup"]');
-    assert.match(await page.textContent('main'), /Lifecycle: data residency cell strategy/, 'socratic session visible in past sessions');
+      // 7. Cross-feature consistency: the Socratic session from step 2 still listed
+      await go(page, '#/socratic');
+      await page.waitForSelector('[data-testid="socratic-setup"]');
+      assert.match(await page.textContent('main'), /Lifecycle: data residency cell strategy/, 'socratic session visible in past sessions');
+    } finally { await clearWorkspace(page); }
   },
 
   async 'mentorship lifecycle: weekly rep seeds a decision that the Socratic panel can read'({ page, url }) {
-    await open(page, url);
+    try {
+      await open(page, url);
 
-    // 1. Weekly rep — copy the current rep into Decision Studio
-    await go(page, '#/rep');
-    await page.waitForSelector('[data-testid="rep-current"]');
-    const repTitle = (await page.textContent('[data-testid="rep-title"]')).trim();
-    assert.ok(repTitle.length > 0, 'rep has a title');
+      // 1. Weekly rep — copy the current rep into Decision Studio
+      await go(page, '#/rep');
+      await page.waitForSelector('[data-testid="rep-current"]');
+      const repTitle = (await page.textContent('[data-testid="rep-title"]')).trim();
+      assert.ok(repTitle.length > 0, 'rep has a title');
 
-    await page.click('button:has-text("Work it in Decision Studio")');
-    await page.waitForSelector('#dec-title');
-    assert.strictEqual(await page.inputValue('#dec-title'), repTitle, 'studio opens with the rep case title');
-    const decId = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].id);
-    const sourceCaseId = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].sourceCaseId);
-    assert.ok(sourceCaseId, 'decision records its source case');
+      await page.click('button:has-text("Work it in Decision Studio")');
+      await page.waitForSelector('#dec-title');
+      assert.strictEqual(await page.inputValue('#dec-title'), repTitle, 'studio opens with the rep case title');
+      const decId = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].id);
+      const sourceCaseId = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].sourceCaseId);
+      assert.ok(sourceCaseId, 'decision records its source case');
 
-    // 2. Socratic panel — convene if the rep's case has exemplars, else verify guidance
-    await go(page, '#/socratic');
-    await page.waitForSelector('[data-testid="socratic-setup"]');
-    const eligibleCount = await page.locator('#socratic-subject option').count();
-    if (eligibleCount > 1) {
-      await page.selectOption('#socratic-subject', decId);
-      await page.click('button:has-text("Convene the Socratic panel")');
-      await page.waitForSelector('[data-testid="socratic-card"]');
-      assert.strictEqual(await page.locator('[data-testid="socratic-card"]').count(), 4, 'four counter-perspectives from the rep case');
-    } else {
-      assert.match(await page.textContent('[data-testid="socratic-setup"]'), /calibration exemplars/);
-    }
+      // 2. Socratic panel — convene if the rep's case has exemplars, else verify guidance
+      await go(page, '#/socratic');
+      await page.waitForSelector('[data-testid="socratic-setup"]');
+      const eligibleCount = await page.locator('#socratic-subject option').count();
+      if (eligibleCount > 1) {
+        await convenePanel(page, decId);
+        assert.strictEqual(await page.locator('[data-testid="socratic-card"]').count(), 4, 'four counter-perspectives from the rep case');
+      } else {
+        assert.match(await page.textContent('[data-testid="socratic-setup"]'), /calibration exemplars/);
+      }
 
-    // 3. Pattern report — no recorded decisions yet, shows threshold prompt
-    await go(page, '#/patterns');
-    await page.waitForSelector('[data-testid="pattern-threshold"]');
-    assert.match(await page.textContent('[data-testid="pattern-threshold"]'), /0 recorded decisions/);
+      // 3. Pattern report — no recorded decisions yet, shows threshold prompt
+      await go(page, '#/patterns');
+      await page.waitForSelector('[data-testid="pattern-threshold"]');
+      assert.match(await page.textContent('[data-testid="pattern-threshold"]'), /0 recorded decisions/);
+    } finally { await clearWorkspace(page); }
   },
 };
