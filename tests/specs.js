@@ -1209,4 +1209,44 @@ module.exports = {
     assert.match(await page.textContent('[data-testid="cal-exemplars"]'), /No exemplars yet for this case/);
     assert.strictEqual(await page.locator('[data-testid^="cal-exemplar-"]').count(), 0, 'no exemplar cards for a case without exemplars');
   },
+
+  async 'patterns: threshold below 10, full report at 10+, all cards render'({ page, url }) {
+    await open(page, url);
+    // Nav link exists
+    assert.ok(await page.locator('a[href="#/patterns"]').count() > 0, 'pattern report in nav');
+    // Command center links to it
+    assert.match(await page.textContent('[data-testid="pattern-report-prompt"]'), /See your own patterns/);
+    // Below threshold: shows progress card
+    await go(page, '#/patterns');
+    await page.waitForSelector('[data-testid="pattern-threshold"]');
+    assert.match(await page.textContent('[data-testid="pattern-threshold"]'), /at least 10/);
+    assert.strictEqual(await page.locator('[data-testid^="pattern-"]').count(), 1, 'only the threshold card below 10');
+    // Create 10 recorded decisions
+    for (let i = 0; i < 10; i++) await createDecision(page, { title: 'Pattern test ' + (i + 1), triggerDate: isoDay(Date.now() + (30 + i) * DAY) });
+    // Full report: threshold gone, all 8 cards present
+    await go(page, '#/patterns');
+    await page.waitForSelector('[data-testid="pattern-dimensions"]');
+    assert.strictEqual(await page.locator('[data-testid="pattern-threshold"]').count(), 0, 'threshold card gone at 10');
+    const ids = ['pattern-dimensions', 'pattern-calibration', 'pattern-persona', 'pattern-outcomes', 'pattern-reversibility', 'pattern-risk', 'pattern-triggers'];
+    for (const id of ids) assert.ok(await page.locator('[data-testid="' + id + '"]').count() > 0, id + ' card rendered');
+    assert.match(await page.textContent('[data-testid="pattern-count"]'), /10 recorded decisions/);
+  },
+
+  async 'patterns: drill-down link filters the Decision Studio by persona'({ page, url }) {
+    await open(page, url);
+    for (let i = 0; i < 10; i++) await createDecision(page, { title: 'Pattern drill test ' + (i + 1), triggerDate: isoDay(Date.now() + (30 + i) * DAY) });
+    await go(page, '#/patterns');
+    await page.waitForSelector('[data-testid="pattern-persona"]');
+    // All decisions are strategy persona (default), so the drill-down button should exist
+    const btn = page.locator('[data-testid="pattern-persona"] button[data-action="patternFilter"]');
+    assert.ok(await btn.count() > 0, 'persona drill-down button exists');
+    await btn.click();
+    await page.waitForSelector('h1:has-text("Decision Studio")');
+    // The studio persona filter should be set to the dominant persona
+    const filterVal = await page.evaluate(() => {
+      const sel = document.querySelector('select[data-input="decFilter"][data-field="persona"]');
+      return sel ? sel.value : null;
+    });
+    assert.ok(filterVal && filterVal !== '', 'studio persona filter is set after drill-down');
+  },
 };

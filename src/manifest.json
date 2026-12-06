@@ -32,6 +32,7 @@
     "features/command.js",
     "features/decisions.js",
     "features/calibration.js",
+    "features/patterns.js",
     "features/sample.js",
     "features/cases.js",
     "features/arb.js",
