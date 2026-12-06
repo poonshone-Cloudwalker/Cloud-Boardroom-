@@ -45,6 +45,7 @@
     "features/portfolio.js",
     "features/settings.js",
     "features/review.js",
+    "features/rigor.js",
     "boot.js"
   ],
   "content": [
