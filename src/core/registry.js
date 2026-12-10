@@ -35,13 +35,15 @@ function registerFeature(f) {
 }
 
 /* Routing: #/view?key=value */
+/* A cut-off or mistyped link can hold a stray % that decodeURIComponent rejects; use the text as it is. */
+function decodePart(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
 function parseHash() {
   // Only "#/view" hashes are routes; anything else (e.g. an in-page anchor) keeps the current route.
   if (location.hash && !location.hash.startsWith('#/')) return { view: S.route, params: S.params || {} };
   const h = location.hash.replace(/^#\/?/, '');
   const [view, qs] = h.split('?');
   const params = {};
-  if (qs) for (const part of qs.split('&')) { const [k, v] = part.split('='); if (k) params[decodeURIComponent(k)] = decodeURIComponent(v || ''); }
+  if (qs) for (const part of qs.split('&')) { const [k, v] = part.split('='); if (k) params[decodePart(k)] = decodePart(v || ''); }
   return { view: VIEWS[view] ? view : 'command', params };
 }
 function hrefFor(view, params) {

@@ -1722,4 +1722,170 @@ module.exports = {
       assert.match(await page.textContent('[data-testid="pattern-threshold"]'), /0 recorded decisions/);
     } finally { await clearWorkspace(page); }
   },
+
+  // ── Data safety: saved work is never lost, overwritten or left behind silently ──
+
+  async 'data safety: two open tabs both keep their work, including edits to the same call'({ page, context, url }) {
+    await open(page, url);
+    const tab2 = await context.newPage();
+    await open(tab2, url);
+    const add = (p, id, title) => S(p, async ([i, t]) => { S.ws.decisions.items.push(newDecisionObj({ id: i, title: t })); await settle(); }, [id, title]);
+    await add(page, 'dec-one', 'From tab one');
+    await add(tab2, 'dec-two', 'From tab two');
+    const titles = async (p) => (await S(p, async () => (await idbGet('ws')).decisions.items.map((d) => d.title))).sort();
+    assert.deepStrictEqual(await titles(tab2), ['From tab one', 'From tab two']);
+    // Different fields of the same call, edited in both tabs before either saves.
+    await S(page, () => pullSaved());
+    await S(page, () => { getDec('dec-one').rationale = 'Reason from tab one'; });
+    await S(tab2, async () => { getDec('dec-one').context = 'Context from tab two'; await settle(); });
+    await S(page, () => settle());
+    const one = await S(page, async () => (await idbGet('ws')).decisions.items.find((d) => d.id === 'dec-one'));
+    assert.strictEqual(one.rationale, 'Reason from tab one');
+    assert.strictEqual(one.context, 'Context from tab two');
+    // A deletion in one tab stays deleted when the other saves.
+    await S(tab2, () => pullSaved());
+    await S(page, async () => { S.ws.decisions.items = S.ws.decisions.items.filter((d) => d.id !== 'dec-two'); await settle(); });
+    await S(tab2, async () => { getDec('dec-one').title = 'Renamed'; await settle(); });
+    assert.deepStrictEqual(await titles(tab2), ['Renamed']);
+    const backup = await S(tab2, async () => (await idbGet('backups')).pop().ws.decisions.items.map((d) => d.title));
+    assert.deepStrictEqual(backup, ['Renamed'], "the day's backup has the merged work too");
+  },
+
+  async 'data safety: an edit made just before a reload or close is kept, without undoing newer work'({ page, context, url }) {
+    await open(page, url);
+    await S(page, async () => { await settle(); S.ws.redaction.terms = ['typed then reloaded']; save(); });
+    await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
+    assert.deepStrictEqual(await S(page, () => S.ws.redaction.terms), ['typed then reloaded']);
+    const tab2 = await context.newPage(); await open(tab2, url);
+    await S(tab2, () => { S.ws.decisions.items.push(newDecisionObj({ title: 'Typed then closed' })); save(); });
+    await tab2.close({ runBeforeUnload: true });
+    await S(page, async () => { S.ws.redaction.terms = ['newer']; await settle(); });
+    await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
+    const r = await S(page, async () => { const w = await idbGet('ws'); return { terms: w.redaction.terms, titles: w.decisions.items.map((d) => d.title), left: await idbUnsavedKeys() }; });
+    assert.deepStrictEqual(r, { terms: ['newer'], titles: ['Typed then closed'], left: [] });
+  },
+
+  async 'data safety: merging tabs fills blanks, keeps list lengths and never drops an entry'({ page, url }) {
+    await open(page, url);
+    const r = await S(page, () => {
+      const draft = { text: '', ratings: {} }, live = { a: draft };
+      syncInto({}, live, { a: { text: 'typed in the other tab', ratings: { clarity: 3 } } });
+      return {
+        blankFilled: draft.text, sameObject: live.a === draft,
+        sections: syncInto(['', '', ''], ['mine', '', ''], ['', 'theirs', '']),
+        appended: syncInto([{ n: 1 }], [{ n: 1 }, { n: 2 }], [{ n: 1 }, { n: 3 }]).map((x) => x.n),
+        sameField: syncInto({ t: 'old' }, { t: 'mine' }, { t: 'theirs' }).t,
+        editedAfterDelete: syncInto([{ id: 'x', t: 1 }], [{ id: 'x', t: 2 }], []).length,
+      };
+    });
+    assert.deepStrictEqual(r, { blankFilled: 'typed in the other tab', sameObject: true, sections: ['mine', 'theirs', ''], appended: [1, 2, 3], sameField: 'mine', editedAfterDelete: 1 });
+  },
+
+  async 'data safety: work the app cannot read is left untouched until the user decides'({ page, url }) {
+    await open(page, url);
+    await S(page, async () => { S.ws.decisions.items.push(newDecisionObj({ title: 'Years of work' })); await settle(); const w = await idbGet('ws'); w.schema = 99; await idbSet('ws', w); S.locked = { reason: 'test' }; });
+    await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
+    assert.match(await page.textContent('#save-banner'), /left untouched/);
+    await S(page, async () => { S.ws.decisions.items.push(newDecisionObj({ title: 'New' })); await settle(); });
+    const kept = await S(page, async () => ({ ws: await idbGet('ws'), backup: (await idbGet('backups')).pop() }));
+    assert.strictEqual(kept.ws.schema, 99);
+    assert.strictEqual(kept.ws.decisions.items[0].title, 'Years of work');
+    assert.strictEqual(kept.backup.ws.decisions.items[0].title, 'Years of work', 'the daily backup is untouched too');
+    await page.click('#save-banner button:has-text("Start fresh")');
+    await page.waitForSelector('#save-banner', { state: 'hidden' });
+    await go(page, '#/settings');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-testid="safety"] button:has-text("Download")')]);
+    assert.match(fs.readFileSync(await dl.path(), 'utf8'), /Years of work/);
+  },
+
+  async 'data safety: a failed save is shown, keeps the work, and clears once saving works'({ page, url }) {
+    await open(page, url);
+    await S(page, async () => {
+      window._put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function () { throw new DOMException('full', 'QuotaExceededError'); };
+      S.ws.decisions.items.push(newDecisionObj({ title: 'Unsaved call' })); await settle();
+    });
+    assert.match(await page.textContent('#save-banner'), /not saved.*run out of storage/);
+    await S(page, () => { IDBObjectStore.prototype.put = window._put; });
+    await page.click('#save-banner button:has-text("Try again")');
+    await page.waitForSelector('#save-banner', { state: 'hidden' });
+    assert.strictEqual(await S(page, async () => (await idbGet('ws')).decisions.items[0].title), 'Unsaved call');
+    // A full disk can also cancel the write after accepting it. The work must survive the next save.
+    await S(page, async () => {
+      IDBObjectStore.prototype.put = function (...a) { const r = window._put.apply(this, a); r.onsuccess = () => this.transaction.abort(); return r; };
+      S.ws.decisions.items[0].title = 'Edited while full'; await settle();
+    });
+    assert.match(await page.textContent('#save-banner'), /not saved/);
+    await S(page, async () => { IDBObjectStore.prototype.put = window._put; await settle(); });
+    assert.strictEqual(await S(page, async () => (await idbGet('ws')).decisions.items[0].title), 'Edited while full');
+  },
+
+  async 'data safety: import merges every section and keeps redaction terms'({ page, url }) {
+    await open(page, url);
+    await S(page, async () => {
+      S.ws.redaction.terms = ['LocalCustomer'];
+      S.ws.comms.attempts = { both: { text: 'local draft', ratings: {} }, blank: { text: '', ratings: {} } };
+      S.ws.portfolio.items = [{ id: 'p1', kind: 'decision', ref: 'd1', note: 'mine' }];
+      S.ws.architectures.attempts = { a: { sections: ['old'], updatedAt: '2026-01-01' } };
+      await settle();
+    });
+    const ws = { schema: 2, redaction: { terms: ['LocalCustomer', 'OtherCustomer'] }, comms: { attempts: { both: { text: 'other draft', ratings: { ask: 1 } }, blank: { text: 'filled', ratings: {} }, extra: { text: 'new', ratings: {} } } },
+      portfolio: { items: [{ id: 'p9', kind: 'decision', ref: 'd1' }, { id: 'p2', kind: 'arch', ref: 'a' }] }, architectures: { attempts: { a: { sections: ['newer'], updatedAt: '2026-02-01' } } } };
+    await go(page, '#/settings');
+    await page.setInputFiles('#ws-file', tmpFile('other.json', { format: 'cloud-boardroom-workspace', ws }));
+    await page.waitForSelector('.flash:has-text("imported and merged")');
+    assert.match(await page.textContent('main .flash'), /1 item differed/);
+    const got = await S(page, async () => { const w = await idbGet('ws'); return { terms: w.redaction.terms, comms: w.comms.attempts, refs: w.portfolio.items.map((x) => x.id), arch: w.architectures.attempts.a.sections }; });
+    assert.deepStrictEqual(got.terms, ['LocalCustomer', 'OtherCustomer']);
+    assert.deepStrictEqual(got.comms, { both: { text: 'local draft', ratings: {} }, blank: { text: 'filled', ratings: {} }, extra: { text: 'new', ratings: {} } });
+    assert.deepStrictEqual(got.refs, ['p1', 'p2']);
+    assert.deepStrictEqual(got.arch, ['newer']);
+    // Wrong or damaged files change nothing.
+    for (const bad of [{ foo: 1 }, [], { schema: 2, arb: { sessions: 'x' } }, { schema: 2, decisions: { items: {} } }]) {
+      const r = await S(page, (b) => { const before = canonical(S.ws); let err = ''; try { importWorkspace(b); } catch (e) { err = e.message; } return { err, same: canonical(S.ws) === before }; }, bad);
+      assert.ok(r.err && r.same, 'rejected without changes: ' + JSON.stringify(bad));
+    }
+  },
+
+  async 'data safety: restoring a backup asks first and can be undone'({ page, url }) {
+    await open(page, url);
+    await S(page, async () => {
+      S.ws.decisions.items.push(newDecisionObj({ title: 'Work from today' })); await settle();
+      const b = await idbGet('backups'); b.unshift({ day: '2026-01-01', at: '2026-01-01T00:00:00Z', ws: defaultWs() }); await idbSet('backups', b); S.backupsList = await listBackups();
+    });
+    const count = () => S(page, async () => (await idbGet('ws')).decisions.items.length);
+    await go(page, '#/settings');
+    await page.click('[data-action="askRestore"][data-ref="2026-01-01"]');
+    assert.strictEqual(await count(), 1, 'nothing happens before confirming');
+    await page.click('button:has-text("Yes, restore")');
+    await page.waitForSelector('.flash:has-text("Restored the backup")');
+    assert.strictEqual(await count(), 0);
+    await page.click('[data-testid="safety"] button:has-text("Restore")');
+    await page.click('button:has-text("Yes, restore")');
+    await page.waitForSelector('.flash:has-text("Safety copy restored")');
+    assert.strictEqual(await count(), 1, "today's work is back");
+  },
+
+  async 'data safety: delete everything removes the AI key and safety copies, in every tab'({ page, context, url }) {
+    await open(page, url, '#/settings');
+    await S(page, async () => { S.ws.decisions.items.push(newDecisionObj({ title: 'Secret call' })); await settle(); await addSafetyCopy('test', S.ws); });
+    await page.fill('#ai-key', 'test-key-to-delete');
+    const tab2 = await context.newPage(); await open(tab2, url);
+    const reloaded = tab2.waitForEvent('load');
+    await page.click('button:has-text("Reset all data")');
+    await page.click('button:has-text("Delete everything on this device")');
+    await page.waitForSelector('.flash:has-text("was deleted")');
+    await reloaded; await tab2.waitForSelector('#app[data-ready="true"]');
+    await settle(tab2); await settle(page);
+    const left = await S(page, async () => JSON.stringify([await idbGet('device'), await idbGet('ws'), await idbGet('backups'), await idbGet('safety')]));
+    assert.doesNotMatch(left, /test-key-to-delete|Secret call/);
+    assert.strictEqual(await S(tab2, () => S.device.ai.key), '');
+  },
+
+  async 'links: a damaged link opens the app instead of stopping it'({ page, url }) {
+    await open(page, url, '#/cases?q=%');
+    assert.match(await page.textContent('h1'), /Case library/);
+    await go(page, '#/case?id=%E0%A4%A');
+    assert.strictEqual(await page.locator('#app nav.sidenav').count(), 1);
+  },
 };
