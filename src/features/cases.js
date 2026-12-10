@@ -33,7 +33,7 @@ function viewCases() {
   const order = { strategy: 0, platform: 1, security: 2 };
   list.sort((a, b) => order[a.persona] - order[b.persona]);
   const started = new Set(decisions().map((d) => d.sourceCaseId));
-  return pageHead('Case library', S.lib.decisions.length + ' decision cases. Each has a model justification and a pre-mortem — one defensible answer, never an answer key.') +
+  return pageHead('Case library', S.lib.decisions.length + ' practice cases. Each has a model justification and a pre-mortem — one defensible answer, never an answer key. The organisations are fictional; the real content of this app is your own calls.') +
     '<div class="card"><div class="grid"><div><label for="cf-q">Search</label><input id="cf-q" type="search" data-input="caseFilter" data-field="q" value="' + esc(f.q || '') + '"></div>' +
     '<div><label for="cf-p">Persona</label><select id="cf-p" data-input="caseFilter" data-field="persona"><option value="">All</option>' + Object.entries(PERSONA_LABELS).map(([k, v]) => '<option value="' + k + '"' + (f.persona === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div><div><label class="filter-toggle" for="cf-v"><input id="cf-v" type="checkbox" data-input="caseFilter" data-field="verified"' + (f.verified ? ' checked' : '') + '> Reviewed only</label></div></div>' +
     '<p class="small muted" style="margin-top:.5rem" data-testid="case-count">' + plural(list.length, 'case') + ' shown</p></div>' +

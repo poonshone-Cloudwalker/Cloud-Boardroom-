@@ -106,40 +106,61 @@ function whatWouldChange(d) {
 }
 
 /* Offline estimates for a decision, 0–4 per dimension, with the signal that produced each. */
-function estimateDecision(d) {
+/* Rigor checklist for a decision: four plain checks per dimension, and the estimate is the number that
+ * pass (0-4). It checks the structure of the write-up, not whether the call is right; only outcomes can
+ * say that. Every check is shown to the user, so nothing is a hidden verdict. Length alone never passes
+ * a check except where the check is about length (a rationale short enough to read in one pass). */
+const MITIGATION_RE = /\b(mitigat|control|compensat|monitor|runbook|rollback|guardrail|isolat|least privilege|segment|encrypt)/i;
+const EXPOSURE_RE = /\b(risk|exposure|threat|breach|blast radius|compliance|audit|regulat|vulnerab|failure|outage)/i;
+const RUNCOST_RE = /\b(cost|spend|run rate|budget|licen[cs]e|unit econom|finops|egress|commit)/i;
+const OPERATE_RE = /\b(on-?call|operat|toil|headcount|owner|team|support|maintain)/i;
+function decisionChecks(d) {
   const L = d.lenses || {};
-  const text = [d.context, d.rationale, d.consequences, d.reversibility, L.security, L.finance, L.architecture].join(' ');
-  const est = {}, why = {};
-  const ctxLen = String(d.context || '').length;
-  est.framing = ctxLen === 0 ? 0 : ctxLen < 120 ? 1 : ctxLen < 300 ? 2 : (/constraint|scope|must|cannot|because/i.test(d.context) ? 4 : 3);
-  why.framing = ctxLen + ' characters of context';
-  const nA = (d.assumptions || []).filter((a) => a.text.trim()).length;
+  const ctx = String(d.context || ''), rat = String(d.rationale || ''), cons = String(d.consequences || ''), rv = String(d.reversibility || ''), ask = String(d.decisionAsk || '');
+  const as = (d.assumptions || []).filter((a) => String(a.text || '').trim());
+  const nO = (d.options || []).length, nC = (d.criteria || []).length, ws = weightSum(d);
+  const rw = words(rat);
   const trig = d.revisitTrigger || {};
-  const hasTrigger = (trig.type === 'date' && trig.date) || (trig.type === 'metric' && trig.metric.name && trig.metric.threshold !== '') || (trig.type === 'event' && trig.event.desc);
-  est.assumptions = Math.min(4, Math.min(3, nA) + (hasTrigger && nA ? 1 : 0));
-  why.assumptions = plural(nA, 'assumption') + (hasTrigger ? ', revisit trigger set' : ', no revisit trigger');
-  const nO = (d.options || []).length;
-  const hasDefer = (d.options || []).some((o) => KW.defer.test(o.name + ' ' + (o.notes || '')));
-  est.options = Math.min(4, (nO >= 3 ? 3 : nO) + (hasDefer && nO >= 3 ? 1 : 0));
-  why.options = plural(nO, 'option') + (hasDefer ? ' including a do-nothing/defer option' : '');
-  const ws = weightSum(d), nC = (d.criteria || []).length;
-  est.tradeoffs = (nC >= 3 && ws === 100 && allScored(d) ? 3 : nC >= 2 && ws === 100 ? 2 : nC ? 1 : 0) + (KW.change.test(d.rationale || '') ? 1 : 0);
-  est.tradeoffs = Math.min(4, est.tradeoffs);
-  why.tradeoffs = plural(nC, 'criterion').replace('criterions', 'criteria') + ', weights sum ' + ws + (allScored(d) ? ', all options scored' : ', scoring incomplete');
-  const rk = countKw(KW.risk, text); est.risk = rk === 0 ? 0 : rk < 2 ? 1 : rk < 4 ? 2 : rk < 7 ? 3 : 4; why.risk = rk + ' risk/compliance references';
-  const ck = countKw(KW.cost, text); est.cost = ck === 0 ? 0 : ck < 2 ? 1 : ck < 4 ? 2 : ck < 7 ? 3 : 4; why.cost = ck + ' cost/operability references';
-  const rv = String(d.reversibility || '');
-  est.reversibility = !rv ? 0 : rv.length < 40 ? 1 : /one-way|two-way|exit|rollback|lock-?in|point of no return/i.test(rv) ? (rv.length > 140 ? 4 : 3) : 2;
-  why.reversibility = rv ? rv.length + ' characters on reversibility' : 'reversibility not stated';
-  const rw = words(d.rationale);
-  est.comms = rw === 0 ? 0 : rw < 25 ? 1 : rw > 400 ? 2 : (d.chosen ? 3 : 2) + (rw <= 220 && d.decisionAsk ? 1 : 0);
-  est.comms = Math.min(4, est.comms);
-  why.comms = rw + ' words of rationale';
-  const ask = String(d.decisionAsk || '');
-  est.ask = !ask ? 0 : ask.length < 20 ? 1 : KW.ask.test(ask) ? (/\b(by|before)\b/i.test(ask) ? 4 : 3) : 2;
-  why.ask = ask ? 'ask stated' + (/\b(by|before)\b/i.test(ask) ? ' with a date' : '') : 'no decision ask';
-  const bf = brownfieldFit(d); est.brownfield = bf.score; why.brownfield = bf.why;
-  return { est, why };
+  const hasTrig = !!((trig.type === 'date' && trig.date) || (trig.type === 'metric' && trig.metric && trig.metric.name && trig.metric.threshold !== '') || (trig.type === 'event' && trig.event && trig.event.desc));
+  const bfList = (d.brownfield || []).filter((c) => String(c.statement || '').trim());
+  const bfAddr = bfList.filter((c) => words(c.response) >= 12).length;
+  const chosen = (d.options || []).find((o) => o.id === d.chosen);
+  const broken = chosen ? (chosen.violates || []).filter((id) => bfList.some((c) => c.id === id)) : [];
+  const C = (label, ok) => ({ label, ok: !!ok });
+  return {
+    framing: [C('States the problem in at least 25 words', words(ctx) >= 25), C('Names a constraint (must, cannot, budget, deadline…)', /\b(must|cannot|can't|constraint|limit|deadline|budget|fixed|frozen|contract)/i.test(ctx)),
+      C('Names the scope (only, in scope, excluding…)', /\b(scope|only|excluding|limited to|out of scope|in scope)\b/i.test(ctx)), C('Names who is affected', /\b(customer|user|team|staff|stakeholder|board|business unit|owner|partner|regulator)/i.test(ctx))],
+    assumptions: [C('At least one assumption (' + plural(as.length, 'assumption') + ' so far)', as.length >= 1), C('Three or more assumptions', as.length >= 3),
+      C('Each assumption is specific (six words or more)', as.length && as.every((a) => words(a.text) >= 6)), C('A revisit trigger is set', hasTrig)],
+    options: [C('At least two options', nO >= 2), C('Three or more options', nO >= 3), C('Includes do-nothing or defer', (d.options || []).some((o) => KW.defer.test(o.name + ' ' + (o.notes || '')))),
+      C('Every option has a note on what it means', nO && (d.options || []).every((o) => String(o.notes || o.summary || '').trim()))],
+    tradeoffs: [C('Three or more criteria', nC >= 3), C('Weights sum to 100 (now ' + ws + ')', ws === 100), C('Every option is scored', allScored(d)), C('The rationale says what would change the answer', KW.change.test(rat))],
+    brownfield: [C('At least one brownfield constraint stated', bfList.length >= 1), C('Half or more of the constraints have a response', bfList.length && bfAddr * 2 >= bfList.length),
+      C('Every constraint has a response', bfList.length && bfAddr === bfList.length), C('Your call breaks no constraint', chosen && bfList.length && !broken.length)],
+    risk: [C('Security lens addressed', words(L.security) >= LENS_MIN_WORDS_SCORING), C('Names an exposure (risk, breach, failure, audit…)', EXPOSURE_RE.test([L.security, cons, rat].join(' '))),
+      C('Names a mitigation or control', MITIGATION_RE.test([L.security, cons, rat].join(' '))), C('Consequences cover what could go wrong', EXPOSURE_RE.test(cons))],
+    cost: [C('Finance lens addressed', words(L.finance) >= LENS_MIN_WORDS_SCORING), C('Names run cost or commitment', RUNCOST_RE.test([L.finance, cons, rat].join(' '))),
+      C('Names who operates it', OPERATE_RE.test([L.finance, L.architecture, cons].join(' '))), C('Consequences cover cost or operability', RUNCOST_RE.test(cons) || OPERATE_RE.test(cons))],
+    reversibility: [C('Reversibility stated', words(rv) >= 5), C('Says one-way or two-way door', /\b(one-way|two-way|irreversible|reversible)\b/i.test(rv)),
+      C('Names an exit cost or rollback', /\b(exit|rollback|roll back|undo|unwind|back out|revert)/i.test(rv)), C('Names the point of no return', /\b(point of no return|once|after|until|becomes|lock-?in)\b/i.test(rv))],
+    comms: [C('A call is chosen', !!chosen), C('Rationale of at least 25 words', rw >= 25), C('Rationale short enough for one read (220 words or fewer)', rw > 0 && rw <= 220), C('Rationale says why (because, so that…)', /\b(because|so that|since|which means|in order to)\b/i.test(rat))],
+    ask: [C('A decision ask is stated', words(ask) >= 3), C('Names the action (approve, fund, decide…)', /\b(approve|decide|fund|sign|agree|endorse|accept)/i.test(ask)),
+      C('Names who decides or owns it', /\b(owner|cfo|cto|ciso|ceo|board|committee|lead|head|vp|director|chief|arb|council)\b/i.test(ask)), C('Gives a date or deadline', /\b(by|before|deadline|until)\b|\b(mon|tues|wednes|thurs|fri)day\b|\d{4}-\d{2}-\d{2}|\bq[1-4]\b/i.test(ask))],
+  };
+}
+const LENS_MIN_WORDS_SCORING = 12;
+
+function estimateDecision(d) {
+  const checks = decisionChecks(d);
+  const est = {}, why = {};
+  for (const r of RUBRIC) {
+    const list = checks[r.id];
+    est[r.id] = list.filter((c) => c.ok).length;
+    why[r.id] = est[r.id] + ' of ' + list.length + ' checks pass';
+  }
+  const bf = brownfieldFit(d);
+  if (bf.score <= 1 && est.brownfield > 1 && /non-negotiable/.test(bf.why)) { est.brownfield = 1; why.brownfield += '; capped at 1: ' + bf.why.split('; ').slice(1).join('; '); }
+  return { est, why, checks };
 }
 
 /* Merge estimate with the user's own ratings. */
@@ -147,7 +168,7 @@ function dimensionScores(estimates, overrides) {
   return RUBRIC.map((r) => {
     const o = overrides && overrides[r.id];
     const has = o !== undefined && o !== '' && o !== null;
-    return { id: r.id, label: r.label, weight: r.weight, score: has ? num(o) : estimates.est[r.id], source: has ? 'you' : 'estimate', why: estimates.why[r.id] };
+    return { id: r.id, label: r.label, weight: r.weight, score: has ? num(o) : estimates.est[r.id], estimate: estimates.est[r.id], source: has ? 'you' : 'estimate', why: estimates.why[r.id], checks: estimates.checks ? estimates.checks[r.id] : null };
   });
 }
 
@@ -176,7 +197,9 @@ function rubricPanel(dims, inputName, idPrefix, extra) {
     const kind = x.score >= 3 ? 'ok' : x.score >= 2 ? 'warn' : 'danger';
     const sel = '<select id="' + esc(idPrefix + '-' + x.id) + '" data-input="' + esc(inputName) + '" data-dim="' + esc(x.id) + '"' + (extra ? ' data-ref="' + esc(extra) + '"' : '') + ' aria-label="Your rating for ' + esc(x.label) + '">' +
       '<option value="">estimate (' + x.score + ')</option>' + RUBRIC_ANCHORS.map((a, i) => '<option value="' + i + '"' + (x.source === 'you' && x.score === i ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select>';
-    return '<div class="dim"><div><strong>' + esc(x.label) + '</strong> <span class="muted small">· weight ' + x.weight + '</span><div class="hint">' + esc(x.source === 'you' ? 'Your rating' : 'Heuristic estimate, not a measurement — from: ' + (x.why || '')) + '</div></div>' + bar(x.score, 4, kind) + sel + '</div>';
+    const checks = x.checks ? '<ul class="checks small" data-testid="checks-' + esc(x.id) + '">' + x.checks.map((c) => '<li class="' + (c.ok ? 'ok' : 'miss') + '"><span aria-hidden="true">' + (c.ok ? '✓' : '✗') + '</span> <span class="sr-only">' + (c.ok ? 'Passed: ' : 'Not yet: ') + '</span>' + esc(c.label) + '</li>').join('') + '</ul>' : '';
+    const hint = x.checks ? (x.source === 'you' ? 'Your rating. Checklist: ' + x.why : 'Checklist: ' + x.why) : (x.source === 'you' ? 'Your rating' : 'Heuristic estimate, not a measurement — from: ' + (x.why || ''));
+    return '<div class="dim"><div><strong>' + esc(x.label) + '</strong> <span class="muted small">· weight ' + x.weight + '</span><div class="hint">' + esc(hint) + '</div>' + checks + '</div>' + bar(x.score, 4, kind) + sel + '</div>';
   }).join('');
   return rows;
 }

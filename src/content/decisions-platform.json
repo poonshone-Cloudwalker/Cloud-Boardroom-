@@ -103,7 +103,66 @@
       },
       "rubricNotes": {
         "brownfieldFit": "A strong answer names how the chosen option works within bf-db and bf-license, and either respects bf-secops or explains how the skills gap closes before go-live. Proposing option C without a 24-month plan for the database fails this check."
-      }
+      },
+      "calibrationExemplars": [
+        {
+          "score": 4,
+          "label": "Strong",
+          "origin": "generated-practice",
+          "reviewStatus": "draft",
+          "response": "The pain is the two-hour manual deploy window and the change-failure rate during price changes, not the VMs themselves. Option B fixes that within a quarter — blue-green deploys and pipelines on the existing VMs — without touching the database, the licence, or SecOps access controls. Option A pays the application-server licence twice (per VM core and per container) and hands production access reviews to a SecOps team with zero Kubernetes experience. Option C breaks the 24-month database freeze by building a new data store. Option D leaves the pain in place. I would run B now and time the Kubernetes move to the licence renewal in 14 months: train SecOps on the 60-service cluster in parallel, negotiate container-based licensing with the vendor, and make the renewal date a funded decision point with an owner — not a calendar note. What would change the answer: the vendor offering container-based terms now, which would collapse A and B into one move.",
+          "dimensionNotes": {
+            "framing": "Identifies the actual pain (deploy window, change failures) rather than the platform choice.",
+            "assumptions": "Names the licence renewal as the decision point and the SecOps training as the prerequisite.",
+            "options": "Covers all four options and rejects each with a specific constraint it breaks or defers.",
+            "tradeoffs": "Weighs the cost of paying the licence twice against the cost of the manual window.",
+            "brownfield": "Respects the database freeze, the licence term, and the SecOps skills gap; sequences the K8s move around them.",
+            "risk": "Names the change-failure risk and mitigates it with blue-green; names the renewal auto-renew risk.",
+            "cost": "Prices the double licence and compares it to the cost of the manual window and the VM pipeline.",
+            "reversibility": "B is a two-way door — the VM pipeline can be replaced by K8s later; the licence renewal is the decision point.",
+            "comms": "A CIO hears the pain and the fix in the first two sentences; the plan is clear by the fourth.",
+            "ask": "Asks for the VM pipeline now and a funded decision point at the licence renewal with a named owner."
+          }
+        },
+        {
+          "score": 2,
+          "label": "Competent but thin",
+          "origin": "generated-practice",
+          "reviewStatus": "draft",
+          "response": "I'd go with Option B because moving to Kubernetes now is too risky with the constraints we have. The billing database can't be touched for 24 months and the SecOps team doesn't know Kubernetes yet, so lifting the services now would break two constraints. We should automate the VM deploys first with blue-green and pipelines — that fixes the two-hour manual window and should reduce the change-failure rate during price changes. Then we plan the Kubernetes move for when the licence renews in 14 months. Option A pays the licence twice and hands prod access to a team with no K8s experience. Option C breaks the database constraint. Option D doesn't solve anything. I'd ask the platform lead to approve the VM automation project and start SecOps training in parallel. We can revisit the Kubernetes decision at the licence renewal. The main thing is to fix the deploy pain now and not let the licence renewal sneak up on us without a plan.",
+          "dimensionNotes": {
+            "framing": "Identifies the constraints but doesn't name the actual pain (deploy window) as the primary driver.",
+            "assumptions": "Mentions the licence renewal but doesn't make it a funded decision point with an owner.",
+            "options": "Covers all four but rejects A, C, and D with constraint references rather than trade-off reasoning.",
+            "tradeoffs": "Doesn't weigh the cost of paying the licence twice against the cost of the manual window.",
+            "brownfield": "Respects the database and SecOps constraints but doesn't sequence the K8s move around them explicitly.",
+            "risk": "Names the change-failure rate but doesn't connect it to the blue-green mitigation specifically.",
+            "cost": "Mentions the double licence but doesn't quantify it or compare it to the VM pipeline cost.",
+            "reversibility": "Doesn't address whether B is reversible or what happens if the licence auto-renews.",
+            "comms": "A platform lead gets the plan but a CFO doesn't hear the cost comparison.",
+            "ask": "Asks the platform lead to approve but doesn't name the licence renewal as a funded decision point."
+          }
+        },
+        {
+          "score": 1,
+          "label": "Weak",
+          "origin": "generated-practice",
+          "reviewStatus": "draft",
+          "response": "We should move billing to Kubernetes because that's where everything else is going. The platform team wants it and K8s is the standard for new services, so billing should be there too. The database stays put so that's not a problem — we just containerize the 14 Java services and point them at the existing database. SecOps will figure out Kubernetes access — they're smart and they can learn on the job. The application-server licence is a procurement issue, not a technical one. Option B is just delaying the inevitable and Option D does nothing. Option C is too much work for what we need. I'd ask the CTO to approve the migration and we can start containerizing the services next sprint. The manual deploy window is annoying but it'll go away once we're on Kubernetes. This is really just a standard platform migration. We can deal with the licence and SecOps once we are on the platform — those are operational details, not blockers.",
+          "dimensionNotes": {
+            "framing": "Focuses on the platform standard rather than the actual pain; doesn't name the deploy window or change failures.",
+            "assumptions": "Assumes SecOps can learn on the job in production and the licence is someone else's problem.",
+            "options": "Picks A and dismisses B, C, and D without engaging with the constraints A breaks.",
+            "tradeoffs": "No weighted criteria; K8s is the standard is the only reasoning.",
+            "brownfield": "Ignores the licence constraint (double payment) and the SecOps skills gap; treats the database as a non-issue.",
+            "risk": "No failure mode named; assumes the migration is routine despite billing carrying most change-failure incidents.",
+            "cost": "Ignores the double licence cost and the cost of SecOps learning in production.",
+            "reversibility": "Doesn't address whether the migration is reversible or what the rollback plan is.",
+            "comms": "A CTO hears standard migration but a CFO hears nothing about cost and a CISO hears nothing about access.",
+            "ask": "Asks the CTO to approve with no decision point, no conditions, and no funding plan."
+          }
+        }
+      ]
     },
     {
       "id": "plt-slo-error-budget",

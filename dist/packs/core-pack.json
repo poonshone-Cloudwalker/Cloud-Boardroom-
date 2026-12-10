@@ -7,7 +7,7 @@
   "minAppSchema": 2,
   "checksum": {
     "alg": "SHA-256",
-    "value": "737f61a1a43d3aff96529cda95ebd2ad9e8e47cb93c696e1c410257931d7cb7e"
+    "value": "b7fb84e773603d423a671ed8cd0456f32fd1844e519c90b9fc97776522ca16ce"
   },
   "content": {
     "decisions": [
@@ -203,7 +203,66 @@
         "criteriaCount": 4,
         "rubricNotes": {
           "brownfieldFit": "A strong answer plans around the lease date, sequences off-the-shelf applications by confirmed licensing terms, and retires or re-owns the 60 unowned applications instead of assuming they migrate themselves."
-        }
+        },
+        "calibrationExemplars": [
+          {
+            "score": 4,
+            "label": "Strong",
+            "origin": "generated-practice",
+            "reviewStatus": "draft",
+            "response": "The lease creates a hard deadline, but the real constraint is delivery capacity — how many apps per month we can move safely. I would commission a two-week delivery-capacity assessment before choosing between A and B. If it shows 20-plus apps per month is achievable, I would take Option A: rehost everything in 22 months, retire the 60 unowned apps in parallel (they are 15 percent of the estate and the biggest risk in any plan), and write a funded optimization phase into the same business case so it survives the next budget cycle. The COTS licensing gap gets a procurement workstream now, not later. If the assessment shows under 20, I would take Option B: pay the one-year extension premium and re-platform the active custom apps rather than rehost them. Option C is a non-starter — five more years of co-lo locks in cost and defers the problem. The assumption I would test first is that the 60 unowned apps can be retired or re-owned within the migration window; if they cannot, both A and B slip. I would set the revisit trigger at the delivery-capacity assessment result: if it shows under 20 apps per month, re-decide immediately.",
+            "dimensionNotes": {
+              "framing": "Names the lease deadline but reframes around delivery capacity, the actual binding constraint.",
+              "assumptions": "States the key assumption — 20 apps per month — and how to test it before committing.",
+              "options": "Covers all three options and rejects C with a reason, not a wave.",
+              "tradeoffs": "Weighs the extension premium against rehosted inefficiency and the risk of optimization deferral.",
+              "brownfield": "Sequences around the COTS licensing gap and retires the unowned 15 percent rather than assuming they migrate.",
+              "risk": "Names the failure mode — optimization defunded — and funds it in the business case.",
+              "cost": "Prices the extension premium against the temporary inefficiency and names the funded optimization line.",
+              "reversibility": "The one-year extension is a two-way door; the five-year renewal is one-way.",
+              "comms": "A CFO gets the answer in the first sentence and the condition in the second.",
+              "ask": "Asks for a delivery-capacity assessment as the first funded step, with a clear decision point."
+            }
+          },
+          {
+            "score": 2,
+            "label": "Competent but thin",
+            "origin": "generated-practice",
+            "reviewStatus": "draft",
+            "response": "The lease ends in 22 months and the CFO wants it gone, so I'd go with Option A and rehost everything. Lift and shift gets us out by the deadline and we can optimize once we're in the cloud. The 60 unowned apps are a problem but we can assign owners during migration — the portfolio office should drive that workstream. Option B is tempting but the 40% extension premium is hard to justify to the board when the CFO's goal is to cut cost. Option C just delays the problem and locks in five more years of co-lo cost. I'd set a revisit trigger based on migration velocity — if we're behind after three months, reconsider the extension. The main risk is that rehosted apps cost more to run, so I'd plan an optimization phase after migration. The COTS licensing needs to be sorted out with procurement early — several vendors haven't confirmed cloud terms. I'd ask the CIO to approve the migration plan and the budget for the optimization phase.",
+            "dimensionNotes": {
+              "framing": "Names the deadline and the CFO goal but does not reframe around delivery capacity.",
+              "assumptions": "Sets a velocity trigger but does not state the key assumption about apps-per-month capacity.",
+              "options": "Picks A and dismisses B and C with reasoning, but does not consider when B is better.",
+              "tradeoffs": "Mentions the extension premium but does not weigh it against rehosted inefficiency.",
+              "brownfield": "Acknowledges the unowned apps and COTS licensing but assumes owners can be assigned during migration.",
+              "risk": "Names the run-cost risk and an optimization phase but does not fund it in the business case.",
+              "cost": "Mentions the extension premium but does not price the optimization phase or the temporary inefficiency.",
+              "reversibility": "Does not address whether the choice is a one-way or two-way door.",
+              "comms": "A CFO gets the answer in the first sentence but the condition is not clear until the end.",
+              "ask": "Asks the CIO to approve but does not name the decision point or the delivery-capacity question."
+            }
+          },
+          {
+            "score": 1,
+            "label": "Weak",
+            "origin": "generated-practice",
+            "reviewStatus": "draft",
+            "response": "We need to get out of the data centre, so let's just lift and shift everything to the cloud. The CFO wants the lease gone and cloud is cheaper anyway, so this is really just an execution problem. Option B wastes money on the extension premium and Option C is just kicking the can down the road. I'm sure we can move 400 apps in 22 months if we put enough people on it — the cloud team can handle it. The unowned apps will sort themselves out once we're in the cloud — they'll either work or we'll replace them. The COTS licensing is a procurement problem, not a technical one. I'd ask the board to approve the full migration budget and we'll optimize once we're in the cloud. The main thing is to hit the deadline. I don't think we need a backup plan — the lease is ending and we have to move, so let's commit. If we fall behind we can always add more contractors.",
+            "dimensionNotes": {
+              "framing": "States the deadline but treats it as the only constraint; ignores delivery capacity and run cost.",
+              "assumptions": "Assumes 400 apps can be moved in 22 months without evidence and calls the unowned apps someone else's problem.",
+              "options": "Dismisses B and C without weighing when they might be better; no do-nothing analysis.",
+              "tradeoffs": "No weighted criteria; cloud is cheaper is asserted, not reasoned.",
+              "brownfield": "Ignores the COTS licensing gap and the unowned apps; assumes they sort themselves out.",
+              "risk": "No failure mode named; no mitigation; assumes the cloud team can absorb the work.",
+              "cost": "Cloud is cheaper with no numbers; ignores the temporary inefficiency and unfunded optimization.",
+              "reversibility": "Does not address the one-way nature of the lease exit or the extension option.",
+              "comms": "A CFO hears hit the deadline but has no condition, no cost, and no fallback.",
+              "ask": "Asks for a full migration budget with no decision point, no owner, and no date."
+            }
+          }
+        ]
       },
       {
         "id": "str-genai-platform",
@@ -496,7 +555,66 @@
         "criteriaCount": 4,
         "rubricNotes": {
           "brownfieldFit": "A strong answer keeps balances on the ledger, uses the single licensed replication target deliberately, and captures the ledger knowledge of two retiring engineers as part of the plan."
-        }
+        },
+        "calibrationExemplars": [
+          {
+            "score": 4,
+            "label": "Strong",
+            "origin": "generated-practice",
+            "reviewStatus": "draft",
+            "response": "Seventy percent of mainframe cost comes from reads, but the authoritative-balance requirement is the binding constraint, not the cost. Option A saves the most but breaks a non-negotiable supervisory commitment — balances shown to customers must come from the ledger itself. Option B captures the largest read category (statements, history, reference data) while keeping balances on the ledger, and it builds the replication pipeline and operational runbooks before the riskier step of serving balances from the cloud. Option C defers the cost problem without building the capability. I would start with B and set a revisit trigger on 95th-percentile replication lag: if it is consistently under one second with a compliance-approved staleness indicator, that opens the door to serving balances from the cloud copy. The two engineers who understand the ledger data model are retiring within three years — knowledge capture is part of this plan, not a follow-up. I would ask the head of core banking to approve the non-balance offload, with the CDC pipeline funded as a platform investment.",
+            "dimensionNotes": {
+              "framing": "Identifies the regulatory constraint as binding, not the cost, and scopes to non-balance reads first.",
+              "assumptions": "Names the lag threshold that would change the answer and how compliance would validate it.",
+              "options": "Covers all three and rejects A and C with specific reasons tied to the constraints.",
+              "tradeoffs": "Weighs cost savings against regulatory clarity and sequences capability before risk.",
+              "brownfield": "Keeps balances on the ledger, uses the single licensed CDC target deliberately, captures retiring engineers' knowledge.",
+              "risk": "Names the failure mode (silent replication lag) and the mitigation (lag SLO, staleness signal).",
+              "cost": "Targets the 70% read cost with a scoped first step rather than an all-or-nothing migration.",
+              "reversibility": "B is a two-way door — non-balance reads can move back to the mainframe without affecting balances.",
+              "comms": "A CISO hears the regulatory framing in the first sentence; a CFO hears the cost target in the second.",
+              "ask": "Names the approver (head of core banking) and what to fund (CDC pipeline as platform investment)."
+            }
+          },
+          {
+            "score": 2,
+            "label": "Competent but thin",
+            "origin": "generated-practice",
+            "reviewStatus": "draft",
+            "response": "I'd go with Option B because it's the middle ground between cost savings and risk. We can offload the non-balance reads — statements, history, reference data — to the cloud and keep balances on the mainframe where the regulator expects them. This saves a good chunk of the 70% read cost and is safer than Option A which would break the supervisory commitment. Option C doesn't really solve the cost problem, it just delays it. The CDC pipeline needs to be built carefully — we should monitor replication lag and have alerts if it falls behind. The two engineers who know the data model are retiring, so we should document what they know before they leave. I'd ask the CIO to approve the project and fund the CDC pipeline. We can revisit if replication lag is consistently low enough to consider offloading balances later. The main thing is to start with the safer reads first and build confidence in the replication pipeline before considering anything riskier.",
+            "dimensionNotes": {
+              "framing": "Names the cost and risk trade-off but doesn't identify the regulatory constraint as the binding one.",
+              "assumptions": "Mentions replication lag but doesn't state the threshold that would change the answer.",
+              "options": "Picks B and dismisses A and C, but doesn't say when A or C would be preferable.",
+              "tradeoffs": "Mentions cost savings and risk but doesn't weight them or name what would flip the choice.",
+              "brownfield": "Acknowledges the ledger constraint and the retiring engineers but treats documentation as a side task.",
+              "risk": "Names replication lag as a risk but doesn't specify an SLO or a staleness signal for customers.",
+              "cost": "Targets a good chunk of the 70% without quantifying or sequencing the savings.",
+              "reversibility": "Doesn't address whether B is a one-way or two-way door or what the exit cost is.",
+              "comms": "A CIO gets the recommendation but a CFO doesn't hear the cost number and a CISO doesn't hear the regulatory framing.",
+              "ask": "Asks the CIO to approve but doesn't name the CDC pipeline as a funded platform investment or the decision point."
+            }
+          },
+          {
+            "score": 1,
+            "label": "Weak",
+            "origin": "generated-practice",
+            "reviewStatus": "draft",
+            "response": "Let's just offload everything to the cloud. The mainframe is too expensive and 70% of the cost is reads, so if we replicate the data to a cloud database we can serve everything from there and save a lot of money. The regulator wants to know the authoritative source for balances but we can just document that the cloud copy is current enough — it's only seconds behind, which is fine for customer-facing displays. Option B is too cautious and leaves money on the table. Option C doesn't save anything meaningful. The two engineers who know the data model can help with the migration and we'll train others on the cloud side. I'd ask the board to approve the full offload and we can deal with compliance during implementation. The main thing is to stop paying mainframe prices for read queries. We can always tighten the replication and compliance controls later if anyone asks about the gap between the cloud copy and the ledger.",
+            "dimensionNotes": {
+              "framing": "Focuses on cost and dismisses the regulatory constraint as a documentation issue.",
+              "assumptions": "Assumes seconds-behind is fine for customer displays without checking with compliance.",
+              "options": "Picks A and dismisses B and C without engaging with the regulatory constraint A breaks.",
+              "tradeoffs": "No weighted criteria; cost is the only factor considered.",
+              "brownfield": "Ignores the supervisory commitment on authoritative balances and the single-target CDC license.",
+              "risk": "No failure mode named; assumes compliance can be handled during implementation.",
+              "cost": "Asserts savings without quantifying them or accounting for the replication pipeline cost.",
+              "reversibility": "Doesn't address the one-way nature of serving balances from a non-authoritative source.",
+              "comms": "A board hears save money but a CISO hears nothing about regulatory risk.",
+              "ask": "Asks the board to approve with no decision point, no conditions, and no compliance sign-off."
+            }
+          }
+        ]
       },
       {
         "id": "str-landing-zone-rebuild",
@@ -698,7 +816,66 @@
         },
         "rubricNotes": {
           "brownfieldFit": "A strong answer names how the chosen option works within bf-db and bf-license, and either respects bf-secops or explains how the skills gap closes before go-live. Proposing option C without a 24-month plan for the database fails this check."
-        }
+        },
+        "calibrationExemplars": [
+          {
+            "score": 4,
+            "label": "Strong",
+            "origin": "generated-practice",
+            "reviewStatus": "draft",
+            "response": "The pain is the two-hour manual deploy window and the change-failure rate during price changes, not the VMs themselves. Option B fixes that within a quarter — blue-green deploys and pipelines on the existing VMs — without touching the database, the licence, or SecOps access controls. Option A pays the application-server licence twice (per VM core and per container) and hands production access reviews to a SecOps team with zero Kubernetes experience. Option C breaks the 24-month database freeze by building a new data store. Option D leaves the pain in place. I would run B now and time the Kubernetes move to the licence renewal in 14 months: train SecOps on the 60-service cluster in parallel, negotiate container-based licensing with the vendor, and make the renewal date a funded decision point with an owner — not a calendar note. What would change the answer: the vendor offering container-based terms now, which would collapse A and B into one move.",
+            "dimensionNotes": {
+              "framing": "Identifies the actual pain (deploy window, change failures) rather than the platform choice.",
+              "assumptions": "Names the licence renewal as the decision point and the SecOps training as the prerequisite.",
+              "options": "Covers all four options and rejects each with a specific constraint it breaks or defers.",
+              "tradeoffs": "Weighs the cost of paying the licence twice against the cost of the manual window.",
+              "brownfield": "Respects the database freeze, the licence term, and the SecOps skills gap; sequences the K8s move around them.",
+              "risk": "Names the change-failure risk and mitigates it with blue-green; names the renewal auto-renew risk.",
+              "cost": "Prices the double licence and compares it to the cost of the manual window and the VM pipeline.",
+              "reversibility": "B is a two-way door — the VM pipeline can be replaced by K8s later; the licence renewal is the decision point.",
+              "comms": "A CIO hears the pain and the fix in the first two sentences; the plan is clear by the fourth.",
+              "ask": "Asks for the VM pipeline now and a funded decision point at the licence renewal with a named owner."
+            }
+          },
+          {
+            "score": 2,
+            "label": "Competent but thin",
+            "origin": "generated-practice",
+            "reviewStatus": "draft",
+            "response": "I'd go with Option B because moving to Kubernetes now is too risky with the constraints we have. The billing database can't be touched for 24 months and the SecOps team doesn't know Kubernetes yet, so lifting the services now would break two constraints. We should automate the VM deploys first with blue-green and pipelines — that fixes the two-hour manual window and should reduce the change-failure rate during price changes. Then we plan the Kubernetes move for when the licence renews in 14 months. Option A pays the licence twice and hands prod access to a team with no K8s experience. Option C breaks the database constraint. Option D doesn't solve anything. I'd ask the platform lead to approve the VM automation project and start SecOps training in parallel. We can revisit the Kubernetes decision at the licence renewal. The main thing is to fix the deploy pain now and not let the licence renewal sneak up on us without a plan.",
+            "dimensionNotes": {
+              "framing": "Identifies the constraints but doesn't name the actual pain (deploy window) as the primary driver.",
+              "assumptions": "Mentions the licence renewal but doesn't make it a funded decision point with an owner.",
+              "options": "Covers all four but rejects A, C, and D with constraint references rather than trade-off reasoning.",
+              "tradeoffs": "Doesn't weigh the cost of paying the licence twice against the cost of the manual window.",
+              "brownfield": "Respects the database and SecOps constraints but doesn't sequence the K8s move around them explicitly.",
+              "risk": "Names the change-failure rate but doesn't connect it to the blue-green mitigation specifically.",
+              "cost": "Mentions the double licence but doesn't quantify it or compare it to the VM pipeline cost.",
+              "reversibility": "Doesn't address whether B is reversible or what happens if the licence auto-renews.",
+              "comms": "A platform lead gets the plan but a CFO doesn't hear the cost comparison.",
+              "ask": "Asks the platform lead to approve but doesn't name the licence renewal as a funded decision point."
+            }
+          },
+          {
+            "score": 1,
+            "label": "Weak",
+            "origin": "generated-practice",
+            "reviewStatus": "draft",
+            "response": "We should move billing to Kubernetes because that's where everything else is going. The platform team wants it and K8s is the standard for new services, so billing should be there too. The database stays put so that's not a problem — we just containerize the 14 Java services and point them at the existing database. SecOps will figure out Kubernetes access — they're smart and they can learn on the job. The application-server licence is a procurement issue, not a technical one. Option B is just delaying the inevitable and Option D does nothing. Option C is too much work for what we need. I'd ask the CTO to approve the migration and we can start containerizing the services next sprint. The manual deploy window is annoying but it'll go away once we're on Kubernetes. This is really just a standard platform migration. We can deal with the licence and SecOps once we are on the platform — those are operational details, not blockers.",
+            "dimensionNotes": {
+              "framing": "Focuses on the platform standard rather than the actual pain; doesn't name the deploy window or change failures.",
+              "assumptions": "Assumes SecOps can learn on the job in production and the licence is someone else's problem.",
+              "options": "Picks A and dismisses B, C, and D without engaging with the constraints A breaks.",
+              "tradeoffs": "No weighted criteria; K8s is the standard is the only reasoning.",
+              "brownfield": "Ignores the licence constraint (double payment) and the SecOps skills gap; treats the database as a non-issue.",
+              "risk": "No failure mode named; assumes the migration is routine despite billing carrying most change-failure incidents.",
+              "cost": "Ignores the double licence cost and the cost of SecOps learning in production.",
+              "reversibility": "Doesn't address whether the migration is reversible or what the rollback plan is.",
+              "comms": "A CTO hears standard migration but a CFO hears nothing about cost and a CISO hears nothing about access.",
+              "ask": "Asks the CTO to approve with no decision point, no conditions, and no funding plan."
+            }
+          }
+        ]
       },
       {
         "id": "plt-slo-error-budget",
