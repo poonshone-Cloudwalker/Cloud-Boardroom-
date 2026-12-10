@@ -80,6 +80,8 @@ th { font-size: .85rem; color: var(--text-2); }
 .seal { color: var(--gold); font-weight: 700; }
 .flash { padding: .75rem 1rem; border-radius: 8px; margin-bottom: 1rem; border: 1px solid var(--border); background: var(--surface-2); }
 .flash.error { border-color: var(--danger); color: var(--danger); }
+#save-banner { padding: .75rem 1rem; border-bottom: 2px solid var(--danger); background: var(--surface-2); color: var(--danger); }
+#save-banner .row { margin-top: .5rem; }
 .ai-box { border: 1px dashed var(--primary); border-radius: 8px; padding: .75rem; margin-top: .75rem; }
 .ai-box.stale { border-color: var(--warn); opacity: .85; }
 .timer { font: 700 2rem/1 var(--mono); color: var(--primary); }

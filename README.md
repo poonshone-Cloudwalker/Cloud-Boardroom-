@@ -6,9 +6,9 @@ You already make these decisions. CLOUD BOARDROOM is the tool that remembers the
 
 CLOUD BOARDROOM is a personal decision-and-artifact workspace for principal and distinguished cloud architects, heads of cloud and platform engineering, and CISOs. It is the operator in the CloudWalker family: CloudWalker walks you up the certification path; CLOUD BOARDROOM walks you through the decisions.
 
-**Trust model.** No network calls, no account, no telemetry; one auditable file. Your record never leaves the device unless you export it, and the encrypted backup is the safe way to keep a copy elsewhere. Calendar exports carry decision titles only.
+**Trust model.** No network calls unless you turn on the optional AI with your own key, no account, no telemetry; one auditable file. Your record never leaves the device unless you export it, and the encrypted backup is the safe way to keep a copy elsewhere. Calendar exports carry decision titles only.
 
-It ships as **one offline HTML file** (`dist/cloud-boardroom.html`, about 370 KB). No server, no account, no telemetry. Everything stays on your device in IndexedDB.
+It ships as **one offline HTML file** (`dist/cloud-boardroom.html`, about 540 KB). No server, no account, no telemetry. Everything stays on your device in IndexedDB.
 
 - Open `dist/cloud-boardroom.html` in a browser, or use the GitHub Pages site once it is enabled (see [Hosting](#hosting-on-github-pages)).
 - Works with zero network and no API key. AI is optional, bring-your-own-key.
@@ -92,7 +92,7 @@ Requirements: Node 18+.
 npm install                       # installs Playwright (dev only)
 npx playwright install chromium   # once
 node build.js                     # writes dist/cloud-boardroom.html, dist/index.html, dist/packs/core-pack.json
-node tests/run.js                 # builds, then runs all Playwright tests (45)
+node tests/run.js                 # builds, then runs all Playwright tests (77)
 node tests/run.js pack            # run tests whose name contains "pack"
 npm run check:fresh               # fails if the committed build differs from a fresh one (CI runs this)
 ```
@@ -111,6 +111,7 @@ npm run check:fresh               # fails if the committed build differs from a 
 - **One build, every output.** `node build.js` writes `dist/cloud-boardroom.html`, `dist/index.html` and the root download copy `cloud-boardroom.html`. CI fails if the committed copies are stale.
 - **Provenance badges.** `provenance(item)` is the only way library items show origin, review status and verification. A green "verified" badge appears only for a verified row or a verified mapping, never for a category-id check.
 - Storage: IndexedDB with one backup per day, seven kept.
+- **Saved work is never replaced silently.** Each save checks, in one transaction, whether another tab saved first, and merges its changes (`src/core/merge.js`). Edits made in the last moment before a tab closes are set aside and merged at the next start. A failed save shows a banner until it succeeds. Stored work the app cannot read is left untouched until the user chooses what to do. A restore or import first takes a safety copy (five kept). "Delete everything" also removes the AI key and the safety copies.
 - Accessibility: skip link, live region, `aria-current`, 44 px targets, full keyboard support, light and dark themes, bottom navigation on phones.
 - Fonts: the system font stack only. No web fonts are bundled, so typography varies slightly by device.
 

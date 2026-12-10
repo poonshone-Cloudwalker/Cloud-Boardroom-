@@ -18,6 +18,7 @@
     "core/util.js",
     "core/canonical.js",
     "core/vault.js",
+    "core/merge.js",
     "core/state.js",
     "core/store.js",
     "core/registry.js",

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Lo5nJsbjxzpo5e1DrhIcJ+ZGzHI9cxpbEGLrIMSJ7s4='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ESFvsYI8nTXWeqXRBVls10aaAxQNxaTX2tZ4KCkifig='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="CLOUD BOARDROOM — decide better, defend it, learn from your own outcomes. Offline, local-only decision workspace for principal cloud architects, platform leaders and CISOs.">
 <meta name="color-scheme" content="light dark">
@@ -148,6 +148,8 @@ th { font-size: .85rem; color: var(--text-2); }
 .seal { color: var(--gold); font-weight: 700; }
 .flash { padding: .75rem 1rem; border-radius: 8px; margin-bottom: 1rem; border: 1px solid var(--border); background: var(--surface-2); }
 .flash.error { border-color: var(--danger); color: var(--danger); }
+#save-banner { padding: .75rem 1rem; border-bottom: 2px solid var(--danger); background: var(--surface-2); color: var(--danger); }
+#save-banner .row { margin-top: .5rem; }
 .ai-box { border: 1px dashed var(--primary); border-radius: 8px; padding: .75rem; margin-top: .75rem; }
 .ai-box.stale { border-color: var(--warn); opacity: .85; }
 .timer { font: 700 2rem/1 var(--mono); color: var(--primary); }
@@ -206,6 +208,7 @@ details { margin: .5rem 0; } summary { cursor: pointer; min-height: 44px; displa
 </head>
 <body>
 <a class="skip-link" href="#main" data-action="skipToMain">Skip to main content</a>
+<div id="save-banner" role="alert" hidden></div>
 <div id="app" data-version="1.1.0"><p class="boot">Loading CLOUD BOARDROOM…</p></div>
 <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 <noscript><p class="boot">CLOUD BOARDROOM needs JavaScript. It runs entirely on this device and makes no network calls unless you configure optional AI.</p></noscript>
@@ -392,10 +395,85 @@ async function openJson(env, pass) {
   } catch (e) { throw new Error('Wrong passphrase, or the file has been changed.'); }
 }
 
+/* ---- core/merge.js ---- */
+/* Merging saved work without losing any. Two different jobs:
+ *   syncInto(base, mine, theirs)  another tab saved while this one was open. Three-way merge, in place.
+ *   mergeImported(cur, inc)       a workspace file from another device or an older backup. Whole records. */
+function isPlain(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+function sameValue(a, b) { return a === b || (a !== undefined && b !== undefined && canonical(a) === canonical(b)); }
+/* Nothing a person entered: empty text, unticked, or a container holding only such values. */
+function isBlank(v) { return v == null || v === '' || v === false || (typeof v === 'object' && Object.values(v).every(isBlank)); }
+function hasIds(arr) { return arr.every((x) => isPlain(x) && x.id); }
+function ownKeys(o) { return Object.keys(o || {}).filter((k) => k !== '__proto__'); }
+
+/* Bring another tab's changes (theirs) into this tab's live object (mine). base is what both started from.
+ * Only fields the other tab changed are touched. If both changed the same field, this tab's value stays.
+ * Works in place, so code holding a reference to a record keeps editing the real one. */
+function syncInto(base, mine, theirs) {
+  if (sameValue(theirs, base)) return mine;
+  if (isPlain(mine) && isPlain(theirs)) {
+    const b = isPlain(base) ? base : {};
+    for (const k of new Set(ownKeys(mine).concat(ownKeys(theirs)))) {
+      if (sameValue(theirs[k], b[k])) continue;
+      if (theirs[k] === undefined) { if (sameValue(mine[k], b[k])) delete mine[k]; }
+      else if (mine[k] === undefined) mine[k] = clone(theirs[k]);
+      else mine[k] = syncInto(b[k], mine[k], theirs[k]);
+    }
+    return mine;
+  }
+  if (Array.isArray(mine) && Array.isArray(theirs)) {
+    const b = Array.isArray(base) ? base : [];
+    let out;
+    if (hasIds(mine) && hasIds(theirs)) {
+      const find = (arr, id) => arr.find((x) => x.id === id);
+      out = [];
+      for (const m of mine) {
+        const t = find(theirs, m.id), o = find(b, m.id);
+        if (t) out.push(syncInto(o, m, t));
+        else if (!o || !sameValue(m, o)) out.push(m); // new here, or edited here after the other tab deleted it
+      }
+      for (const t of theirs) if (!find(mine, t.id) && !sameValue(t, find(b, t.id))) out.push(clone(t));
+    } else if (sameValue(mine, base)) out = clone(theirs);
+    else if (mine.length === theirs.length && (base === undefined || b.length === mine.length)) out = mine.map((m, i) => syncInto(b[i], m, theirs[i]));
+    else out = mine.concat(clone(theirs.filter((t) => !b.some((x) => sameValue(x, t)) && !mine.some((x) => sameValue(x, t)))));
+    mine.splice(0, mine.length, ...out);
+    return mine;
+  }
+  return sameValue(mine, base) || (base === undefined && isBlank(mine)) ? clone(theirs) : mine;
+}
+
+/* Merge one feature's imported data. Records are kept whole, never blended: new ones are added, a blank one is
+ * filled, and when both sides differ the later timestamp wins. With no later timestamp this device's copy stays,
+ * and tally.kept counts it so the user can be told. */
+function mergeImported(cur, inc, tally) {
+  const stamp = (r) => String((isPlain(r) && (r.updatedAt || r.reviewedAt || r.at)) || '');
+  const pick = (a, b) => {
+    if (a === undefined || isBlank(a)) return b;
+    if (isBlank(b) || sameValue(a, b)) return a;
+    if (stamp(b) > stamp(a)) return b;
+    tally.kept++;
+    return a;
+  };
+  const out = Object.assign({}, cur);
+  for (const k of ownKeys(inc)) {
+    const a = cur[k], b = inc[k];
+    if (Array.isArray(a) && Array.isArray(b)) {
+      if (hasIds(a) && hasIds(b)) out[k] = a.map((x) => { const y = b.find((z) => z.id === x.id); return y ? pick(x, y) : x; }).concat(b.filter((y) => !a.some((x) => x.id === y.id)));
+      else out[k] = a.concat(b.filter((y) => !a.some((x) => sameValue(x, y))));
+    } else if (isPlain(a) && isPlain(b)) {
+      out[k] = Object.assign({}, a);
+      for (const id of ownKeys(b)) out[k][id] = pick(a[id], b[id]);
+    } else if (typeof a === 'number' && typeof b === 'number') out[k] = Math.max(a, b); // counters never go backwards
+    else out[k] = pick(a, b);
+  }
+  return out;
+}
+
 /* ---- core/state.js ---- */
 /* The one state object. User work lives in S.ws (exported, backed up).
  * Content library (core pack + imported packs) lives in S.lib (rebuilt on boot).
  * Device-only settings (theme, AI key) live in S.device and are never exported. */
+function defaultAi() { return { provider: 'anthropic', baseUrl: '', model: '', key: '', previewBeforeSend: true }; }
 const S = {
   route: 'command',
   params: {},
@@ -403,10 +481,12 @@ const S = {
   lib: { decisions: [], architectures: [], guardrails: [], objections: [], artifacts: [], controlMappings: [] },
   packs: [],            // imported pack envelopes (raw), persisted separately
   packStatus: { core: null },
-  device: { theme: 'light', ai: { provider: 'anthropic', baseUrl: '', model: '', key: '', previewBeforeSend: true } },
+  device: { theme: 'light', ai: defaultAi() },
   ui: {},
   flash: null,
   storage: 'pending',
+  locked: null,         // { reason, stored } when saved work could not be read; nothing is written while set
+  saveError: null,      // why the last save failed, until one succeeds
 };
 
 const WS_KEYS = {};   // feature wsKey -> defaults factory
@@ -469,7 +549,8 @@ function flash(msg, kind) { S.flash = { msg, kind: kind || 'info' }; announce(ms
 
 /* ---- core/store.js ---- */
 /* Local-only storage: IndexedDB, with seven daily backups.
- * Keys: ws (workspace), backups (array of {day, at, ws}), packs (imported pack envelopes), device (theme + AI settings). */
+ * Keys: ws (workspace), backups (array of {day, at, ws}),
+ * safety (copies taken before a restore or import), packs (imported pack envelopes), device (theme + AI settings). */
 const DB_NAME = 'cloud-boardroom';
 const DB_STORE = 'kv';
 const MAX_BACKUPS = 7;
@@ -494,12 +575,17 @@ function idbGet(key) {
     r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error);
   });
 }
+/* A full disk aborts the transaction rather than raising an error on it, so both must reject. */
+function txDone(tx, resolve, reject) {
+  tx.oncomplete = () => resolve();
+  tx.onerror = tx.onabort = () => reject(tx.error || new Error('The browser refused to store the data'));
+}
 function idbSet(key, value) {
   if (!_db) { _mem[key] = clone(value); return Promise.resolve(); }
   return new Promise((resolve, reject) => {
     const tx = _db.transaction(DB_STORE, 'readwrite');
     tx.objectStore(DB_STORE).put(value, key);
-    tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error);
+    txDone(tx, resolve, reject);
   });
 }
 
@@ -508,20 +594,149 @@ async function storeInit() {
   catch (e) { _db = null; S.storage = 'memory'; }
 }
 
+/* What this tab last read from or wrote to storage. If storage has moved on, another tab saved. */
+let _base = null;
+let _rev = null;
+let _channel = null;
+function markSynced(ws) { _base = clone(ws); _rev = ws.updatedAt; }
+
+/* Save, or (write = false) just pick up another tab's changes. Reading, merging and writing happen in one
+ * transaction, so no other tab can save in between and have its work overwritten. */
+function commitWs(write) {
+  if (!_db) { if (write) { S.ws.updatedAt = new Date().toISOString(); _mem.ws = clone(S.ws); } return Promise.resolve(false); }
+  return new Promise((resolve, reject) => {
+    let merged = false, failure = null, written = null;
+    const tx = _db.transaction(DB_STORE, 'readwrite');
+    const os = tx.objectStore(DB_STORE);
+    // Only a completed transaction counts as saved: a full disk can still cancel it after the put succeeds.
+    txDone(tx, () => { if (written) markSynced(written); resolve(merged); }, (e) => reject(failure || e));
+    const req = os.get('ws');
+    req.onsuccess = () => {
+      try {
+        const stored = req.result;
+        if (stored && stored.updatedAt !== _rev) {
+          const theirs = migrateWs(stored); // throws if a newer version of the app wrote it: never overwrite that
+          merged = !_base || !sameValue(Object.assign({}, theirs, { updatedAt: '' }), Object.assign({}, _base, { updatedAt: '' }));
+          if (merged) syncInto(_base || undefined, S.ws, theirs);
+          if (!write) { _base = theirs; _rev = stored.updatedAt; }
+        }
+        if (!write) return;
+        S.ws.updatedAt = new Date().toISOString();
+        const snapshot = clone(S.ws);
+        os.put(snapshot, 'ws');
+        written = snapshot;
+      } catch (e) { failure = e; tx.abort(); }
+    };
+  });
+}
+
+/* Problems with saving stay on screen until they are over. The banner sits outside #app, so showing it
+ * never re-renders a form someone is typing in. */
+function showSaveBanner() {
+  const el = document.getElementById('save-banner');
+  if (!el) return;
+  let out = '';
+  if (S.locked) out = html`<strong>Your saved work could not be opened, so it has been left untouched.</strong> ${S.locked.reason}. Nothing you do here is being saved. If you have a newer copy of this app, open that instead.
+    <div class="row"><button type="button" data-action="downloadUnreadable">Download the saved data</button><button type="button" data-action="startFresh">Start fresh and keep a copy</button></div>`;
+  else if (S.saveError) out = html`<strong>Your latest changes are not saved.</strong> ${S.saveError}. Keep this tab open and export your workspace now.
+    <div class="row"><button type="button" data-action="retrySave">Try again</button><button type="button" data-action="exportWs">Export workspace</button></div>`;
+  el.hidden = !out;
+  el.innerHTML = String(out);
+}
+function setSaveError(e) {
+  const msg = e ? (e.name === 'QuotaExceededError' ? 'This browser has run out of storage space' : String(e.message || e)) : null;
+  if (msg === (S.saveError || null)) return;
+  S.saveError = msg; showSaveBanner();
+}
+
 /* Debounced save of the workspace. */
 function save() {
+  _changes++;
   clearTimeout(_saveTimer);
-  _saveTimer = setTimeout(() => { _savePromise = flushSave(); }, 120);
+  _saveTimer = setTimeout(flushSave, 120);
 }
-async function flushSave() {
+/* Save now, after any save already running. Returns true once stored. A failure never throws: it shows the
+ * banner, and the work stays in memory. */
+function flushSave() {
   clearTimeout(_saveTimer);
-  S.ws.updatedAt = new Date().toISOString();
-  const snapshot = clone(S.ws);
-  await idbSet('ws', snapshot);
-  await backupDaily(snapshot);
+  _savePromise = _savePromise.then(writeNow);
+  return _savePromise;
+}
+async function writeNow() {
+  if (S.locked) return false;
+  const upTo = _changes;
+  try {
+    const merged = await commitWs(true);
+    _stored = upTo;
+    if (merged && S.booted) render();
+    await backupDaily(clone(S.ws));
+    setSaveError(null);
+  } catch (e) { console.warn('Save failed', e); setSaveError(e); return false; }
+  if (_channel) _channel.postMessage('saved');
+  askToKeepStorage();
+  return true;
+}
+/* Pick up work saved in another tab, without writing anything. */
+async function pullSaved() {
+  if (S.locked || !S.booted) return;
+  try { if (await commitWs(false)) render(); } catch (e) { setSaveError(e); }
+}
+/* A page that is closing cannot finish the read-merge-write save, but it can still start one plain write. So the
+ * last edits go to a key of their own, where they cannot overwrite anything, and the next start merges them in. */
+const UNSAVED = 'unsaved-';
+let _changes = 0, _stored = 0;   // edits made, and the edit count covered by the last successful save
+const _tabId = uid('tab');
+function keepUnsaved() {
+  if (!_db || S.locked || _changes === _stored) return;
+  try {
+    const tx = _db.transaction(DB_STORE, 'readwrite');
+    tx.objectStore(DB_STORE).put({ base: _base, ws: S.ws }, UNSAVED + _tabId);
+    if (tx.commit) tx.commit(); // a reload cancels any transaction that is still open
+  } catch (e) { /* closing anyway */ }
+}
+function idbUnsavedKeys() {
+  if (!_db) return Promise.resolve([]);
+  return new Promise((resolve, reject) => {
+    const r = _db.transaction(DB_STORE, 'readonly').objectStore(DB_STORE).getAllKeys();
+    r.onsuccess = () => resolve(r.result.filter((k) => String(k).startsWith(UNSAVED))); r.onerror = () => reject(r.error);
+  });
+}
+function idbDelete(keys) {
+  if (!_db || !keys.length) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const tx = _db.transaction(DB_STORE, 'readwrite');
+    keys.forEach((k) => tx.objectStore(DB_STORE).delete(k));
+    txDone(tx, resolve, reject);
+  });
+}
+/* On start: stored work wins where both changed the same field, because it may have been edited since. */
+async function absorbUnsaved() {
+  if (S.locked) return;
+  try {
+    const keys = await idbUnsavedKeys();
+    for (const k of keys) { const u = await idbGet(k); if (u && u.ws) syncInto(u.base || undefined, S.ws, u.ws); }
+    if (keys.length && await flushSave()) await idbDelete(keys);
+  } catch (e) { console.warn('Could not recover the last edits', e); }
+}
+function watchOtherTabs() {
+  window.addEventListener('pagehide', keepUnsaved);
+  window.addEventListener('pageshow', (e) => { if (e.persisted) { idbDelete([UNSAVED + _tabId]).catch(() => {}); pullSaved().then(flushSave); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); else pullSaved(); });
+  if (!('BroadcastChannel' in window)) return;
+  _channel = new BroadcastChannel(DB_NAME);
+  _channel.onmessage = (m) => { if (m.data === 'reset') { S.locked = { reason: 'All data was deleted in another tab' }; location.reload(); } else pullSaved(); };
+}
+/* Ask the browser not to clear this site's data on its own. Only once there is a real call worth keeping,
+ * because some browsers show a prompt. */
+let _askedToKeep = false;
+function askToKeepStorage() {
+  if (_askedToKeep || !navigator.storage || !navigator.storage.persist) return;
+  if (!(S.ws.decisions.items || []).some((d) => !d.sample && d.status !== 'open')) return;
+  _askedToKeep = true;
+  navigator.storage.persist().catch(() => { /* the encrypted-backup reminder covers this */ });
 }
 /* Wait for any pending save (used by tests and before export). */
-async function settle() { clearTimeout(_saveTimer); await _savePromise; await flushSave(); }
+async function settle() { await flushSave(); }
 
 async function backupDaily(snapshot) {
   const day = todayISO();
@@ -534,14 +749,37 @@ async function backupDaily(snapshot) {
   S.backupsList = backups.map((b) => ({ day: b.day, at: b.at, decisions: (b.ws.decisions && b.ws.decisions.items || []).length }));
 }
 async function listBackups() { return ((await idbGet('backups')) || []).map((b) => ({ day: b.day, at: b.at, decisions: (b.ws.decisions && b.ws.decisions.items || []).length })); }
+/* Safety copies: taken just before anything replaces or merges into the workspace. Unreadable originals are
+ * kept as they were (raw) and are never pushed out by newer copies. */
+const MAX_SAFETY = 5;
+function safetySummary(list) { return list.map((c) => ({ id: c.id, at: c.at, reason: c.reason, raw: !!c.raw, decisions: c.raw ? null : (c.ws.decisions.items || []).length })); }
+async function addSafetyCopy(reason, ws, rawCopy) {
+  const list = (await idbGet('safety')) || [];
+  list.push({ id: uid('safe'), at: new Date().toISOString(), reason, raw: !!rawCopy, ws: clone(ws) });
+  const normal = list.filter((c) => !c.raw);
+  const drop = new Set(normal.slice(0, Math.max(0, normal.length - MAX_SAFETY)));
+  const keep = list.filter((c) => !drop.has(c));
+  await idbSet('safety', keep);
+  S.safetyList = safetySummary(keep);
+}
+async function replaceWs(ws, reason) {
+  const next = migrateWs(ws);
+  await addSafetyCopy(reason, S.ws);
+  S.ws = next;
+  if (!(await flushSave())) throw new Error('Restored on screen, but it could not be saved');
+}
 async function restoreBackup(day) {
   const b = ((await idbGet('backups')) || []).find((x) => x.day === day);
   if (!b) throw new Error('No backup for ' + day);
-  S.ws = migrateWs(b.ws);
-  await flushSave();
+  await replaceWs(b.ws, 'Before restoring the backup from ' + day);
+}
+async function getSafetyCopy(id) {
+  const c = ((await idbGet('safety')) || []).find((x) => x.id === id);
+  if (!c) throw new Error('Safety copy not found');
+  return c;
 }
 
-async function saveDevice() { await idbSet('device', S.device); }
+async function saveDevice() { try { await idbSet('device', S.device); } catch (e) { setSaveError(e); } }
 async function savePacks() { await idbSet('packs', S.packs); }
 
 /* ---- core/registry.js ---- */
@@ -582,13 +820,15 @@ function registerFeature(f) {
 }
 
 /* Routing: #/view?key=value */
+/* A cut-off or mistyped link can hold a stray % that decodeURIComponent rejects; use the text as it is. */
+function decodePart(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
 function parseHash() {
   // Only "#/view" hashes are routes; anything else (e.g. an in-page anchor) keeps the current route.
   if (location.hash && !location.hash.startsWith('#/')) return { view: S.route, params: S.params || {} };
   const h = location.hash.replace(/^#\/?/, '');
   const [view, qs] = h.split('?');
   const params = {};
-  if (qs) for (const part of qs.split('&')) { const [k, v] = part.split('='); if (k) params[decodeURIComponent(k)] = decodeURIComponent(v || ''); }
+  if (qs) for (const part of qs.split('&')) { const [k, v] = part.split('='); if (k) params[decodePart(k)] = decodePart(v || ''); }
   return { view: VIEWS[view] ? view : 'command', params };
 }
 function hrefFor(view, params) {
@@ -3304,11 +3544,6 @@ registerFeature({
   defaults: () => ({ sessions: [] }),
   views: { socratic: viewSocratic, socraticSession: viewSocraticSession },
   nav: [{ view: 'socratic', group: 'Govern', label: 'Socratic panel', order: 2, also: ['socraticSession'] }],
-  onBoot() {
-    // Flush pending saves on tab close so the user's last response is not lost
-    // to the 120ms debounce.  Registered once at boot; settle() is async-safe.
-    window.addEventListener('pagehide', () => { try { settle(); } catch (e) { /* best effort */ } });
-  },
   mergeImport(cur, inc) {
     const curSessions = (cur && cur.sessions) || [];
     const incSessions = (inc && inc.sessions) || [];
@@ -3890,6 +4125,9 @@ registerFeature({
   id: 'portfolio',
   wsKey: 'portfolio',
   defaults: () => ({ items: [] }),
+  mergeImport(cur, inc, tally) { // the same piece added on two devices has two ids: match on what it points to
+    return mergeImported(cur, { items: inc.items.filter((y) => !cur.items.some((x) => x.kind === y.kind && x.ref === y.ref)) }, tally);
+  },
   views: { portfolio: viewPortfolio },
   nav: [{ view: 'portfolio', group: 'Prove', label: 'Portfolio', order: 3 }],
   inputs: {
@@ -3921,13 +4159,34 @@ function workspaceExport() {
   return { format: 'cloud-boardroom-workspace', schema: APP.schema, appVersion: APP.version, exportedAt: new Date().toISOString(), ws: clone(S.ws) };
 }
 
-/* Merge an imported workspace into the current one. Features may provide mergeImport(current, incoming). */
+/* Merge an imported workspace into the current one. Features may provide mergeImport(current, incoming, tally);
+ * otherwise mergeImported() applies. Everything is checked before anything changes.
+ * Returns { kept }: records that differ on both sides where this device's copy stayed. */
 function importWorkspace(obj) {
-  const incoming = migrateWs(obj && obj.format === 'cloud-boardroom-workspace' ? obj.ws : obj);
-  for (const f of FEATURES) {
-    if (!f.wsKey || incoming[f.wsKey] == null) continue;
-    S.ws[f.wsKey] = f.mergeImport ? f.mergeImport(S.ws[f.wsKey], incoming[f.wsKey]) : incoming[f.wsKey];
+  const src = obj && obj.format === 'cloud-boardroom-workspace' ? obj.ws : obj;
+  if (!isPlain(src) || !Object.keys(src).some((k) => WS_KEYS[k])) throw new Error('This is not a CLOUD BOARDROOM workspace file');
+  const incoming = migrateWs(src);
+  const damaged = (what) => new Error('The file is damaged (' + what + '). Nothing was imported');
+  for (const k of Object.keys(WS_KEYS)) {
+    if (!isPlain(incoming[k])) throw damaged(k);
+    const want = WS_KEYS[k]();
+    for (const f of Object.keys(want)) {
+      const v = incoming[k][f];
+      if (v == null) incoming[k][f] = want[f];
+      else if (Array.isArray(v) !== Array.isArray(want[f]) || typeof v !== typeof want[f]) throw damaged(k + '.' + f);
+    }
   }
+  const tally = { kept: 0 }, next = {};
+  for (const f of FEATURES) if (f.wsKey) next[f.wsKey] = (f.mergeImport || mergeImported)(S.ws[f.wsKey], incoming[f.wsKey], tally);
+  Object.assign(S.ws, next);
+  return tally;
+}
+/* Import as the user sees it: keep a safety copy, merge, save, and say what happened. */
+async function importAndSave(obj, label) {
+  await addSafetyCopy('Before importing a workspace', S.ws);
+  const { kept } = importWorkspace(obj);
+  const ok = await flushSave();
+  flash(label + (kept ? ' ' + plural(kept, 'item') + ' differed on both sides, so this device\'s version was kept.' : '') + (ok ? '' : ' It is not saved yet.'), ok ? 'info' : 'error');
 }
 FEATURES.find((f) => f.id === 'decisions').mergeImport = (cur, inc) => {
   const byId = new Map(cur.items.map((d) => [d.id, d]));
@@ -3950,12 +4209,18 @@ function encryptedBackupHtml() {
     '<div class="row"><button type="button" data-action="vaultSeal">Download encrypted backup</button><span class="small muted">To restore, use Import workspace and pick the backup file.</span></div>';
 }
 
+/* Restoring replaces the whole workspace, so it asks once. */
+function restoreButtons(action, ref) {
+  if (S.ui.confirmRestore !== ref) return '<button type="button" data-action="askRestore" data-ref="' + esc(ref) + '">Restore</button>';
+  return '<span class="small">Replace everything you have now? A safety copy is kept.</span> <button type="button" class="primary" data-action="' + action + '" data-ref="' + esc(ref) + '">Yes, restore</button> <button type="button" data-action="cancelRestore">Cancel</button>';
+}
+
 function viewSettings() {
   const core = S.packStatus.core || {};
   const bundled = S.bundledPacks || [];
   const pv = S.ui.packPreview;
   const ai = S.device.ai;
-  const backups = S.backupsList || [];
+  const backups = S.backupsList || [], safety = S.safetyList || [];
   const diffList = (arr, cls) => arr.length ? '<ul class="' + cls + '">' + arr.slice(0, 60).map((x) => '<li>' + esc(x.collection + ': ' + x.title) + (x.reason ? ' <span class="muted small">(' + esc(x.reason) + ')</span>' : '') + '</li>').join('') + (arr.length > 60 ? '<li>…and ' + (arr.length - 60) + ' more</li>' : '') + '</ul>' : '<p class="muted small">None.</p>';
   return pageHead('Settings & data', 'Everything stays on this device. No account, no server, no telemetry.') +
     '<section class="card"><h2>Appearance</h2><div class="row">' + ['light', 'dark'].map((t) => '<label class="inline"><input type="radio" name="theme" data-input="setTheme" value="' + t + '"' + (S.device.theme === t ? ' checked' : '') + '> ' + (t === 'light' ? 'Light' : 'Dark') + '</label>').join('') + '</div>' +
@@ -3964,7 +4229,8 @@ function viewSettings() {
     '<section class="card"><h2>Workspace</h2><p class="small muted">Your decisions, outcomes, attempts and settings for redaction. The AI key is never included.</p>' +
       '<div class="row"><button type="button" data-action="exportWs">Export workspace</button><label class="btn" for="ws-file">Import workspace…</label><input type="file" id="ws-file" accept="application/json,.json" data-input="wsFile" class="sr-only"></div>' +
       encryptedBackupHtml() +
-      '<h3>Daily backups (last ' + MAX_BACKUPS + ')</h3><p class="small muted">These live in this browser. Clearing site data removes them, so keep an encrypted backup somewhere else too.</p>' + (backups.length ? '<ul data-testid="backups">' + backups.slice().reverse().map((b) => '<li>' + esc(b.day) + ' · ' + plural(b.decisions, 'decision') + ' <button type="button" data-action="restoreBackup" data-day="' + esc(b.day) + '">Restore</button></li>').join('') + '</ul>' : '<p class="muted small">No backups yet. One is kept per day, automatically.</p>') + '</section>' +
+      '<h3>Daily backups (last ' + MAX_BACKUPS + ')</h3><p class="small muted">These live in this browser. Clearing site data removes them, so keep an encrypted backup somewhere else too.</p>' + (backups.length ? '<ul data-testid="backups">' + backups.slice().reverse().map((b) => '<li>' + esc(b.day) + ' · ' + plural(b.decisions, 'decision') + ' ' + restoreButtons('restoreBackup', b.day) + '</li>').join('') + '</ul>' : '<p class="muted small">No backups yet. One is kept per day, automatically.</p>') +
+      (safety.length ? '<h3>Safety copies</h3><p class="small muted">Taken automatically just before a restore or an import, so you can go back.</p><ul data-testid="safety">' + safety.slice().reverse().map((c) => '<li>' + esc(new Date(c.at).toLocaleString() + ' · ' + c.reason) + ' ' + (c.raw ? '<button type="button" data-action="downloadSafety" data-ref="' + esc(c.id) + '">Download</button>' : esc('· ' + plural(c.decisions, 'decision')) + ' ' + restoreButtons('restoreSafety', c.id)) + '</li>').join('') + '</ul>' : '') + '</section>' +
 
     '<section class="card"><h2>Content updates</h2>' +
       '<p class="small" data-testid="core-pack">Core pack ' + esc(core.packVersion || '?') + ': ' + (core.ok ? pill('checksum verified', 'ok') : pill('not verified', 'danger')) + ' <span class="mono small">' + esc(String(core.checksum || '').slice(0, 16)) + '…</span></p>' +
@@ -3994,7 +4260,7 @@ function viewSettings() {
       '<label class="inline"><input type="checkbox" id="ai-preview" data-input="aiField" data-field="previewBeforeSend"' + (ai.previewBeforeSend !== false ? ' checked' : '') + '> Show me exactly what will be sent, and wait for my approval, before every AI request (recommended)</label>' +
       '<div class="row" style="margin-top:.5rem">' + (aiConfigured() ? pill('AI on', 'ai') : pill('AI off')) + '<button type="button" data-action="clearAiKey">Remove key from this device</button></div></section>' +
 
-    '<section class="card"><h2>Reset</h2>' + (S.ui.confirmReset ? '<p>This deletes every decision, outcome, backup and imported pack on this device. Export first if you want to keep anything.</p><div class="row"><button type="button" class="danger" data-action="resetAll">Delete everything on this device</button><button type="button" data-action="cancelReset">Cancel</button></div>' : '<button type="button" class="danger" data-action="askReset">Reset all data…</button>') + '</section>' +
+    '<section class="card"><h2>Reset</h2>' + (S.ui.confirmReset ? '<p>This deletes every decision, outcome, backup, safety copy and imported pack on this device, and your AI key. Export first if you want to keep anything.</p><div class="row"><button type="button" class="danger" data-action="resetAll">Delete everything on this device</button><button type="button" data-action="cancelReset">Cancel</button></div>' : '<button type="button" class="danger" data-action="askReset">Reset all data…</button>') + '</section>' +
     '<p class="small muted">CLOUD BOARDROOM ' + esc(APP.version) + ' · workspace schema ' + APP.schema + ' · cases are synthetic or generated practice and marked draft.</p>';
 }
 
@@ -4021,7 +4287,7 @@ registerFeature({
       readFileText(f).then((t) => {
         const obj = JSON.parse(t);
         if (obj && obj.format === VAULT_FORMAT) { S.ui.vaultPending = obj; flash('Encrypted backup selected. Enter its passphrase below.'); render(); const el = document.getElementById('vault-open-pass'); if (el) el.focus(); return; }
-        importWorkspace(obj); save(); flash('Workspace imported and merged.'); render();
+        return importAndSave(obj, 'Workspace imported and merged.').then(() => render());
       }).catch((e) => { flash('Import failed: ' + e.message, 'error'); render(); });
       return false;
     },
@@ -4044,12 +4310,23 @@ registerFeature({
     async vaultOpen() {
       const env = S.ui.vaultPending; const el = document.getElementById('vault-open-pass');
       if (!env) return;
-      try { const obj = await openJson(env, el ? el.value : ''); importWorkspace(obj); save(); S.ui.vaultPending = null; flash('Encrypted backup decrypted and merged.'); }
+      try { const obj = await openJson(env, el ? el.value : ''); await importAndSave(obj, 'Encrypted backup decrypted and merged.'); S.ui.vaultPending = null; }
       catch (e) { flash(e.message, 'error'); }
       render();
     },
     vaultCancel() { S.ui.vaultPending = null; render(); },
-    async restoreBackup(ds) { await restoreBackup(ds.day); flash('Restored the backup from ' + ds.day + '.'); render(); },
+    askRestore(ds) { S.ui.confirmRestore = ds.ref; render(); },
+    cancelRestore() { S.ui.confirmRestore = null; render(); },
+    async restoreBackup(ds) { S.ui.confirmRestore = null; await restoreBackup(ds.ref); flash('Restored the backup from ' + ds.ref + '. What you had before is under Safety copies.'); render(); },
+    async restoreSafety(ds) { S.ui.confirmRestore = null; const c = await getSafetyCopy(ds.ref); await replaceWs(c.ws, 'Before restoring a safety copy'); flash('Safety copy restored. What you had before is under Safety copies.'); render(); },
+    async downloadSafety(ds) { const c = await getSafetyCopy(ds.ref); downloadFile('cloud-boardroom-unreadable-' + todayISO() + '.json', JSON.stringify(c.ws, null, 2)); },
+    downloadUnreadable() { downloadFile('cloud-boardroom-unreadable-' + todayISO() + '.json', JSON.stringify(S.locked.stored, null, 2)); },
+    async startFresh() {
+      await addSafetyCopy('Saved work this app could not read', S.locked.stored, true);
+      await idbSet('ws', S.ws); markSynced(S.ws); S.locked = null; showSaveBanner(); await flushSave();
+      flash('Started fresh. The original is kept in Settings & data, under Safety copies.'); render();
+    },
+    async retrySave() { if (await flushSave()) { flash('Saved.'); render(); } },
     async mergePack() {
       const pv = S.ui.packPreview; if (!pv || !pv.validation.ok) return;
       S.packs = S.packs.filter((p) => p.packId !== pv.env.packId).concat([pv.env]);
@@ -4063,9 +4340,15 @@ registerFeature({
     askReset() { S.ui.confirmReset = true; render(); },
     cancelReset() { S.ui.confirmReset = false; render(); },
     async resetAll() {
+      clearTimeout(_saveTimer); await _savePromise; // a save still running must not put old data back
       S.ws = defaultWs(); S.packs = []; S.ui = {};
-      await idbSet('backups', []); await savePacks(); await flushSave(); await idbSet('backups', []); S.backupsList = [];
-      rebuildLibrary(); flash('All data on this device was deleted.'); go('command');
+      S.device.ai = defaultAi(); delete S.device.lastEncryptedBackup;
+      await idbSet('device', S.device); await savePacks(); await idbSet('safety', []); S.safetyList = [];
+      await idbDelete(await idbUnsavedKeys()); _changes = _stored = 0;
+      S.ws.updatedAt = new Date().toISOString(); await idbSet('ws', S.ws); markSynced(S.ws);
+      await idbSet('backups', []); S.backupsList = []; S.locked = null; setSaveError(null); showSaveBanner();
+      if (_channel) _channel.postMessage('reset');
+      rebuildLibrary(); flash('All data on this device was deleted, including your AI key.'); render();
     },
   },
 });
@@ -4289,8 +4572,11 @@ async function boot() {
   document.documentElement.dataset.theme = S.device.theme;
 
   const stored = await idbGet('ws');
-  try { S.ws = stored ? migrateWs(stored) : defaultWs(); }
-  catch (e) { S.ws = defaultWs(); flash('Stored workspace could not be read (' + e.message + '). Started fresh; your daily backups are still available in Settings & data.', 'error'); }
+  // Work this app cannot read is never overwritten: saving stays off until the user decides what to do.
+  try { S.ws = stored ? migrateWs(stored) : defaultWs(); if (stored) markSynced(S.ws); }
+  catch (e) { S.ws = defaultWs(); S.locked = { reason: e.message, stored }; }
+
+  await absorbUnsaved();
 
   loadCorePack();
   loadBundledPacks();
@@ -4299,10 +4585,14 @@ async function boot() {
   const backups = (await idbGet('backups')) || [];
   S.backupsList = backups.map((b) => ({ day: b.day, at: b.at, decisions: (b.ws.decisions && b.ws.decisions.items || []).length }));
 
+  S.safetyList = safetySummary((await idbGet('safety')) || []);
+
   for (const f of FEATURES) if (f.onBoot) await f.onBoot();
   wireEvents();
   onRoute();
   S.booted = true;
+  showSaveBanner();
+  watchOtherTabs();
   if (stored) await flushSave(); // take today's backup on first open of the day
   document.getElementById('app').dataset.ready = 'true';
 }
