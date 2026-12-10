@@ -1210,6 +1210,49 @@ module.exports = {
     r = run(); assert.strictEqual(r.status, 1); assert.match(r.stderr, /does not parse: core\/ai\.js/);
     fs.unlinkSync(path.join(tmp, 'core', 'ai.js'));
     r = run(); assert.strictEqual(r.status, 1); assert.match(r.stderr, /missing file listed in manifest: core\/ai\.js/);
+  },  async 'rigor checklist: structure checks, no PASS or FAIL, updates as you write'({ page, url }) {
+    await open(page, url);
+    await go(page, '#/studio');
+    await page.click('button:has-text("New decision")');
+    await page.click('button:has-text("Skip and show the estimates")');
+    await page.waitForSelector('[data-testid="rigor-checklist"]');
+    assert.match(await page.textContent('[data-testid="rigor-checklist"]'), /of 10 met/);
+    assert.match(await page.textContent('[data-testid="rigor-checklist"]'), /Missing/);
+    assert.doesNotMatch(await page.textContent('[data-testid="rubric-section"]'), /PASS|FAIL/);
+    await page.fill('#dec-context', 'We must serve European customers with data residency because contracts require it. Constraint: one engineering team, budget fixed for the year, latency targets must hold. Scope is the order service only. Stakeholders: legal, finance, platform.');
+    await page.waitForTimeout(400);
+    assert.match(await page.textContent('[data-testid="rigor-checklist"]'), /Met/);
+  },
+
+  async 'guided run: decide, defend, challenged, memo, keep saves to studio'({ page, url }) {
+    await open(page, url, '#/guided');
+    await page.waitForSelector('[data-testid="guide-picks"] button');
+    await page.click('[data-testid="guide-picks"] button:first-of-type');
+    await page.waitForSelector('button:has-text("I have read it")');
+    await page.click('button:has-text("I have read it")');
+    await page.waitForSelector('input[name="guide-opt"]');
+    await page.check('input[name="guide-opt"]:first-of-type');
+    await page.fill('#guide-assumptions', 'Regulators want a tested exit, not active portability');
+    await page.click('button:has-text("Defend it")');
+    await page.waitForSelector('#guide-check');
+    await page.fill('#guide-rationale', 'The regional cell contains blast radius and satisfies residency; the edge-only option is cheaper but does not meet the contract term.');
+    await page.fill('#guide-change', 'If residency stops being a contract condition, the edge-only option wins.');
+    await page.fill('#guide-check', 'Whether the regulator accepts a tabletop exit test');
+    await page.click('button:has-text("See the panel")');
+    await page.waitForSelector('[data-testid="probes"] [data-testid="objection"]');
+    assert.ok((await page.locator('[data-testid="probes"] [data-testid="objection"]').count()) >= 3);
+    await page.click('button:has-text("Write my memo")');
+    await page.waitForSelector('[data-testid="guide-memo"]');
+    const memo = await page.textContent('[data-testid="guide-memo"]');
+    assert.match(memo, /# Decision memo:/);
+    assert.match(memo, /What the panel would probe/);
+    await page.click('button:has-text("Keep it in Decision Studio")');
+    await page.waitForSelector('#dec-title');
+    const saved = await S(page, () => { const d = window.CloudBoardroom.S.ws.decisions.items[0]; return { status: d.status, src: !!d.sourceCaseId, trig: d.revisitTrigger.type, date: d.revisitTrigger.date }; });
+    assert.strictEqual(saved.status, 'decided');
+    assert.ok(saved.src);
+    assert.strictEqual(saved.trig, 'date');
+    assert.ok(saved.date);
   },
 
   async 'calibration: exemplars hidden until self-rating complete, then shown with disclaimer'({ page, url }) {

@@ -37,6 +37,7 @@
     "features/sample.js",
     "features/cases.js",
     "features/arb.js",
+    "features/guided.js",
     "features/socratic.js",
     "features/controls.js",
     "features/architectures.js",

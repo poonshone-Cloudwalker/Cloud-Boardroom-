@@ -19,7 +19,7 @@ function viewCommand() {
   const starters = S.lib.decisions.filter((c) => c.persona === 'strategy').slice(0, 3);
   const welcome = all.length ? sampleGuide() : '<section class="card" data-testid="welcome"><h2>Start here</h2><p>You already make these decisions. CLOUD BOARDROOM is the tool that remembers them, scores them, and asks you to account for them later. It is a decision record that happens to have practice cases, not a quiz.</p>' +
     '<p>Make a call, write down what it rests on, and set the trigger that would make you look again. When the trigger fires, the call comes back here and asks what happened. To see that before you record a call of your own, load the sample: its trigger fires today.</p>' +
-    '<div class="row"><button type="button" class="primary" data-action="loadSample">See the loop with a sample call</button><button type="button" data-action="newDecision">New decision</button><a class="btn" href="' + hrefFor('cases') + '">Browse ' + S.lib.decisions.length + ' practice cases</a></div>' +
+    '<div class="row"><button type="button" class="primary" data-action="startGuide" data-case="' + esc((starters[0] || {}).id || '') + '">Take the 10-minute guided run</button><button type="button" data-action="loadSample">See the loop with a sample call</button><button type="button" data-action="newDecision">New decision</button><a class="btn" href="' + hrefFor('cases') + '">Browse ' + S.lib.decisions.length + ' practice cases</a></div>' +
     (starters.length ? '<h3>Strategy cases to start with</h3><ul>' + starters.map((c) => '<li><a href="' + hrefFor('case', { id: c.id }) + '">' + esc(c.title) + '</a></li>').join('') + '</ul>' : '') + '</section>';
 
   const recorded = all.filter((d) => !d.sample && d.status !== 'open').length;

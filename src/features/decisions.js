@@ -215,8 +215,8 @@ function viewDecision(p) {
       '<a class="btn" href="' + hrefFor('arb', { subject: 'decision:' + id }) + '">Present to the ARB Simulator</a>' +
       '<button type="button" data-action="addToPortfolio" data-kind="decision" data-ref="' + esc(id) + '">Add to Portfolio</button>' +
     '</div>' +
-    section(8, 'Rigor checklist and Panel Verdict', (rubricBlind(d) ? calibrationPanel(d, src) : '<p class="small" data-testid="checklist-note"><strong>This checks the structure of your write-up, not whether the call is right.</strong> Each dimension has four plain checks; its estimate is how many pass. Only outcomes can tell you whether the call was good. Set your own rating to override any estimate. A call that differs from any model answer can score well.</p>' +
-      calibrationResult(d, est) +
+   section(8, 'Rigor checklist, rubric & panel verdict', (rubricBlind(d) ? calibrationPanel(d, src) : rigorChecklistHtml(d) + '<p class="small" data-testid="checklist-note"><strong>This checks the structure of your write-up, not whether the call is right.</strong> Each dimension has four plain checks; its estimate is how many pass. Only outcomes can tell you whether the call was good. Set your own rating to override any estimate. A call that differs from any model answer can score well.</p>' +
+     calibrationResult(d, est) +
       '<div data-testid="rubric">' + rubricPanel(dims, 'decRubric', 'dr-' + id, id) + '</div><h3>Panel Verdict</h3><div data-testid="verdicts">' + verdictBlock(verdicts) + '</div>') +
       '<div class="row" style="margin-top:.5rem"><button type="button" data-action="rescoreDecision" data-id="' + esc(id) + '">Re-score</button>' + (d.rubric.scoredAt ? '<span class="muted small">Last scored ' + esc(fmtDate(d.rubric.scoredAt)) + '</span>' : '') +
       (aiConfigured() ? '<button type="button" data-action="decAiReview" data-id="' + esc(id) + '">Ask AI reviewer</button>' : '<span class="muted small">Optional AI review is off. Add your own key in Settings & data.</span>') + '</div>' +
@@ -329,6 +329,7 @@ function scheduleRubricRefresh(id) {
     const dims = dimensionScores(estimateDecision(d), d.rubric.overrides);
     r.innerHTML = rubricPanel(dims, 'decRubric', 'dr-' + id, id);
     v.innerHTML = verdictBlock(panelVerdicts(dims));
+    const rc = document.querySelector('[data-testid="rigor-checklist"]'); if (rc) rc.outerHTML = rigorChecklistHtml(d);
   }, 250);
 }
 

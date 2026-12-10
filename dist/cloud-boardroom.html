@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/zfO2q2ii51447/79XWnsVZd9wjgEIkXJzhhRkWDzs4='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Lo5nJsbjxzpo5e1DrhIcJ+ZGzHI9cxpbEGLrIMSJ7s4='; style-src 'unsafe-inline'; img-src data: blob:; connect-src https:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="CLOUD BOARDROOM — decide better, defend it, learn from your own outcomes. Offline, local-only decision workspace for principal cloud architects, platform leaders and CISOs.">
 <meta name="color-scheme" content="light dark">
@@ -1522,6 +1522,50 @@ function verdictBlock(verdicts) {
   return String(html`${verdicts.map((v) => html`<div class="verdict ${v.kind}"><strong>${v.title}</strong> ${raw(pill(v.label, v.kind))}<div>${v.text}</div></div>`)}`);
 }
 
+
+/* Rigor checklist: concrete structure checks derived from the decision. Each is Met / Partial / Missing.
+ * This checks the structure of the decision, not whether the call was right. No answer key is consulted; the
+ * rubric and panel verdicts below stay dimension scores, never a pass mark. */
+function rigorChecks(d) {
+  const out = [];
+  const ctx = String(d.context || '').trim();
+  const ctxNamed = /scope|constraint|must|cannot|because|affected|stakeholder|owner/i.test(ctx);
+  out.push({ id: 'framing', label: 'Problem framed', state: !ctx ? 'missing' : (ctx.length >= 120 && ctxNamed) ? 'met' : ctx.length >= 60 ? 'partial' : 'missing', detail: !ctx ? 'no context written' : ctx.length + ' characters' + (ctxNamed ? ' · names scope, constraints or who is affected' : ' · say the scope, constraints and who is affected') });
+  const nA = (d.assumptions || []).filter(function (a) { return a.text.trim(); }).length;
+  out.push({ id: 'assumptions', label: 'Assumptions named', state: nA >= 2 ? 'met' : nA === 1 ? 'partial' : 'missing', detail: plural(nA, 'assumption') + ' stated' });
+  const nO = (d.options || []).length;
+  const hasDefer = (d.options || []).some(function (o) { return KW.defer.test(o.name + ' ' + (o.notes || '')); });
+  out.push({ id: 'options', label: 'Options considered', state: (nO >= 3 && hasDefer) ? 'met' : nO >= 2 ? 'partial' : 'missing', detail: plural(nO, 'option') + (hasDefer ? ' including a do-nothing or defer' : ' — add a do-nothing or defer option') });
+  const ws = weightSum(d);
+  out.push({ id: 'tradeoffs', label: 'Criteria weighted', state: (ws === 100 && allScored(d)) ? 'met' : ws === 100 ? 'partial' : 'missing', detail: 'weights sum ' + ws + (allScored(d) ? ' · all options scored' : ' · scoring incomplete') });
+  const bf = brownfieldFit(d);
+  out.push({ id: 'brownfield', label: 'Brownfield fit', state: bf.score >= 3 ? 'met' : bf.score >= 1 ? 'partial' : 'missing', detail: bf.why });
+  const rk = countKw(KW.risk, [d.context, d.rationale, d.consequences, d.reversibility, (d.lenses || {}).security].join(' '));
+  out.push({ id: 'risk', label: 'Risk and compliance', state: rk >= 2 ? 'met' : rk === 1 ? 'partial' : 'missing', detail: rk + ' risk or compliance references' });
+  const rv = String(d.reversibility || '').trim();
+  const rvNamed = /one-way|two-way|exit|rollback|lock-?in|point of no return/i.test(rv);
+  out.push({ id: 'reversibility', label: 'Reversibility stated', state: (rv && rvNamed && rv.length >= 80) ? 'met' : rv ? 'partial' : 'missing', detail: rv ? rv.length + ' characters' + (rvNamed ? ' · names the door and exit' : ' · say one-way or two-way door and the exit cost') : 'reversibility not stated' });
+  const ask = String(d.decisionAsk || '').trim();
+  const askDated = /\b(by|before|deadline|owner|approve|fund|decide)\b/i.test(ask);
+  out.push({ id: 'ask', label: 'Decision ask', state: (ask && askDated) ? 'met' : ask ? 'partial' : 'missing', detail: ask ? 'ask stated' + (askDated ? ' · with owner or date' : ' · add who decides what, by when') : 'no decision ask' });
+  const trig = d.revisitTrigger || {};
+  const hasTrig = (trig.type === 'date' && trig.date) || (trig.type === 'metric' && trig.metric.name && trig.metric.threshold !== '') || (trig.type === 'event' && trig.event.desc);
+  out.push({ id: 'revisit', label: 'Revisit trigger set', state: hasTrig ? 'met' : 'missing', detail: hasTrig ? 'trigger set' : 'no revisit trigger — set a date, metric or event' });
+  const rw = words(d.rationale);
+  out.push({ id: 'comms', label: 'Rationale written', state: rw >= 60 ? 'met' : rw >= 25 ? 'partial' : 'missing', detail: rw + ' words of rationale' });
+  return out;
+}
+function rigorChecklistHtml(d) {
+  const checks = rigorChecks(d);
+  const met = checks.filter(function (c) { return c.state === 'met'; }).length;
+  const rows = checks.map(function (c) {
+    const label = c.state === 'met' ? 'Met' : c.state === 'partial' ? 'Partial' : 'Missing';
+    const kind = c.state === 'met' ? 'ok' : c.state === 'partial' ? 'warn' : 'danger';
+    return '<div class="dim"><div><strong>' + esc(c.label) + '</strong><div class="hint">' + esc(c.detail) + '</div></div>' + pill(label, kind) + '</div>';
+  }).join('');
+  return '<div data-testid="rigor-checklist"><p class="muted small">Rigor checklist — checks the structure of your decision, not whether your call was right. ' + met + ' of ' + checks.length + ' met.</p>' + rows + '</div>';
+}
+
 /* ---- core/ai.js ---- */
 /* Optional AI, bring-your-own-key. Off unless a key is set on this device.
  * Everything sent is redacted first. Results are labelled AI, can be marked wrong,
@@ -1609,7 +1653,7 @@ function viewCommand() {
   const starters = S.lib.decisions.filter((c) => c.persona === 'strategy').slice(0, 3);
   const welcome = all.length ? sampleGuide() : '<section class="card" data-testid="welcome"><h2>Start here</h2><p>You already make these decisions. CLOUD BOARDROOM is the tool that remembers them, scores them, and asks you to account for them later. It is a decision record that happens to have practice cases, not a quiz.</p>' +
     '<p>Make a call, write down what it rests on, and set the trigger that would make you look again. When the trigger fires, the call comes back here and asks what happened. To see that before you record a call of your own, load the sample: its trigger fires today.</p>' +
-    '<div class="row"><button type="button" class="primary" data-action="loadSample">See the loop with a sample call</button><button type="button" data-action="newDecision">New decision</button><a class="btn" href="' + hrefFor('cases') + '">Browse ' + S.lib.decisions.length + ' practice cases</a></div>' +
+    '<div class="row"><button type="button" class="primary" data-action="startGuide" data-case="' + esc((starters[0] || {}).id || '') + '">Take the 10-minute guided run</button><button type="button" data-action="loadSample">See the loop with a sample call</button><button type="button" data-action="newDecision">New decision</button><a class="btn" href="' + hrefFor('cases') + '">Browse ' + S.lib.decisions.length + ' practice cases</a></div>' +
     (starters.length ? '<h3>Strategy cases to start with</h3><ul>' + starters.map((c) => '<li><a href="' + hrefFor('case', { id: c.id }) + '">' + esc(c.title) + '</a></li>').join('') + '</ul>' : '') + '</section>';
 
   const recorded = all.filter((d) => !d.sample && d.status !== 'open').length;
@@ -1865,8 +1909,8 @@ function viewDecision(p) {
       '<a class="btn" href="' + hrefFor('arb', { subject: 'decision:' + id }) + '">Present to the ARB Simulator</a>' +
       '<button type="button" data-action="addToPortfolio" data-kind="decision" data-ref="' + esc(id) + '">Add to Portfolio</button>' +
     '</div>' +
-    section(8, 'Rigor checklist and Panel Verdict', (rubricBlind(d) ? calibrationPanel(d, src) : '<p class="small" data-testid="checklist-note"><strong>This checks the structure of your write-up, not whether the call is right.</strong> Each dimension has four plain checks; its estimate is how many pass. Only outcomes can tell you whether the call was good. Set your own rating to override any estimate. A call that differs from any model answer can score well.</p>' +
-      calibrationResult(d, est) +
+   section(8, 'Rigor checklist, rubric & panel verdict', (rubricBlind(d) ? calibrationPanel(d, src) : rigorChecklistHtml(d) + '<p class="small" data-testid="checklist-note"><strong>This checks the structure of your write-up, not whether the call is right.</strong> Each dimension has four plain checks; its estimate is how many pass. Only outcomes can tell you whether the call was good. Set your own rating to override any estimate. A call that differs from any model answer can score well.</p>' +
+     calibrationResult(d, est) +
       '<div data-testid="rubric">' + rubricPanel(dims, 'decRubric', 'dr-' + id, id) + '</div><h3>Panel Verdict</h3><div data-testid="verdicts">' + verdictBlock(verdicts) + '</div>') +
       '<div class="row" style="margin-top:.5rem"><button type="button" data-action="rescoreDecision" data-id="' + esc(id) + '">Re-score</button>' + (d.rubric.scoredAt ? '<span class="muted small">Last scored ' + esc(fmtDate(d.rubric.scoredAt)) + '</span>' : '') +
       (aiConfigured() ? '<button type="button" data-action="decAiReview" data-id="' + esc(id) + '">Ask AI reviewer</button>' : '<span class="muted small">Optional AI review is off. Add your own key in Settings & data.</span>') + '</div>' +
@@ -1979,6 +2023,7 @@ function scheduleRubricRefresh(id) {
     const dims = dimensionScores(estimateDecision(d), d.rubric.overrides);
     r.innerHTML = rubricPanel(dims, 'decRubric', 'dr-' + id, id);
     v.innerHTML = verdictBlock(panelVerdicts(dims));
+    const rc = document.querySelector('[data-testid="rigor-checklist"]'); if (rc) rc.outerHTML = rigorChecklistHtml(d);
   }, 250);
 }
 
@@ -2955,6 +3000,163 @@ registerFeature({
   },
 });
 
+/* ---- features/guided.js ---- */
+/* Guided first-session run. A 10-minute walkthrough on one built-in case: read, decide, defend, get challenged,
+ * and leave with a one-page memo. Nothing is sent anywhere; the memo and the saved decision stay on this device. */
+const GUIDE_STEPS = ['Read', 'Decide', 'Defend', 'Challenged', 'Memo'];
+const NL = String.fromCharCode(10);
+
+function guideProg(step) {
+  return '<div class="row" style="gap:.25rem;margin-bottom:1rem">' + GUIDE_STEPS.map(function (n, i) {
+    const kind = i === step ? '' : i < step ? 'ok' : '';
+    const mark = i === step ? ' \u25CF' : i < step ? ' \u2713' : '';
+    return pill(n + mark, kind);
+  }).join('') + '</div>';
+}
+
+function guideMemo(c, g) {
+  const chosenOpt = (c.options.find(function (o) { return o.id === g.chosen; }) || {}).name || '\u2014';
+  const assumptions = String(g.assumptions || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+  const probes = (g.probes || []).map(function (o) { return '- [' + (o.objectionType || o.persona || '') + '] ' + (o.prompt || '');
+  });
+  return [
+    '# Decision memo: ' + c.title,
+    '',
+    'Source case: ' + c.title + ' \u00b7 ' + (PERSONA_LABELS[c.persona] || c.persona),
+    'Date: ' + todayISO(),
+    '',
+    '## Your call',
+    chosenOpt,
+    '',
+    '## Assumptions',
+    assumptions.length ? assumptions.map(function (a) { return '- ' + a; }).join(NL) : '- (none)',
+    '',
+    '## Rationale',
+    g.rationale || '(not written)',
+    '',
+    '## What would change my mind',
+    g.changeMind || '(not written)',
+    '',
+    '## To check with 24 more hours',
+    g.check || '(none)',
+    '',
+    '## What the panel would probe',
+    probes.length ? probes.join(NL) : '- (none generated)',
+    '',
+    '## Revisit',
+    'Set for ' + addDays(todayISO(), 30) + ' (30 days). Change it in Decision Studio.',
+    ''
+  ].join(NL);
+}
+
+function viewGuide() {
+  const g = S.ui.guide;
+  if (!g) {
+    const starters = S.lib.decisions.filter(function (c) { return c.persona === 'strategy'; }).slice(0, 3);
+    return pageHead('Guided first session', 'A 10-minute walkthrough: decide, defend, get challenged, and leave with a one-page memo.') +
+      '<section class="card"><p>You will work one real case end to end. Nothing leaves this device.</p>' +
+      '<h2>Pick a case</h2><ul data-testid="guide-picks">' + starters.map(function (c) { return '<li><button type="button" data-action="startGuide" data-case="' + esc(c.id) + '">' + esc(c.title) + '</button></li>'; }).join('') + '</ul>' +
+      '<p class="small muted">Prefer to explore first? <a href="' + hrefFor('cases') + '">Browse the case library</a>.</p></section>';
+  }
+  const c = libItem('decisions', g.caseId);
+  if (!c) { S.ui.guide = null; return viewGuide(); }
+  if (g.step === 0) {
+    return pageHead('Guided first session', c.title) + guideProg(0) +
+      '<section class="card"><h2>1. Read the case</h2><p>' + escMultiline(c.context) + '</p>' + caseContextHtml(c) +
+      '<h3>Options</h3><ul>' + c.options.map(function (o) { return '<li><strong>' + esc(o.name) + '</strong>' + (o.summary ? ' \u2014 ' + esc(o.summary) : '') + '</li>'; }).join('') + '</ul></section>' +
+      '<div class="row"><button type="button" class="primary" data-action="guideNext">I have read it \u2192</button></div>';
+  }
+  if (g.step === 1) {
+    const can = g.chosen && String(g.assumptions || '').trim();
+    return pageHead('Guided first session', c.title) + guideProg(1) +
+      '<section class="card"><h2>2. Make your call</h2><fieldset style="border:none;padding:0"><legend class="sr-only">Options</legend>' +
+      c.options.map(function (o) { return '<label class="inline" style="display:flex"><input type="radio" name="guide-opt" data-input="guideField" data-field="chosen" value="' + esc(o.id) + '"' + (g.chosen === o.id ? ' checked' : '') + '> <span><strong>' + esc(o.name) + '</strong>' + (o.summary ? ' \u2014 ' + esc(o.summary) : '') + '</span></label>'; }).join('') + '</fieldset>' +
+      '<label for="guide-assumptions">Assumptions your call rests on <span class="hint">one per line \u2014 required</span></label><textarea id="guide-assumptions" data-input="guideField" data-field="assumptions">' + esc(g.assumptions || '') + '</textarea></section>' +
+      '<div class="row"><button type="button" data-action="guidePrev">Back</button> <button type="button" class="primary" id="guide-next" data-action="guideNext"' + (can ? '' : ' disabled') + '>Defend it \u2192</button></div>';
+  }
+  if (g.step === 2) {
+    const can = String(g.check || '').trim();
+    return pageHead('Guided first session', c.title) + guideProg(2) +
+      '<section class="card"><h2>3. Defend it</h2>' +
+      '<label for="guide-rationale">One-paragraph rationale</label><textarea id="guide-rationale" data-input="guideField" data-field="rationale">' + esc(g.rationale || '') + '</textarea>' +
+      '<label for="guide-change">What would change your mind?</label><input type="text" id="guide-change" data-input="guideField" data-field="changeMind" value="' + esc(g.changeMind || '') + '">' +
+      '<label for="guide-check">One thing you would check with 24 more hours <span class="hint">required \u2014 saved as an open assumption</span></label><input type="text" id="guide-check" data-input="guideField" data-field="check" value="' + esc(g.check || '') + '"></section>' +
+      '<div class="row"><button type="button" data-action="guidePrev">Back</button> <button type="button" class="primary" id="guide-next" data-action="guideNext"' + (can ? '' : ' disabled') + '>See the panel\u2019s challenges \u2192</button></div>';
+  }
+  if (g.step === 3) {
+    const probes = g.probes || [];
+    return pageHead('Guided first session', c.title) + guideProg(3) +
+      '<section class="card"><h2>4. What the panel would probe</h2><p class="muted small">One objection per persona, targeted at the weakest parts of your write-up.</p>' +
+      '<div data-testid="probes">' + probes.map(function (o) { return objectionCardHtml(o); }).join('') + '</div></section>' +
+      '<div class="row"><button type="button" data-action="guidePrev">Back</button> <button type="button" class="primary" data-action="guideNext">Write my memo \u2192</button></div>';
+  }
+  if (!g.memo) g.memo = guideMemo(c, g);
+  return pageHead('Guided first session', c.title) + guideProg(4) +
+    '<section class="card"><h2>5. Your one-page memo</h2><p class="muted small">This is the artifact. Keep it, or copy it out. The structure is what matters, not whether the call was right.</p>' +
+    '<pre data-testid="guide-memo" style="white-space:pre-wrap;font-family:var(--font-mono);background:var(--muted);padding:1rem;border-radius:var(--radius)">' + esc(g.memo) + '</pre>' +
+    '<div class="row" style="margin-top:.75rem"><button type="button" class="primary" data-action="guideKeep">Keep it in Decision Studio</button><button type="button" data-action="guideCopy">Copy memo</button><button type="button" data-action="guideDownload">Download</button></div>' +
+    '<p class="small muted" style="margin-top:.5rem">Keeping it saves the decision with a 30-day revisit and opens it in the studio, where you can set a real trigger and log what actually happens.</p></section>' +
+    '<div class="row"><button type="button" data-action="guidePrev">Back</button> <button type="button" data-action="guideRestart">Start over</button></div>';
+}
+
+registerFeature({
+  id: 'guided',
+  views: { guided: viewGuide },
+  nav: [{ view: 'guided', group: 'Decide', label: 'Guided run', order: 3 }],
+  inputs: {
+    guideField(v, ds) {
+      S.ui.guide[ds.field] = v;
+      const btn = document.getElementById('guide-next');
+      if (btn && S.ui.guide.step === 1) btn.disabled = !(S.ui.guide.chosen && String(S.ui.guide.assumptions || '').trim());
+      if (btn && S.ui.guide.step === 2) btn.disabled = !String(S.ui.guide.check || '').trim();
+      return false;
+    },
+  },
+  actions: {
+    startGuide(ds) { S.ui.guide = { caseId: ds.case, step: 0, chosen: '', assumptions: '', rationale: '', changeMind: '', check: '', probes: null, memo: '' }; go('guided'); },
+    guideNext() {
+      const g = S.ui.guide; if (!g) return;
+      const c = libItem('decisions', g.caseId); if (!c) { S.ui.guide = null; render(); return; }
+      if (g.step === 1 && !(g.chosen && String(g.assumptions || '').trim())) { flash('Pick an option and state at least one assumption.', 'error'); render(); return; }
+      if (g.step === 2 && !String(g.check || '').trim()) { flash('Name one thing you would check with 24 more hours.', 'error'); render(); return; }
+      if (g.step === 2) {
+        const remap = decisionFromCase(c);
+        remap.d.chosen = remap.map[g.chosen];
+        remap.d.assumptions = String(g.assumptions || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean).map(function (t) { return { id: uid('as'), text: t, status: 'holding' }; });
+        remap.d.rationale = g.rationale || '';
+        const subject = c.title + ' ' + c.context + ' ' + g.rationale + ' ' + g.assumptions;
+        g.probes = selectObjections(subject, dimensionScores(estimateDecision(remap.d), {}));
+      }
+      g.step = Math.min(4, g.step + 1);
+      render();
+    },
+    guidePrev() { const g = S.ui.guide; if (!g) return; g.step = Math.max(0, g.step - 1); render(); },
+    guideRestart() { S.ui.guide = null; render(); },
+    guideCopy() { const g = S.ui.guide; if (!g || !g.memo) return; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(g.memo).then(function () { flash('Memo copied.'); }, function () { flash('Copy failed.', 'error'); }); else flash('Clipboard unavailable in this browser.', 'error'); },
+    guideDownload() {
+      const g = S.ui.guide; if (!g || !g.memo) return;
+      const blob = new Blob([g.memo], { type: 'text/markdown' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'decision-memo.md'; document.body.appendChild(a); a.click(); a.remove();
+    },
+    guideKeep() {
+      const g = S.ui.guide; if (!g) return;
+      const c = libItem('decisions', g.caseId); if (!c) { S.ui.guide = null; render(); return; }
+      const remap = decisionFromCase(c);
+      const d = remap.d;
+      d.chosen = remap.map[g.chosen];
+      const assumptions = String(g.assumptions || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean).map(function (t) { return { id: uid('as'), text: t, status: 'holding' }; });
+      if (String(g.check || '').trim()) assumptions.push({ id: uid('as'), text: 'To check: ' + g.check.trim(), status: 'unknown' });
+      d.assumptions = assumptions;
+      d.rationale = g.rationale || '';
+      d.revisitTrigger.type = 'date'; d.revisitTrigger.date = addDays(todayISO(), 30);
+      d.status = 'decided'; d.decidedAt = new Date().toISOString();
+      d.history.push({ at: d.decidedAt, type: 'decided', note: 'Call made in the guided first session.' });
+      decisions().push(d); save();
+      S.ui.guide = null; flash('Saved to Decision Studio. A 30-day revisit was set.');
+      go('decision', { id: d.id });
+    },
+  },
+});
 /* ---- features/socratic.js ---- */
 /* Socratic ARB panel (Mentorship layer, feature 4): uses the core pack exemplars
  * to offer counter-perspectives on the user's own decisions. Unlike the ARB
@@ -3987,6 +4189,92 @@ registerFeature({
       await settle();
       downloadFile('cloud-boardroom-reviews-' + todayISO() + '.json', JSON.stringify(pack, null, 2));
       flash('Exported ' + Object.values(pack.content).reduce((s, a) => s + a.length, 0) + ' sign-off(s) as a review pack.'); render();
+    },
+  },
+});
+
+/* ---- features/rigor.js ---- */
+/* Rigor review: a portfolio view over your own decisions that ties the rigor checklist
+ * (core/scoring.js) to review progress. Each decision shows how many of its 40 rigor
+ * checks pass and a review state (draft / reviewed / stale), so you can see where the
+ * architect's logic is thin and what you have signed off. Sign-offs are per decision,
+ * keyed by content hash (canonical.js reviewHash); edit the decision and the sign-off
+ * goes stale until you review it again. Owns S.ws.rigorReviews. */
+const RIGOR_TOTAL = 40; // 10 dimensions x 4 checks
+
+function rigorOf(d) {
+  const e = estimateDecision(d);
+  let pass = 0;
+  const dims = [];
+  for (const r of RUBRIC) { const p = e.est[r.id] || 0; pass += p; dims.push({ id: r.id, label: r.label, pass: p, total: 4 }); }
+  return { pass, total: RIGOR_TOTAL, pct: Math.round((pass / RIGOR_TOTAL) * 100), dims };
+}
+
+function effectiveRigorReview(d) {
+  const items = (S.ws.rigorReviews && S.ws.rigorReviews.items) || {};
+  const so = items[d.id];
+  if (!so) return { state: 'draft' };
+  return so.hash === reviewHash(d) ? { state: 'reviewed', at: so.at, by: so.by || '' } : { state: 'stale', at: so.at, by: so.by || '' };
+}
+
+function viewRigor() {
+  const rows = decisions().map((d) => ({ d, r: rigorOf(d), rv: effectiveRigorReview(d) }));
+  const reviewed = rows.filter((x) => x.rv.state === 'reviewed').length;
+  const avg = rows.length ? Math.round(rows.reduce((s, x) => s + x.r.pct, 0) / rows.length) : 0;
+  const dimAvg = RUBRIC.map((r) => {
+    const sum = rows.reduce((s, x) => s + (x.r.dims.find((dd) => dd.id === r.id) || { pass: 0 }).pass, 0);
+    return { id: r.id, label: r.label, avg: rows.length ? sum / rows.length : 0 };
+  }).sort((a, b) => a.avg - b.avg).slice(0, 3);
+
+  let h = pageHead('Rigor review', 'Track the rigor checklist across every decision. The score counts how many of the 40 structural checks pass; it reads the write-up, not whether the call was right. Sign off a decision when you have reviewed its logic.');
+  h += '<section class="card"><p class="small" data-testid="rigor-summary">' +
+    esc(rows.length + ' decision' + (rows.length === 1 ? '' : 's') + ' · ' + reviewed + ' reviewed · ' + (rows.length - reviewed) + ' to review · average rigor ' + avg + '%') + '</p>';
+  if (dimAvg.length) h += '<p class="small muted">Weakest dimensions: ' + dimAvg.map((d) => esc(d.label) + ' (' + d.avg.toFixed(1) + '/4)').join(', ') + '.</p>';
+  h += '</section>';
+
+  if (!rows.length) {
+    h += '<section class="card">' + emptyState('No decisions yet. Create one in Decision Studio to see its rigor checklist here.') + '</section>';
+    return h;
+  }
+
+  h += '<div class="card table-wrap"><table data-testid="rigor-table"><thead><tr><th>Decision</th><th>Rigor</th><th>Weakest dimension</th><th>Review</th><th></th></tr></thead><tbody>';
+  for (const { d, r, rv } of rows) {
+    const weak = r.dims.slice().sort((a, b) => a.pass - b.pass)[0];
+    const stPill = rv.state === 'reviewed' ? pill('reviewed ' + fmtDate(rv.at), 'ok') : rv.state === 'stale' ? pill('stale', 'danger') : pill('draft', 'warn');
+    h += '<tr><td><a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a></td>' +
+      '<td><strong>' + r.pass + '</strong>/' + r.total + ' <span class="small muted">(' + r.pct + '%)</span></td>' +
+      '<td>' + (weak ? esc(weak.label) + ' <span class="small muted">(' + weak.pass + '/4)</span>' : '') + '</td>' +
+      '<td>' + stPill + '</td>' +
+      '<td>' + (rv.state === 'reviewed'
+        ? '<button type="button" class="link" data-action="rigorRevoke" data-id="' + esc(d.id) + '">Revoke</button>'
+        : '<button type="button" data-action="rigorMark" data-id="' + esc(d.id) + '">' + (rv.state === 'stale' ? 'Review again' : 'Mark reviewed') + '</button>') + '</td></tr>';
+  }
+  h += '</tbody></table></div>';
+
+  h += '<details class="card"><summary>How the rigor score is calculated</summary><p class="small muted">Each of ten dimensions has four structural checks (problem framing, assumptions, options, trade-offs, brownfield fit, risk, cost, reversibility, comms, decision ask). A check passes when the write-up contains the structure it asks for. The score is the number that pass out of 40. It never judges whether the call was right; only outcomes can do that. Edit a decision and its review sign-off goes stale until you review it again.</p></details>';
+  return h;
+}
+
+registerFeature({
+  id: 'rigor',
+  wsKey: 'rigorReviews',
+  defaults: () => ({ items: {} }),
+  views: { rigor: viewRigor },
+  nav: [{ view: 'rigor', group: 'Prove', label: 'Rigor review', order: 2, badge: () => decisions().filter((d) => effectiveRigorReview(d).state !== 'reviewed').length }],
+  actions: {
+    rigorMark(ds) {
+      const d = getDec(ds.id);
+      if (!d) throw new Error('Decision not found');
+      S.ws.rigorReviews.items = S.ws.rigorReviews.items || {};
+      const by = (S.ws.reviews && S.ws.reviews.reviewer) || '';
+      S.ws.rigorReviews.items[d.id] = { id: d.id, at: todayISO(), hash: reviewHash(d), by };
+      save(); flash('Marked reviewed: ' + d.title + '.'); render();
+    },
+    rigorRevoke(ds) {
+      const d = getDec(ds.id);
+      if (!d) throw new Error('Decision not found');
+      if (S.ws.rigorReviews && S.ws.rigorReviews.items) delete S.ws.rigorReviews.items[d.id];
+      save(); flash('Review sign-off revoked.'); render();
     },
   },
 });
