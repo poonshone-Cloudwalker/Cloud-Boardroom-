@@ -23,6 +23,54 @@ function caseContextHtml(c) {
   if ((c.whoLoses || []).length) parts.push(html`<dt>Who loses</dt><dd><ul>${li(c.whoLoses)}</ul>${c.mitigationForLoser ? html`<span class="small muted">Mitigation: ${c.mitigationForLoser}</span>` : ''}</dd>`);
   return parts.length ? String(html`<dl class="kv small" data-testid="case-context">${parts}</dl>`) : '';
 }
+/* Schema 3: the rehearsal material a case carries beyond the brief — provider dialects, the number the
+ * room will ask for, injects, red flags, recorded dissent, and evidence you would have to go and get. */
+const DIALECT_LABELS = { aws: 'AWS', gcp: 'Google Cloud', azure: 'Azure', alibaba: 'Alibaba Cloud' };
+const INJECT_LABELS = { framing: 'while framing', options: 'while choosing', commit: 'at the commit', 'after-commit': 'after the call' };
+function caseBoardroomHtml(c) {
+  const b = c && (c.boardroom || (c.caseContext && c.caseContext.boardroom));
+  if (!b) return '';
+  const parts = [];
+  if (b.dialectPacks) {
+    parts.push('<h3>Provider dialects</h3><p class="small muted">The same decision reads differently on each cloud. Pick the dialect of the estate you actually run.</p>' +
+      '<div class="grid" data-testid="boardroom-dialects">' + Object.entries(b.dialectPacks).map(([k, d]) =>
+        '<div class="card" style="margin:0"><div class="row">' + pill(DIALECT_LABELS[k] || k) + '</div>' +
+        '<div class="row small" style="margin-top:.35rem">' + (d.services || []).map((s) => pill(s)).join(' ') + '</div>' +
+        '<p class="small" style="margin-top:.4rem"><strong>Constraint.</strong> ' + esc(d.constraint) + '</p>' +
+        '<p class="small"><strong>Defensible call.</strong> ' + esc(d.defensibleAnswer) + '</p>' +
+        '<p class="small"><strong>Trap.</strong> ' + esc(d.trap) + '</p></div>').join('') + '</div>');
+  }
+  const q = b.quantitativeModel;
+  if (q) {
+    parts.push('<h3>The number the room will ask for</h3><div data-testid="boardroom-model"><p><strong>' + esc(q.question) + '</strong></p>' +
+      '<p class="small"><strong>Model.</strong> <code>' + esc(q.formula) + '</code></p>' +
+      '<ul class="small">' + (q.inputs || []).map((x) => '<li>' + esc(x.name) + ' <span class="muted">(' + esc(x.unit) + ')</span></li>').join('') + '</ul>' +
+      (q.breakEven ? '<p class="small"><strong>Break-even.</strong> ' + esc(q.breakEven) + '</p>' : '') +
+      (q.sensitivity ? '<p class="small"><strong>What moves it.</strong> ' + esc(q.sensitivity) + '</p>' : '') + '</div>');
+  }
+  if ((b.injects || []).length) {
+    parts.push('<h3>Injects</h3><p class="small muted">What the room says next. Answer the probe, then say whether it changes the call.</p><ol data-testid="boardroom-injects">' +
+      b.injects.map((x) => '<li>' + pill(INJECT_LABELS[x.stage] || x.stage) + ' <strong>' + esc(x.prompt) + '</strong>' +
+        '<div class="small">Changes: ' + esc(x.implication) + '</div><div class="small muted">You ask back: ' + esc(x.probe) + '</div></li>').join('') + '</ol>');
+  }
+  if ((b.redFlags || []).length) {
+    parts.push('<h3>Red flags in an answer</h3><ul data-testid="boardroom-redflags">' + b.redFlags.map((x) =>
+      '<li><strong>' + esc(x.signal) + '</strong><div class="small">Why it costs you: ' + esc(x.whyItMatters) + '</div>' +
+      '<div class="small muted">Instead: ' + esc(x.whatGoodLooksLike) + '</div></li>').join('') + '</ul>');
+  }
+  if ((b.dissent || []).length) {
+    parts.push('<h3>Recorded dissent</h3><ul data-testid="boardroom-dissent">' + b.dissent.map((x) =>
+      '<li>' + pill(x.role) + ' <strong>' + esc(x.position) + '</strong><div class="small">Their best case: ' + esc(x.strongestArgument) + '</div>' +
+      '<div class="small muted">What would move them: ' + esc(x.whatWouldMoveThem) + '</div></li>').join('') + '</ul>');
+  }
+  if ((b.hiddenEvidence || []).length) {
+    parts.push('<details data-testid="boardroom-hidden"><summary>Evidence you would have to go and get (' + b.hiddenEvidence.length + ')</summary><ul>' +
+      b.hiddenEvidence.map((x) => '<li><strong>' + esc(x.clue) + '</strong><div class="small">It would change: ' + esc(x.reveals) + '</div>' +
+        '<div class="small muted">Where to look: ' + esc(x.howToFind) + '</div></li>').join('') + '</ul></details>');
+  }
+  return '<details class="card" data-testid="case-boardroom"><summary>Boardroom pack — the pressure this case is built for</summary>' + parts.join('') + '</details>';
+}
+
 const TIMED_MS = 10 * 60 * 1000;
 let _timedInterval = null;
 
@@ -56,6 +104,7 @@ function viewCase(p) {
       : '<h3>Suggested criteria</h3><p>' + c.criteria.map((x) => esc(x.name) + ' (' + esc(x.weight) + ')').join(' · ') + '</p>') +
     ((c.brownfieldConstraints || []).length ? '<h3>Brownfield constraints</h3><ul data-testid="case-bf">' + c.brownfieldConstraints.map((b) => '<li>' + pill(BF_TYPE_LABELS[b.type] || b.type) + ' ' + pill(b.negotiable ? 'negotiable' : 'fixed', b.negotiable ? '' : 'warn') + ' ' + esc(b.statement) + (b.horizonMonths ? ' <span class="muted small">(' + b.horizonMonths + ' months)</span>' : '') + '</li>').join('') + '</ul>' : '') +
     '<p class="small muted">Suggested revisit trigger: ' + esc((c.revisitTrigger && c.revisitTrigger.suggestion) || '—') + '</p></section>' +
+    caseBoardroomHtml(c) +
     '<div class="row"><button type="button" class="primary" data-action="startCase" data-case="' + esc(c.id) + '">Work it in Decision Studio</button>' +
     '<button type="button" data-action="startTimed" data-case="' + esc(c.id) + '">Decide under time pressure (10 min)</button></div>' +
     (mine.length ? '<section class="card" style="margin-top:1rem"><h2>Your attempts</h2><ul>' + mine.map((d) => '<li><a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a> ' + pill(STATUS_LABELS[d.status], STATUS_KIND[d.status]) + '</li>').join('') + '</ul></section>' : '') +
@@ -66,7 +115,7 @@ function decisionFromCase(c) {
   const map = {};
   const pick = (o, keys) => { const r = {}; keys.forEach((k) => { if (o[k] !== undefined) r[k] = o[k]; }); return r; };
   const options = c.options.map((o) => { const id = uid('opt'); map[o.id] = id; return Object.assign({ id, name: o.name, notes: o.summary || '', violates: (o.violates || []).slice() }, pick(o, ['reversibilityClass', 'exitCost', 'defer', 'deferWindowMonths', 'deferTrigger'])); });
-  const caseContext = pick(c, ['hyperscalerContext', 'whoLoses', 'mitigationForLoser', 'accountableRole', 'consultedRoles', 'evidenceAvailable', 'evidenceMissing', 'timePressurePrompt']);
+  const caseContext = pick(c, ['hyperscalerContext', 'whoLoses', 'mitigationForLoser', 'accountableRole', 'consultedRoles', 'evidenceAvailable', 'evidenceMissing', 'timePressurePrompt', 'boardroom']);
   const brownfield = (c.brownfieldConstraints || []).map((b) => Object.assign({}, b, { response: '' }));
   const criteria = c.criteria.map((x) => ({ id: uid('cr'), name: x.name, weight: x.weight }));
   return { d: newDecisionObj({ title: c.title, persona: c.persona, context: c.context, options, criteria, brownfield, caseContext, sourceCaseId: c.id, sourcePublishedAt: (c._src && c._src.publishedAt) || '', tags: c.tags || [] }), map };

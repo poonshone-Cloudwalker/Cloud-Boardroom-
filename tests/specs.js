@@ -10,7 +10,7 @@ const { spawnSync } = require('child_process');
 const DAY = 86400000;
 const { canonical, sha256: appSha256, reviewHash } = require('../src/core/canonical.js');
 function makePack(content, over) {
-  const env = Object.assign({ format: 'cloud-boardroom-pack', packId: 'test-pack', packVersion: '1.0.0', title: 'Test pack', publishedAt: '2027-01-15', minAppSchema: 2 }, over || {});
+  const env = Object.assign({ format: 'cloud-boardroom-pack', packId: 'test-pack', packVersion: '1.0.0', title: 'Test pack', publishedAt: '2027-01-15', minAppSchema: 3 }, over || {});
   env.content = content;
   env.checksum = { alg: 'SHA-256', value: crypto.createHash('sha256').update(canonical(content), 'utf8').digest('hex') };
   return env;
@@ -855,14 +855,52 @@ module.exports = {
     assert.match(await page.textContent('[data-testid="pack-preview"]'), /schema 2 \(brownfield \+ stakeholder context\) is required/);
   },
 
+  async 'schema 3: the boardroom block renders on the case and travels into the studio'({ page, url }) {
+    await open(page, url);
+    await go(page, '#/case?id=str-multicloud-default');
+    await page.waitForSelector('[data-testid="case-boardroom"]');
+    assert.strictEqual(await page.locator('[data-testid="boardroom-dialects"] > div').count(), 3, 'three provider dialects');
+    assert.strictEqual(await page.locator('[data-testid="boardroom-injects"] > li').count(), 3, 'three injects');
+    assert.strictEqual(await page.locator('[data-testid="boardroom-redflags"] > li').count(), 3, 'three red flags');
+    assert.strictEqual(await page.locator('[data-testid="boardroom-dissent"] > li').count(), 2, 'two recorded dissents');
+    assert.match(await page.textContent('[data-testid="boardroom-model"]'), /multi-cloud policy cost per year/);
+    await page.click('[data-testid="case-boardroom"] > summary');
+    await page.click('[data-testid="boardroom-hidden"] > summary');
+    assert.match(await page.textContent('[data-testid="boardroom-hidden"]'), /supervisory expectation letter/);
+    await page.click('button:has-text("Work it in Decision Studio")');
+    await page.waitForSelector('[data-testid="from-case"]');
+    assert.ok(await page.locator('[data-testid="from-case"] [data-testid="case-boardroom"]').count() > 0, 'boardroom block carried into the studio');
+    const carried = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].caseContext.boardroom.dialectPacks.gcp.services[0]);
+    assert.strictEqual(carried, 'BigQuery', 'dialect packs survive the copy');
+    await clearWorkspace(page);
+  },
+
+  async 'schema 3: an incomplete boardroom block, or a pack that does not declare schema 3, is rejected'({ page, url }) {
+    await open(page, url);
+    const base = await S(page, () => { const d = JSON.parse(JSON.stringify(window.CloudBoardroom.S.lib.decisions[0])); delete d._src; return d; });
+    const noCommit = JSON.parse(JSON.stringify(base)); noCommit.id = 'tst-nocommit';
+    noCommit.boardroom.injects.forEach((i) => { i.stage = 'framing'; });
+    await go(page, '#/settings');
+    await page.setInputFiles('#pack-file', tmpFile('s3bad.json', makePack({ decisions: [noCommit] }, { packId: 's3bad', minAppSchema: 3 })));
+    await page.waitForSelector('[data-testid="pack-preview"]');
+    assert.match(await page.textContent('[data-testid="pack-preview"]'), /at least one at the commit stage/);
+    await page.click('button:has-text("Cancel")');
+    const underDeclared = JSON.parse(JSON.stringify(base)); underDeclared.id = 'tst-s2decl';
+    await page.setInputFiles('#pack-file', tmpFile('s3decl.json', makePack({ decisions: [underDeclared] }, { packId: 's3decl', minAppSchema: 2 })));
+    await page.waitForSelector('[data-testid="pack-preview"]');
+    assert.match(await page.textContent('[data-testid="pack-preview"]'), /boardroom fields need the pack to declare minAppSchema 3/);
+    await page.click('button:has-text("Cancel")');
+  },
+
   async 'escaping: hostile text in every content and user field never becomes live HTML'({ page, url }) {
     const PWN = 'Z"\'><b data-pwn="1">pwn</b><i data-pwn x="';
     await page.route('https://ai.test.invalid/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: 'AI says ' + PWN } }] }) }));
     await open(page, url);
     // Poison every free-text field in the content library.
     await page.evaluate((P) => {
-      const KEYS = new Set(['title', 'context', 'name', 'summary', 'statement', 'owner', 'modelJustification', 'preMortem', 'prompt', 'exemplar', 'scenario', 'intent', 'code', 'note', 'label', 'whatGoodLooksLike', 'audience', 'csfName', 'stakeholder', 'budgetAuthority', 'fiscalTiming', 'suggestion', 'brownfieldFit', 'objectionType']);
-      const LISTS = new Set(['followUps', 'constraints', 'pitfalls', 'incentives', 'leverage', 'compromiseExamples', 'modelAnswer', 'tags']);
+      const KEYS = new Set(['title', 'context', 'name', 'summary', 'statement', 'owner', 'modelJustification', 'preMortem', 'prompt', 'exemplar', 'scenario', 'intent', 'code', 'note', 'label', 'whatGoodLooksLike', 'audience', 'csfName', 'stakeholder', 'budgetAuthority', 'fiscalTiming', 'suggestion', 'brownfieldFit', 'objectionType',
+        'signal', 'whyItMatters', 'clue', 'reveals', 'howToFind', 'role', 'position', 'strongestArgument', 'whatWouldMoveThem', 'implication', 'probe', 'constraint', 'defensibleAnswer', 'trap', 'question', 'formula', 'breakEven', 'sensitivity', 'cloudSpecificHook', 'secondaryCloudNote', 'accountableRole', 'mitigationForLoser', 'timePressurePrompt', 'aiWorkloadNote']);
+      const LISTS = new Set(['followUps', 'constraints', 'pitfalls', 'incentives', 'leverage', 'compromiseExamples', 'modelAnswer', 'tags', 'services', 'consultedRoles', 'evidenceAvailable', 'evidenceMissing', 'whoLoses']);
       const walk = (o) => { if (Array.isArray(o)) return o.forEach(walk); if (!o || typeof o !== 'object') return;
         for (const k of Object.keys(o)) { const v = o[k];
           if (typeof v === 'string' && KEYS.has(k)) o[k] = v + P;
@@ -1094,7 +1132,7 @@ module.exports = {
     assert.ok(!(await page.isDisabled('button:has-text("Merge into library")')), 'review flags never reject');
     assert.match(t, /Needs human review: decisions\[0\] \(tst-stuffed\) model justification is dense with scorer keywords/);
     assert.match(t, /Needs human review: artifacts\[0\] \(cm-tst-stuffed\) exemplar uses \d+ framing cues but has no dated ask/);
-    const legacy = await S(page, () => { const d = JSON.parse(JSON.stringify(window.CloudBoardroom.S.lib.decisions[0])); delete d._src; d.id = 'tst-legacy'; return d; });
+    const legacy = await S(page, () => { const d = JSON.parse(JSON.stringify(window.CloudBoardroom.S.lib.decisions.find((x) => x.id === 'str-finops-centralise'))); delete d._src; d.id = 'tst-legacy'; return d; });
     t = await preview({ decisions: [legacy] }, 'addendum-legacy');
     assert.match(t, /written without the Authoring Addendum fields/);
     assert.ok(!(await page.isDisabled('button:has-text("Merge into library")')), 'older items still import');
@@ -1146,7 +1184,7 @@ module.exports = {
     const r = run(inFile);
     assert.strictEqual(r.status, 0, r.stderr + r.stdout);
     const pack = JSON.parse(fs.readFileSync(out, 'utf8'));
-    assert.strictEqual(pack.minAppSchema, 2);
+    assert.strictEqual(pack.minAppSchema, 3);
     assert.strictEqual(pack.checksum.value, appSha256(canonical(pack.content)));
     assert.deepStrictEqual(Object.keys(pack.content).sort(), ['decisions', 'objections']);
     // --normalise repairs common AI shape slips without changing wording.

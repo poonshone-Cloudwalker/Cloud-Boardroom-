@@ -37,6 +37,11 @@ function migrateWs(ws) {
     // Schema 2: brownfield constraints on decisions (normalizeDecision adds an empty list); nothing is dropped.
     ws.schema = 2;
   }
+  if (ws.schema < 3) {
+    // Schema 3: the boardroom block travels with a decision copied from a case (caseContext.boardroom).
+    // Older workspaces keep their decisions unchanged; nothing is dropped.
+    ws.schema = 3;
+  }
   // Fill any missing feature keys with defaults, and normalise decisions.
   for (const k of Object.keys(WS_KEYS)) if (ws[k] == null) ws[k] = WS_KEYS[k]();
   if (ws.decisions && Array.isArray(ws.decisions.items)) ws.decisions.items = ws.decisions.items.map(normalizeDecision);

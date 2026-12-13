@@ -62,6 +62,10 @@ function validatePack(env, opts) {
         const bf = validateBrownfield(it.brownfieldConstraints, where, errors);
         validateViolates(it.options, bf, where, errors);
         if (!it.rubricNotes || !isStr(it.rubricNotes.brownfieldFit)) errors.push(where + ': rubricNotes.brownfieldFit is required (what working within the constraints looks like)');
+        if (it.boardroom !== undefined) {
+          if (env.minAppSchema < SCHEMA_3) errors.push(where + ': boardroom fields need the pack to declare minAppSchema ' + SCHEMA_3);
+          validateBoardroom(it, where, errors);
+        }
       }
       if (k === 'architectures') {
         if (!Array.isArray(it.modelAnswer) || it.modelAnswer.length !== 7) errors.push(where + ': modelAnswer must have exactly 7 sections');
