@@ -64,7 +64,7 @@ function validatePack(env, opts) {
         if (!it.rubricNotes || !isStr(it.rubricNotes.brownfieldFit)) errors.push(where + ': rubricNotes.brownfieldFit is required (what working within the constraints looks like)');
         if (it.boardroom !== undefined) {
           if (env.minAppSchema < SCHEMA_3) errors.push(where + ': boardroom fields need the pack to declare minAppSchema ' + SCHEMA_3);
-          validateBoardroom(it, where, errors);
+          validateBoardroom(it, where, errors, warnings);
         }
       }
       if (k === 'architectures') {

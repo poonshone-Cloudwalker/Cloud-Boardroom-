@@ -8,7 +8,7 @@ CLOUD BOARDROOM is a personal decision-and-artifact workspace for principal and 
 
 **Trust model.** No network calls, no account, no telemetry; one auditable file. Your record never leaves the device unless you export it, and the encrypted backup is the safe way to keep a copy elsewhere. Calendar exports carry decision titles only.
 
-It ships as **one offline HTML file** (`dist/cloud-boardroom.html`, about 370 KB). No server, no account, no telemetry. Everything stays on your device in IndexedDB.
+It ships as **one offline HTML file** (`dist/cloud-boardroom.html`, about 1.1 MB with the bundled scenario pack). No server, no account, no telemetry. Everything stays on your device in IndexedDB.
 
 - Open `dist/cloud-boardroom.html` in a browser, or use the GitHub Pages site once it is enabled (see [Hosting](#hosting-on-github-pages)).
 - Works with zero network and no API key. AI is optional, bring-your-own-key.
@@ -18,7 +18,7 @@ It ships as **one offline HTML file** (`dist/cloud-boardroom.html`, about 370 KB
 | Area | Section | What you get |
 |---|---|---|
 | Command | Command center, Outcome Log | A removable sample call whose trigger fires on first use, so the loop is visible before you record your own; Re-decision Queue, a backup reminder when you have recorded calls and no recent encrypted backup, a calendar export of every revisit date, open calls, upcoming triggers, active risk acceptances, recent outcomes; the browsable, filterable, exportable decision-and-outcome record |
-| Decide | Decision Studio, Case library | Context, options, weighted criteria, trade-off simulator with "what would change the answer?", brownfield constraints, cross-role lenses, risk acceptance, assumptions, revisit trigger with calendar (.ics) export, score-first calibration (rate your own write-up before the estimates and verdicts are shown, then see the gaps), rigor checklist (four visible checks per dimension, about structure, not whether the call was right) and Panel Verdict, outcome logging, history; 18 cases (6 per persona), each with a boardroom pack (provider dialects, the number the room will ask for, injects, red flags, recorded dissent, hidden evidence), and a 10-minute time-pressure mode |
+| Decide | Decision Studio, Case library | Context, options, weighted criteria, trade-off simulator with "what would change the answer?", brownfield constraints, cross-role lenses, risk acceptance, assumptions, revisit trigger with calendar (.ics) export, score-first calibration (rate your own write-up before the estimates and verdicts are shown, then see the gaps), rigor checklist (four visible checks per dimension, about structure, not whether the call was right) and Panel Verdict, outcome logging, history; 51 cases: the 18-case core (6 per persona, 3 with a boardroom block) plus the bundled 33-case `scenarios-02` pack, all drafts. A boardroom block adds provider dialects with sourced, unverified mechanics, the number the room will ask for, evidence you have to ask for, and, once you choose a call, injects that break named assumptions, red flags, recorded dissent and the model answer; a 10-minute time-pressure mode |
 | Govern | ARB Simulator, Guardrails & control map | Four-persona panel (CISO, CFO, platform lead, app owner) with 32 static objection cards (8 per persona), each carrying the stakeholder's budget authority, fiscal timing, risk appetite, incentives and leverage; NIST CSF 2.0 + CIS Controls v8.1 control map with unknowns left empty; Guardrail Designer with 13 policy-as-code examples |
 | Build | Reference architectures | 5 enterprise-scale brownfield scenarios, seven-section answers, pack rubrics with a brownfield-fit item, model answers, pitfalls |
 | Prove | Executive comms arena, Platform value, Portfolio | 12 prompts with exemplars and stakeholder context, scored on clarity, decision ask, risk framing, what was left out and adaptation to the stakeholder's leverage and timing; redacted portfolio export with a manifest |
@@ -136,7 +136,7 @@ dist/                 built single-file app + core pack
 
 The build can bundle additional content packs so they ship inside the app and appear automatically, with no manual import. List pack envelope files in `manifest.json` under `bundledPacks` (paths relative to `src/`). At build time `build.js` verifies each pack's checksum and inlines it into `dist/cloud-boardroom.html`; at boot `loadBundledPacks()` validates each pack with the same validator as imports and merges it into the library **before** any user-imported pack, so newer-wins still applies and there are no duplicate items. Bundled packs are shown read-only in Settings & data → Content updates.
 
-## Content pack schema (version 2)
+## Content pack schema (versions 2 and 3)
 
 Packs are JSON files imported in **Settings & data → Content updates**. Every import shows a dry run (added / changed / unchanged / skipped) before anything merges. Items merge by permanent `id`; newer wins (same `packId`: higher `packVersion`; different packs: later `publishedAt`).
 
@@ -156,7 +156,7 @@ Packs are JSON files imported in **Settings & data → Content updates**. Every 
 }
 ```
 
-`canonical()` is JSON with object keys sorted and no whitespace (see `build.js`). The checksum covers `content` only. Packs must declare `minAppSchema: 2`; schema-1 packs are rejected, and a decision carrying the schema-3 `boardroom` block must declare `minAppSchema: 3` (see `docs/spec-schema-3.md`). The core pack must contain exactly 18 decisions (6 per persona), 5 architectures, 32 objections (8 per persona) and 12 artifacts; add-on packs are unrestricted. A complete one-of-each example is in `docs/sample-pack.json`.
+`canonical()` is JSON with object keys sorted and no whitespace (see `build.js`). The checksum covers `content` only. Packs must declare `minAppSchema: 2`; schema-1 packs are rejected, and a decision carrying the schema-3 `boardroom` block must declare `minAppSchema: 3` (see `docs/spec-schema-3.md` for every rule). `tools/make-pack.js` declares 3 only when the pack needs it. Add-on packs listed in `src/manifest.json` under `bundledPacks` are checksum-verified at build time and inlined, so they load with no import step. The core pack must contain exactly 18 decisions (6 per persona), 5 architectures, 32 objections (8 per persona) and 12 artifacts; add-on packs are unrestricted. A complete one-of-each example is in `docs/sample-pack.json`.
 
 Every item needs `id` (lower-case slug), `origin` (`generated-practice` | `synthetic-case` | `sanitized-real`) and `reviewStatus` (`draft` | `reviewed` | `published`). `sanitized-real` items also need `sanitizationNote`. Items with `reviewStatus` `reviewed` or `published` also need `reviewedBy`, `reviewedAt` (YYYY-MM-DD) and `reviewedHash` (the fingerprint of the reviewed content, see Content review); `reviewNote` is optional.
 

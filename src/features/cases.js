@@ -23,52 +23,107 @@ function caseContextHtml(c) {
   if ((c.whoLoses || []).length) parts.push(html`<dt>Who loses</dt><dd><ul>${li(c.whoLoses)}</ul>${c.mitigationForLoser ? html`<span class="small muted">Mitigation: ${c.mitigationForLoser}</span>` : ''}</dd>`);
   return parts.length ? String(html`<dl class="kv small" data-testid="case-context">${parts}</dl>`) : '';
 }
-/* Schema 3: the rehearsal material a case carries beyond the brief — provider dialects, the number the
- * room will ask for, injects, red flags, recorded dissent, and evidence you would have to go and get. */
+/* Schema 3: the boardroom block. Before a call is chosen the panel shows only what a candidate may use to decide:
+ * provider dialects (without their model answers), the number the room will ask for, and evidence that has to be
+ * asked for. Injects, red flags, recorded dissent and the model answer stay locked until a call is chosen, so the
+ * panel cannot act as an answer key. Every field is untrusted: arrays and objects are checked before use, so a
+ * malformed block (for example from a hand-edited workspace) renders less, never crashes the view. */
 const DIALECT_LABELS = { aws: 'AWS', gcp: 'Google Cloud', azure: 'Azure', alibaba: 'Alibaba Cloud' };
 const INJECT_LABELS = { framing: 'while framing', options: 'while choosing', commit: 'at the commit', 'after-commit': 'after the call' };
-function caseBoardroomHtml(c) {
-  const b = c && (c.boardroom || (c.caseContext && c.caseContext.boardroom));
+const BASIS_LABELS = { scenario: 'from the case', sourced: 'sourced', unknown: 'unknown' };
+const brArr = (v) => (Array.isArray(v) ? v : []);
+const brObj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
+const brStr = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
+const ownLabel = (map, k) => (Object.prototype.hasOwnProperty.call(map, k) ? map[k] : k);
+const fmtGiven = (v) => (typeof v === 'number' && Number.isFinite(v) ? v.toLocaleString('en-GB', { maximumFractionDigits: 6 }) : 'unknown');
+function brSource(url) { return /^https:\/\//.test(brStr(url)) ? String(html`<a href="${safeUrl(url)}" rel="noopener noreferrer" target="_blank">source</a>`) : ''; }
+
+/* opts.options: [{ id, name }] in the case's option ids; opts.chosen: the case option id the user picked, or ''. */
+function caseBoardroomHtml(c, opts) {
+  const b = brObj(c && (c.boardroom || (c.caseContext && c.caseContext.boardroom)));
   if (!b) return '';
+  opts = opts || {};
+  const options = brArr(opts.options).length ? brArr(opts.options) : brArr(c.options);
+  const optName = (id) => { const o = options.find((x) => x && x.id === id); return o && o.name ? o.name : brStr(id); };
+  const asmText = (id) => { const a = brArr(b.assumptions).find((x) => x && x.id === id); return a ? brStr(a.statement) : brStr(id); };
+  const locked = !opts.chosen;
   const parts = [];
-  if (b.dialectPacks) {
-    parts.push('<h3>Provider dialects</h3><p class="small muted">The same decision reads differently on each cloud. Pick the dialect of the estate you actually run.</p>' +
-      '<div class="grid" data-testid="boardroom-dialects">' + Object.entries(b.dialectPacks).map(([k, d]) =>
-        '<div class="card" style="margin:0"><div class="row">' + pill(DIALECT_LABELS[k] || k) + '</div>' +
-        '<div class="row small" style="margin-top:.35rem">' + (d.services || []).map((s) => pill(s)).join(' ') + '</div>' +
-        '<p class="small" style="margin-top:.4rem"><strong>Constraint.</strong> ' + esc(d.constraint) + '</p>' +
-        '<p class="small"><strong>Defensible call.</strong> ' + esc(d.defensibleAnswer) + '</p>' +
-        '<p class="small"><strong>Trap.</strong> ' + esc(d.trap) + '</p></div>').join('') + '</div>');
+
+  const dialects = brObj(b.dialects);
+  if (dialects && Object.keys(dialects).length) {
+    parts.push('<h3>Provider dialects</h3><p class="small muted">The same decision reads differently on each cloud. Read the dialect of the estate you actually run. Mechanics marked unverified have a source but have not yet been checked by a reviewer.</p>' +
+      '<div class="grid" data-testid="boardroom-dialects">' + Object.keys(dialects).map((k) => {
+        const d = brObj(dialects[k]);
+        if (!d) return '';
+        return '<div class="card" style="margin:0"><div class="row">' + pill(ownLabel(DIALECT_LABELS, k)) + (d.answerMoves === true ? ' ' + pill('answer moves here', 'warn') : '') + '</div>' +
+          (brArr(d.services).length ? '<div class="row small" style="margin-top:.35rem">' + brArr(d.services).map((s) => pill(brStr(s))).join(' ') + '</div>' : '') +
+          '<p class="small" style="margin-top:.4rem"><strong>What differs.</strong> ' + esc(brStr(d.why)) + '</p>' +
+          (d.trap ? '<p class="small"><strong>Trap.</strong> ' + esc(brStr(d.trap)) + '</p>' : '') +
+          (!locked && d.modelAnswer ? '<p class="small" data-testid="dialect-model"><strong>Defensible call here.</strong> ' + esc(brStr(d.modelAnswer)) + '</p>' : '') +
+          (brArr(d.mechanics).length ? '<ul class="small">' + brArr(d.mechanics).map((m) => { m = brObj(m) || {}; return '<li>' + esc(brStr(m.statement)) + ' ' + brSource(m.source) + ' ' + (m.verifiedAt ? pill('verified ' + brStr(m.verifiedAt)) : pill('unverified', 'warn')) + '</li>'; }).join('') + '</ul>' : '') +
+          '</div>';
+      }).join('') + '</div>');
   }
-  const q = b.quantitativeModel;
+
+  const q = brObj(b.quant);
   if (q) {
-    parts.push('<h3>The number the room will ask for</h3><div data-testid="boardroom-model"><p><strong>' + esc(q.question) + '</strong></p>' +
-      '<p class="small"><strong>Model.</strong> <code>' + esc(q.formula) + '</code></p>' +
-      '<ul class="small">' + (q.inputs || []).map((x) => '<li>' + esc(x.name) + ' <span class="muted">(' + esc(x.unit) + ')</span></li>').join('') + '</ul>' +
-      (q.breakEven ? '<p class="small"><strong>Break-even.</strong> ' + esc(q.breakEven) + '</p>' : '') +
-      (q.sensitivity ? '<p class="small"><strong>What moves it.</strong> ' + esc(q.sensitivity) + '</p>' : '') + '</div>');
+    const givens = brArr(q.givens).map(brObj).filter(Boolean);
+    parts.push('<h3>The number the room will ask for</h3><div data-testid="boardroom-model"><p><strong>' + esc(brStr(q.question)) + '</strong></p>' +
+      (q.formula ? '<p class="small"><strong>Model.</strong> <code>' + esc(brStr(q.formula)) + '</code></p>' : '') +
+      (givens.length ? '<table class="small" data-testid="boardroom-givens"><thead><tr><th scope="col">Input</th><th scope="col">Value</th><th scope="col">Unit</th><th scope="col">Basis</th></tr></thead><tbody>' +
+        givens.map((g) => '<tr><td>' + esc(brStr(g.name)) + '</td><td>' + esc(fmtGiven(g.value)) + '</td><td>' + esc(brStr(g.unit)) + '</td><td>' + pill(ownLabel(BASIS_LABELS, brStr(g.basis)), g.basis === 'unknown' ? 'warn' : '') + ' ' + brSource(g.source) + '</td></tr>').join('') + '</tbody></table>' : '') +
+      (!locked && q.breakEven ? '<p class="small"><strong>Break-even.</strong> ' + esc(brStr(q.breakEven)) + '</p>' : '') +
+      (!locked && q.sensitivity ? '<p class="small"><strong>What moves it.</strong> ' + esc(brStr(q.sensitivity)) + '</p>' : '') + '</div>');
   }
-  if ((b.injects || []).length) {
-    parts.push('<h3>Injects</h3><p class="small muted">What the room says next. Answer the probe, then say whether it changes the call.</p><ol data-testid="boardroom-injects">' +
-      b.injects.map((x) => '<li>' + pill(INJECT_LABELS[x.stage] || x.stage) + ' <strong>' + esc(x.prompt) + '</strong>' +
-        '<div class="small">Changes: ' + esc(x.implication) + '</div><div class="small muted">You ask back: ' + esc(x.probe) + '</div></li>').join('') + '</ol>');
+
+  const he = brArr(b.hiddenEvidence).map(brObj).filter(Boolean);
+  if (he.length) {
+    parts.push('<h3>Evidence you would have to go and get</h3><p class="small muted">Each item opens only when you ask. Decide first which questions are worth asking.</p><div data-testid="boardroom-hidden">' +
+      he.map((x) => '<details class="small"><summary>' + esc(brStr(x.ask)) + '</summary>' + (x.clue ? '<p class="muted">' + esc(brStr(x.clue)) + '</p>' : '') + '<p>' + esc(brStr(x.fact)) + '</p></details>').join('') + '</div>');
   }
-  if ((b.redFlags || []).length) {
-    parts.push('<h3>Red flags in an answer</h3><ul data-testid="boardroom-redflags">' + b.redFlags.map((x) =>
-      '<li><strong>' + esc(x.signal) + '</strong><div class="small">Why it costs you: ' + esc(x.whyItMatters) + '</div>' +
-      '<div class="small muted">Instead: ' + esc(x.whatGoodLooksLike) + '</div></li>').join('') + '</ul>');
-  }
-  if ((b.dissent || []).length) {
-    parts.push('<h3>Recorded dissent</h3><ul data-testid="boardroom-dissent">' + b.dissent.map((x) =>
-      '<li>' + pill(x.role) + ' <strong>' + esc(x.position) + '</strong><div class="small">Their best case: ' + esc(x.strongestArgument) + '</div>' +
-      '<div class="small muted">What would move them: ' + esc(x.whatWouldMoveThem) + '</div></li>').join('') + '</ul>');
-  }
-  if ((b.hiddenEvidence || []).length) {
-    parts.push('<details data-testid="boardroom-hidden"><summary>Evidence you would have to go and get (' + b.hiddenEvidence.length + ')</summary><ul>' +
-      b.hiddenEvidence.map((x) => '<li><strong>' + esc(x.clue) + '</strong><div class="small">It would change: ' + esc(x.reveals) + '</div>' +
-        '<div class="small muted">Where to look: ' + esc(x.howToFind) + '</div></li>').join('') + '</ul></details>');
+
+  if (locked) {
+    parts.push('<p class="small muted" data-testid="boardroom-locked">Injects, red flags, recorded dissent and the model answer open once you choose a call in Decision Studio, so they test the call rather than hand it to you.</p>');
+  } else {
+    const asm = brArr(b.assumptions).map(brObj).filter(Boolean);
+    if (asm.length) parts.push('<h3>What the call is betting on</h3><ul data-testid="boardroom-assumptions">' + asm.map((a) => '<li>' + esc(brStr(a.statement)) + '</li>').join('') + '</ul>');
+    const inj = brArr(b.injects).map(brObj).filter(Boolean);
+    if (inj.length) {
+      parts.push('<h3>Injects</h3><p class="small muted">The room says this next. Answer the probe, then say whether it changes the call and which escape hatch you kept open.</p><ol data-testid="boardroom-injects">' +
+        inj.map((x) => {
+          const hits = brArr(x.hurtsOptions).includes(opts.chosen);
+          return '<li>' + pill(ownLabel(INJECT_LABELS, brStr(x.stage)) + (Number.isInteger(x.atMonth) ? ', month ' + x.atMonth : '')) + (hits ? ' ' + pill('hits your call', 'warn') : '') +
+            ' <strong>' + esc(brStr(x.fact)) + '</strong>' +
+            (brArr(x.breaksAssumptions).length ? '<div class="small">Breaks: ' + brArr(x.breaksAssumptions).map((a) => esc(asmText(a))).join('; ') + '</div>' : '') +
+            (brArr(x.hurtsOptions).length ? '<div class="small">Hurts: ' + brArr(x.hurtsOptions).map((o) => esc(optName(o))).join('; ') + '</div>' : '') +
+            (x.probe ? '<div class="small muted">You ask back: ' + esc(brStr(x.probe)) + '</div>' : '') +
+            (brArr(x.escapeHatches).length ? '<div class="small muted">Escape hatches that work: ' + brArr(x.escapeHatches).map((e) => esc(brStr(e))).join('; ') + '</div>' : '') + '</li>';
+        }).join('') + '</ol>');
+    }
+    const rf = brArr(b.redFlags).map(brObj).filter(Boolean);
+    if (rf.length) parts.push('<h3>Red flags in an answer</h3><ul data-testid="boardroom-redflags">' + rf.map((x) =>
+      '<li><strong>' + esc(brStr(x.signal)) + '</strong><div class="small">Why it costs you: ' + esc(brStr(x.whyItMatters)) + '</div>' +
+      (x.whatGoodLooksLike ? '<div class="small muted">Instead: ' + esc(brStr(x.whatGoodLooksLike)) + '</div>' : '') + '</li>').join('') + '</ul>');
+    const ds = brArr(b.dissent).map(brObj).filter(Boolean);
+    if (ds.length) parts.push('<h3>Recorded dissent</h3><ul data-testid="boardroom-dissent">' + ds.map((x) =>
+      '<li>' + (x.role ? pill(brStr(x.role)) + ' ' : '') + 'argues for <strong>' + esc(optName(x.option)) + '</strong>' +
+      (x.position ? '<div class="small">' + esc(brStr(x.position)) + '</div>' : '') +
+      (x.strongestArgument ? '<div class="small">Their best case: ' + esc(brStr(x.strongestArgument)) + '</div>' : '') +
+      (brArr(x.winsWhen).length ? '<div class="small">Wins when: ' + brArr(x.winsWhen).map((w) => esc(brStr(w))).join('; ') + '</div>' : '') +
+      (x.flipFact ? '<div class="small muted">The fact that flips it: ' + esc(brStr(x.flipFact)) + '</div>' : '') + '</li>').join('') + '</ul>');
+    if (b.modelAnswer) parts.push('<p data-testid="boardroom-answer"><strong>Model answer:</strong> ' + esc(optName(b.modelAnswer)) + (opts.chosen && opts.chosen !== b.modelAnswer ? ' <span class="small muted">(your call differs; the dissent and injects above say when yours wins)</span>' : '') + '</p>');
   }
   return '<details class="card" data-testid="case-boardroom"><summary>Boardroom pack — the pressure this case is built for</summary>' + parts.join('') + '</details>';
+}
+
+/* Studio options for the boardroom panel, in case-option ids. Decisions copied before caseOptionId existed are
+ * matched to the source case by option name, so an older decision still unlocks once a call is chosen. */
+function boardroomOptsFor(d) {
+  const src = (S.lib.decisions || []).find((c) => c && c.id === d.sourceCaseId);
+  const byName = (name) => { const o = src && brArr(src.options).find((x) => x && x.name === name); return o ? o.id : ''; };
+  const options = brArr(d.options).map((o) => ({ id: (o && o.caseOptionId) || byName(o && o.name), name: o && o.name, own: o && o.id })).filter((o) => o.id);
+  const ch = options.find((o) => o.own === d.chosen);
+  return { options, chosen: ch ? ch.id : '' };
 }
 
 const TIMED_MS = 10 * 60 * 1000;
@@ -114,7 +169,7 @@ function viewCase(p) {
 function decisionFromCase(c) {
   const map = {};
   const pick = (o, keys) => { const r = {}; keys.forEach((k) => { if (o[k] !== undefined) r[k] = o[k]; }); return r; };
-  const options = c.options.map((o) => { const id = uid('opt'); map[o.id] = id; return Object.assign({ id, name: o.name, notes: o.summary || '', violates: (o.violates || []).slice() }, pick(o, ['reversibilityClass', 'exitCost', 'defer', 'deferWindowMonths', 'deferTrigger'])); });
+  const options = c.options.map((o) => { const id = uid('opt'); map[o.id] = id; return Object.assign({ id, caseOptionId: o.id, name: o.name, notes: o.summary || '', violates: (o.violates || []).slice() }, pick(o, ['reversibilityClass', 'exitCost', 'defer', 'deferWindowMonths', 'deferTrigger'])); });
   const caseContext = pick(c, ['hyperscalerContext', 'whoLoses', 'mitigationForLoser', 'accountableRole', 'consultedRoles', 'evidenceAvailable', 'evidenceMissing', 'timePressurePrompt', 'boardroom']);
   const brownfield = (c.brownfieldConstraints || []).map((b) => Object.assign({}, b, { response: '' }));
   const criteria = c.criteria.map((x) => ({ id: uid('cr'), name: x.name, weight: x.weight }));

@@ -96,7 +96,7 @@ function checkCoreTargets(content, errors) {
  * Optional for compatibility: an item without any Addendum field imports with a warning. An item that
  * uses any Addendum field must use all of its collection's Addendum fields correctly (errors otherwise).
  * "Needs human review" warnings never reject; they queue the item for a person to read. */
-const CLOUDS = ['aws', 'gcp', 'azure', 'multi', 'hybrid'];
+const CLOUDS = ['aws', 'gcp', 'azure', 'alibaba', 'multi', 'hybrid'];
 const REVERSIBILITY = ['one-way', 'two-way', 'staged'];
 const SENIORITY = ['director', 'vp', 'c-suite', 'board'];
 const ORG_TYPES = ['regulated-bank', 'scale-up', 'public-sector', 'manufacturer', 'healthcare', 'retail'];
@@ -115,104 +115,189 @@ function scorerKeywordDensity(text) {
 }
 
 /* ---- Pack schema 3 (additive): the boardroom rehearsal block ----
- * Optional. A decision that uses any boardroom field must satisfy all of them, and the pack must
- * declare minAppSchema 3. Schema-2 packs keep importing unchanged; schema-3 fields add pressure
- * (injects), failure signals (red flags), structured dissent, evidence you must go and get,
- * a back-of-envelope model, and provider dialect packs that make the case concrete per cloud. */
+ * Optional. A decision that carries `boardroom` must satisfy every part of it, and the pack must declare
+ * minAppSchema 3. Schema-2 packs keep importing unchanged. The block is linked, not decorative: injects
+ * name the assumptions they break and the options they hurt, dissent names the option it argues for,
+ * numbers say whether they are scenario facts or sourced prices, and provider mechanics carry a source
+ * and a verifiedAt date that stays null until a human checks it. Unknown keys are errors at every level,
+ * so a typo cannot silently do nothing. See docs/spec-schema-3.md. */
 const SCHEMA_3 = 3;
 const INJECT_STAGES = ['framing', 'options', 'commit', 'after-commit'];
 const DIALECTS = ['aws', 'gcp', 'azure', 'alibaba'];
-const BOARDROOM_FIELDS = ['dialectPacks', 'injects', 'redFlags', 'hiddenEvidence', 'dissent', 'quantitativeModel'];
+const QUANT_BASES = ['scenario', 'sourced', 'unknown'];
+const QUANT_METHODS = ['tco3y', 'breakEven', 'rtoRpo', 'sensitivity'];
+const BR_KEYS = {
+  boardroom: ['modelAnswer', 'assumptions', 'injects', 'redFlags', 'dissent', 'hiddenEvidence', 'quant', 'dialects'],
+  assumption: ['id', 'statement'],
+  inject: ['id', 'stage', 'atMonth', 'fact', 'breaksAssumptions', 'hurtsOptions', 'escapeHatches', 'probe', 'resolvesPrediction'],
+  redFlag: ['id', 'signal', 'whyItMatters', 'whatGoodLooksLike'],
+  dissent: ['id', 'option', 'role', 'position', 'strongestArgument', 'winsWhen', 'flipFact', 'whatWouldMoveThem'],
+  hiddenEvidence: ['id', 'clue', 'ask', 'fact'],
+  quant: ['question', 'formula', 'givens', 'methods', 'breakEven', 'sensitivity'],
+  given: ['name', 'value', 'unit', 'basis', 'source'],
+  dialect: ['answerMoves', 'why', 'modelAnswer', 'trap', 'services', 'mechanics'],
+  mechanic: ['statement', 'source', 'verifiedAt'],
+};
+const isHttps = (v) => typeof v === 'string' && /^https:\/\/[^\s]+$/.test(v);
+const isPlainObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+function unknownKeys(obj, kind, w, errors) {
+  for (const k of Object.keys(obj)) if (!BR_KEYS[kind].includes(k)) errors.push(w + '.' + k + ' is not a known field (' + BR_KEYS[kind].join(', ') + ')');
+}
+/* Word-overlap of a hidden fact with text the user can already see, 0–1. Used for a review warning only. */
+function overlapShare(fact, visible) {
+  const words = (t) => String(t || '').toLowerCase().match(/[a-z0-9]{4,}/g) || [];
+  const f = Array.from(new Set(words(fact)));
+  if (!f.length) return 0;
+  const v = new Set(words(visible));
+  return f.filter((x) => v.has(x)).length / f.length;
+}
 
-function validateDialectPacks(dp, where, errors, primaryCloud) {
-  const w = where + '.boardroom.dialectPacks';
-  if (!dp || typeof dp !== 'object' || Array.isArray(dp)) { errors.push(w + ' must be an object keyed by provider'); return; }
+function validateDialects(dp, where, errors, warnings, primaryCloud) {
+  const w = where + '.boardroom.dialects';
+  if (!isPlainObj(dp)) { errors.push(w + ' must be an object keyed by provider'); return; }
   const keys = Object.keys(dp);
-  if (!keys.length) { errors.push(w + ' needs at least one provider dialect'); return; }
+  if (!keys.length || keys.length > DIALECTS.length) errors.push(w + ' needs 1–' + DIALECTS.length + ' provider dialects');
   keys.forEach((p) => {
     const pw = w + '.' + p;
     if (!DIALECTS.includes(p)) { errors.push(pw + ': provider must be one of ' + DIALECTS.join(', ')); return; }
     const d = dp[p];
-    if (!d || typeof d !== 'object') { errors.push(pw + ' must be an object'); return; }
-    if (!listOf(d.services, 1, 5)) errors.push(pw + '.services needs 1–5 named provider services');
-    if (!isStrMin(d.constraint, 6)) errors.push(pw + '.constraint must state the provider constraint (6+ words)');
-    if (!isStrMin(d.defensibleAnswer, 8)) errors.push(pw + '.defensibleAnswer must say what a defensible call looks like here (8+ words)');
-    if (!isStrMin(d.trap, 6)) errors.push(pw + '.trap must name the provider-specific trap (6+ words)');
+    if (!isPlainObj(d)) { errors.push(pw + ' must be an object'); return; }
+    unknownKeys(d, 'dialect', pw, errors);
+    if (typeof d.answerMoves !== 'boolean') errors.push(pw + '.answerMoves must be true or false (does the defensible answer change on this provider?)');
+    if (!isStrMin(d.why, 6)) errors.push(pw + '.why must say what is different on this provider (6+ words)');
+    if (d.answerMoves === true && !isStrMin(d.modelAnswer, 8)) errors.push(pw + '.modelAnswer is required when answerMoves is true (8+ words)');
+    if (d.modelAnswer !== undefined && !isStrMin(d.modelAnswer, 8)) errors.push(pw + '.modelAnswer must be 8+ words when present');
+    if (d.trap !== undefined && !isStrMin(d.trap, 6)) errors.push(pw + '.trap must name the provider-specific trap (6+ words)');
+    if (d.services !== undefined) {
+      if (!listOf(d.services, 1, 5)) errors.push(pw + '.services needs 1–5 named provider services');
+      else if (new Set(d.services.map((s) => s.trim().toLowerCase())).size !== d.services.length) errors.push(pw + '.services has a duplicate');
+      else if (d.services.some((s) => s.trim().length < 2)) errors.push(pw + '.services entries must be service names');
+    }
+    if (d.mechanics !== undefined) {
+      if (!Array.isArray(d.mechanics) || d.mechanics.length > 6) errors.push(pw + '.mechanics must be a list of up to 6 sourced statements');
+      else d.mechanics.forEach((m, i) => {
+        const mw = pw + '.mechanics[' + i + ']';
+        if (!isPlainObj(m)) { errors.push(mw + ' must be an object'); return; }
+        unknownKeys(m, 'mechanic', mw, errors);
+        if (!isStrMin(m.statement, 6)) errors.push(mw + '.statement must state the mechanic (6+ words)');
+        if (!isHttps(m.source)) errors.push(mw + '.source must be an https URL (a provider fact needs a citation)');
+        if (!('verifiedAt' in m) || !(m.verifiedAt === null || ISO_DATE.test(String(m.verifiedAt)))) errors.push(mw + '.verifiedAt must be null (unchecked) or YYYY-MM-DD');
+      });
+    }
+    // Provider facts without any citation are allowed only as framing; the reviewer is told.
+    if (warnings && !(Array.isArray(d.mechanics) && d.mechanics.length)) warnings.push('Needs human review: ' + pw + ' states provider facts with no sourced mechanics');
   });
-  if (DIALECTS.includes(primaryCloud) && !dp[primaryCloud]) errors.push(w + ' must include the primary cloud "' + primaryCloud + '"');
+  if (warnings && DIALECTS.includes(primaryCloud) && !dp[primaryCloud]) warnings.push('Needs human review: ' + w + ' has no dialect for the primary cloud "' + primaryCloud + '"');
 }
 
-function validateBoardroom(it, where, errors) {
+function validateBoardroom(it, where, errors, warnings) {
   const b = it.boardroom;
   const w = where + '.boardroom';
-  if (!b || typeof b !== 'object' || Array.isArray(b)) { errors.push(w + ' must be an object'); return; }
-  const known = Object.keys(b);
-  for (const k of known) if (!BOARDROOM_FIELDS.includes(k)) errors.push(w + '.' + k + ' is not a boardroom field (' + BOARDROOM_FIELDS.join(', ') + ')');
-  const primary = it.hyperscalerContext && it.hyperscalerContext.primaryCloud;
-  if (!b.dialectPacks) errors.push(w + '.dialectPacks is required when the boardroom block is used');
-  else validateDialectPacks(b.dialectPacks, where, errors, primary);
+  if (!isPlainObj(b)) { errors.push(w + ' must be an object'); return; }
+  unknownKeys(b, 'boardroom', w, errors);
+  const optIds = (it.options || []).map((o) => o && o.id).filter(Boolean);
+  if (!optIds.includes(b.modelAnswer)) errors.push(w + '.modelAnswer must be the id of one of the case options');
 
-  const ids = (list, prefix, name, min, max, errors2) => {
-    if (!Array.isArray(list) || list.length < min || list.length > max) { errors2.push(w + '.' + name + ' needs ' + min + '–' + max + ' entries'); return false; }
+  const list = (arr, prefix, name, kind, min, max) => {
+    if (!Array.isArray(arr) || arr.length < min || arr.length > max) { errors.push(w + '.' + name + ' needs ' + min + '–' + max + ' entries'); return false; }
     const seen = new Set();
     let ok = true;
-    list.forEach((x, i) => {
-      if (!x || typeof x !== 'object') { errors2.push(w + '.' + name + '[' + i + '] is not an object'); ok = false; return; }
-      if (!new RegExp('^' + prefix + '-[a-z0-9-]{1,40}$').test(x.id || '')) { errors2.push(w + '.' + name + '[' + i + ']: id must look like ' + prefix + '-<slug>'); ok = false; }
-      if (seen.has(x.id)) { errors2.push(w + '.' + name + '[' + i + ']: duplicate id ' + x.id); ok = false; }
+    arr.forEach((x, i) => {
+      const xw = w + '.' + name + '[' + i + ']';
+      if (!isPlainObj(x)) { errors.push(xw + ' is not an object'); ok = false; return; }
+      unknownKeys(x, kind, xw, errors);
+      if (!new RegExp('^' + prefix + '-[a-z0-9-]{1,40}$').test(x.id || '')) { errors.push(xw + ': id must look like ' + prefix + '-<slug>'); ok = false; }
+      if (seen.has(x.id)) { errors.push(xw + ': duplicate id ' + x.id); ok = false; }
       seen.add(x.id);
     });
     return ok;
   };
 
-  if (ids(b.injects, 'inj', 'injects', 1, 4, errors)) {
+  let asmIds = [];
+  if (list(b.assumptions, 'asm', 'assumptions', 'assumption', 1, 4)) {
+    asmIds = b.assumptions.map((a) => a.id);
+    b.assumptions.forEach((a, i) => { if (!isStrMin(a.statement, 6)) errors.push(w + '.assumptions[' + i + '].statement must state what you are betting on (6+ words)'); });
+  }
+
+  if (list(b.injects, 'inj', 'injects', 'inject', 1, 4)) {
     b.injects.forEach((x, i) => {
       const xw = w + '.injects[' + i + ']';
       if (!INJECT_STAGES.includes(x.stage)) errors.push(xw + '.stage must be one of ' + INJECT_STAGES.join(', '));
-      if (!isStrMin(x.prompt, 6)) errors.push(xw + '.prompt must be the interruption itself (6+ words)');
-      if (!isStrMin(x.implication, 6)) errors.push(xw + '.implication must say what the new fact changes (6+ words)');
-      if (!isStrMin(x.probe, 5)) errors.push(xw + '.probe must name the question you put back to the room (5+ words)');
+      if (x.stage === 'after-commit' && !(Number.isInteger(x.atMonth) && x.atMonth >= 1 && x.atMonth <= 36)) errors.push(xw + '.atMonth must be a whole month from 1 to 36 for an after-commit inject');
+      if (x.stage !== 'after-commit' && x.atMonth !== undefined) errors.push(xw + '.atMonth only applies to after-commit injects');
+      if (!isStrMin(x.fact, 6)) errors.push(xw + '.fact must be the new fact itself (6+ words)');
+      if (!Array.isArray(x.breaksAssumptions) || !x.breaksAssumptions.length) errors.push(xw + '.breaksAssumptions must name at least one assumption it breaks (otherwise it is a gotcha, not a foreseeable shock)');
+      else x.breaksAssumptions.forEach((a) => { if (!asmIds.includes(a)) errors.push(xw + '.breaksAssumptions: "' + a + '" is not a declared assumption'); });
+      if (!Array.isArray(x.hurtsOptions) || !x.hurtsOptions.length) errors.push(xw + '.hurtsOptions must name at least one option the fact hurts');
+      else x.hurtsOptions.forEach((o) => { if (!optIds.includes(o)) errors.push(xw + '.hurtsOptions: "' + o + '" is not an option id'); });
+      if (x.stage === 'after-commit' && !listOf(x.escapeHatches, 1, 4, 3)) errors.push(xw + '.escapeHatches needs 1–4 moves a careful Day-1 call would have kept open');
+      if (x.stage !== 'after-commit' && x.escapeHatches !== undefined && !listOf(x.escapeHatches, 1, 4, 3)) errors.push(xw + '.escapeHatches must be 1–4 short moves when present');
+      if (x.probe !== undefined && !isStrMin(x.probe, 5)) errors.push(xw + '.probe must be the question you put back to the room (5+ words)');
+      if (x.resolvesPrediction !== undefined && !isStrMin(x.resolvesPrediction, 5)) errors.push(xw + '.resolvesPrediction must say what a careful forecaster would have expected (5+ words)');
     });
-    if (!b.injects.some((x) => x && x.stage === 'commit')) errors.push(w + '.injects needs at least one at the commit stage (the moment the room must choose)');
+    if (!b.injects.some((x) => x && (x.stage === 'commit' || x.stage === 'after-commit'))) errors.push(w + '.injects needs at least one at the commit stage or after it (the moment the call has to survive)');
+    if (optIds.includes(b.modelAnswer) && !b.injects.some((x) => Array.isArray(x.hurtsOptions) && x.hurtsOptions.includes(b.modelAnswer))) errors.push(w + '.injects: at least one inject must hurt the model answer, or the case never forces a re-decision');
   }
-  if (ids(b.redFlags, 'rf', 'redFlags', 2, 5, errors)) {
+
+  if (list(b.redFlags, 'rf', 'redFlags', 'redFlag', 2, 5)) {
     b.redFlags.forEach((x, i) => {
       const xw = w + '.redFlags[' + i + ']';
       if (!isStrMin(x.signal, 4)) errors.push(xw + '.signal must name the observable habit (4+ words)');
-      if (!isStrMin(x.whyItMatters, 6)) errors.push(xw + '.whyItMatters must say what it costs (6+ words)');
-      if (!isStrMin(x.whatGoodLooksLike, 6)) errors.push(xw + '.whatGoodLooksLike must describe the contrasting behaviour (6+ words)');
+      if (!isStrMin(x.whyItMatters, 6)) errors.push(xw + '.whyItMatters must say what it costs at the ARB (6+ words)');
+      if (x.whatGoodLooksLike !== undefined && !isStrMin(x.whatGoodLooksLike, 6)) errors.push(xw + '.whatGoodLooksLike must describe the contrasting behaviour (6+ words)');
     });
   }
-  if (ids(b.hiddenEvidence, 'he', 'hiddenEvidence', 1, 3, errors)) {
-    b.hiddenEvidence.forEach((x, i) => {
-      const xw = w + '.hiddenEvidence[' + i + ']';
-      if (!isStrMin(x.clue, 5)) errors.push(xw + '.clue must be what you notice that says evidence is missing (5+ words)');
-      if (!isStrMin(x.reveals, 5)) errors.push(xw + '.reveals must say what the evidence would change (5+ words)');
-      if (!isStrMin(x.howToFind, 4)) errors.push(xw + '.howToFind must name who to ask or where to look (4+ words)');
-    });
-  }
-  if (ids(b.dissent, 'ds', 'dissent', 1, 3, errors)) {
+
+  if (list(b.dissent, 'ds', 'dissent', 'dissent', 1, 3)) {
     b.dissent.forEach((x, i) => {
       const xw = w + '.dissent[' + i + ']';
-      if (!isStr(x.role)) errors.push(xw + '.role is required');
-      if (!isStrMin(x.position, 4)) errors.push(xw + '.position must state the objection in one line (4+ words)');
-      if (!isStrMin(x.strongestArgument, 6)) errors.push(xw + '.strongestArgument must give their best case, not a straw man (6+ words)');
-      if (!isStrMin(x.whatWouldMoveThem, 5)) errors.push(xw + '.whatWouldMoveThem must name the evidence that changes their mind (5+ words)');
+      if (!optIds.includes(x.option)) errors.push(xw + '.option must be the id of the option the dissenter argues for');
+      else if (x.option === b.modelAnswer) errors.push(xw + '.option is the model answer; dissent must argue for something else');
+      if (!listOf(x.winsWhen, 1, 4, 4)) errors.push(xw + '.winsWhen needs 1–4 conditions under which the dissent wins (4+ words each)');
+      if (!isStrMin(x.flipFact, 5)) errors.push(xw + '.flipFact must name the single fact that would flip the call (5+ words)');
+      for (const f of ['position', 'strongestArgument', 'whatWouldMoveThem']) if (x[f] !== undefined && !isStrMin(x[f], 4)) errors.push(xw + '.' + f + ' must be 4+ words when present');
+      if (x.role !== undefined && !isStr(x.role)) errors.push(xw + '.role must be text when present');
     });
   }
-  const q = b.quantitativeModel;
-  if (!q || typeof q !== 'object') errors.push(w + '.quantitativeModel is required when the boardroom block is used');
+
+  if (list(b.hiddenEvidence, 'he', 'hiddenEvidence', 'hiddenEvidence', 1, 3)) {
+    const visible = [it.context, (it.hyperscalerContext || {}).cloudSpecificHook].concat(it.evidenceAvailable || [], it.evidenceMissing || [],
+      (b.injects || []).map((x) => x && x.fact), (b.redFlags || []).map((x) => x && x.signal)).join(' ');
+    b.hiddenEvidence.forEach((x, i) => {
+      const xw = w + '.hiddenEvidence[' + i + ']';
+      if (!isStrMin(x.ask, 4)) errors.push(xw + '.ask must name the question or the person who holds the evidence (4+ words)');
+      if (!isStrMin(x.fact, 5)) errors.push(xw + '.fact must say what the evidence shows (5+ words)');
+      if (x.clue !== undefined && !isStrMin(x.clue, 5)) errors.push(xw + '.clue must be 5+ words when present');
+      if (warnings && overlapShare(x.fact, visible) > 0.7) warnings.push('Needs human review: ' + xw + ' may already be given away elsewhere in the case');
+    });
+  }
+
+  const q = b.quant;
+  const qw = w + '.quant';
+  if (!isPlainObj(q)) errors.push(qw + ' is required: the number the room will ask for');
   else {
-    const qw = w + '.quantitativeModel';
+    unknownKeys(q, 'quant', qw, errors);
     if (!isStrMin(q.question, 6)) errors.push(qw + '.question must be the number the room will ask for (6+ words)');
-    if (!isStr(q.formula)) errors.push(qw + '.formula is required (a plain-language relationship, not a spreadsheet)');
-    if (!Array.isArray(q.inputs) || q.inputs.length < 2 || q.inputs.length > 6) errors.push(qw + '.inputs needs 2–6 named inputs');
-    else q.inputs.forEach((x, i) => {
-      if (!isStr(x && x.name)) errors.push(qw + '.inputs[' + i + '].name is required');
-      if (!isStr(x && x.unit)) errors.push(qw + '.inputs[' + i + '].unit is required (what it is measured in)');
+    if (q.formula !== undefined && !isStrMin(q.formula, 5)) errors.push(qw + '.formula must be a plain-language relationship (5+ words)');
+    if (q.methods !== undefined && !(Array.isArray(q.methods) && q.methods.every((m) => QUANT_METHODS.includes(m)))) errors.push(qw + '.methods must come from ' + QUANT_METHODS.join(', '));
+    for (const f of ['breakEven', 'sensitivity']) if (q[f] !== undefined && q[f] !== null && !isStrMin(q[f], 6)) errors.push(qw + '.' + f + ' must be text (6+ words) or null');
+    if (!Array.isArray(q.givens) || q.givens.length < 2 || q.givens.length > 14) errors.push(qw + '.givens needs 2–14 named inputs');
+    else q.givens.forEach((g, i) => {
+      const gw = qw + '.givens[' + i + ']';
+      if (!isPlainObj(g)) { errors.push(gw + ' must be an object'); return; }
+      unknownKeys(g, 'given', gw, errors);
+      if (!isStr(g.name)) errors.push(gw + '.name is required');
+      if (!isStr(g.unit)) errors.push(gw + '.unit is required (what it is measured in)');
+      if (!QUANT_BASES.includes(g.basis)) { errors.push(gw + '.basis must be one of ' + QUANT_BASES.join(', ') + ' (scenario facts need no URL; real-world prices do)'); return; }
+      const num = typeof g.value === 'number' && Number.isFinite(g.value);
+      if (g.basis === 'scenario' && (!num || (g.source != null))) errors.push(gw + ': a scenario given carries a number from the case and no source');
+      if (g.basis === 'sourced' && (!num || !isHttps(g.source))) errors.push(gw + ': a sourced given carries a number and an https source');
+      if (g.basis === 'unknown' && (g.value !== null || g.source != null)) errors.push(gw + ': an unknown given has value null and no source (never estimated)');
     });
-    for (const f of ['breakEven', 'sensitivity']) if (q[f] !== undefined && q[f] !== null && !isStr(q[f])) errors.push(qw + '.' + f + ' must be text or null');
   }
+
+  if (b.dialects === undefined) errors.push(w + '.dialects is required: at least one provider dialect');
+  else validateDialects(b.dialects, where, errors, warnings, it.hyperscalerContext && it.hyperscalerContext.primaryCloud);
 }
 
 function validateAddendum(k, it, where, errors, warnings) {

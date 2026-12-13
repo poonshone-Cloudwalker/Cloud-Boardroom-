@@ -97,9 +97,11 @@ for (const [k, arr] of Object.entries(content || {})) for (const it of Array.isA
   if (it && (it.reviewStatus !== 'draft' || it.reviewedBy || it.reviewedAt || it.reviewedHash)) selfReviewed.push(k + '/' + (it.id || '?'));
 }
 
+// Declare the lowest schema the content needs, so packs without schema-3 fields still import on 1.1.x apps.
+const needsS3 = ((content && content.decisions) || []).some((d) => d && d.boardroom !== undefined);
 const pack = {
   format: 'cloud-boardroom-pack', packId, packVersion: opt('--version', '1.0.0'), title,
-  publishedAt: opt('--published', new Date().toISOString().slice(0, 10)), minAppSchema: T.APP.schema,
+  publishedAt: opt('--published', new Date().toISOString().slice(0, 10)), minAppSchema: needsS3 ? 3 : 2,
   checksum: { alg: 'SHA-256', value: T.packChecksum(content) }, content,
 };
 const v = T.validatePack(pack);

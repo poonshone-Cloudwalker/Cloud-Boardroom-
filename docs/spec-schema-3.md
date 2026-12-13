@@ -1,112 +1,121 @@
-# CLOUD BOARDROOM — schema 3: the boardroom rehearsal block
+# CLOUD BOARDROOM — schema 3: the boardroom block
 
 Status: implemented in 1.2.0 (2026-12-13). Additive: schema-2 packs still import unchanged.
 
 Schema 2 made a case *situated* (brownfield constraints, stakeholders, leverage). Schema 3 makes it
-*rehearsable*: it adds the material a panel would use to test whether the call survives contact with a
-real room — provider dialects, the number someone will ask for, interrupts, failure signals, recorded
-dissent, and evidence you have to go and get.
+*rehearsable*: it adds what a panel uses to test whether a call survives a real room, and links every
+piece to the case, so a shock is foreseeable and a dissent argues for a real option.
 
-## 1. Where it lives
+This version merges two earlier drafts: the single optional `boardroom` container from the first
+implementation, and the linked fields (assumptions, injects that break them, dissent tied to an option,
+numbers with a basis, sourced provider mechanics) from the scenario programme.
 
-A decision case gains one optional `boardroom` object:
+## 1. Shape
+
+A decision case gains one optional `boardroom` object. Everything below is enforced by
+`validateBoardroom` in `src/core/schema.js`.
 
 ```json
 "boardroom": {
-  "dialectPacks": {
-    "gcp": { "services": ["BigQuery", "VPC Service Controls"],
-             "constraint": "The acquired analytics estate is native to BigQuery.",
-             "defensibleAnswer": "Scope the second provider to analytics with its own guardrails.",
-             "trap": "Assuming VPC Service Controls span both providers." },
-    "alibaba": { "...": "same four fields" }
-  },
-  "quantitativeModel": {
-    "question": "What does the policy cost per year?",
-    "formula": "engineers x loaded cost + duplicated tooling + delivery drag",
-    "inputs": [{ "name": "Engineers with depth", "unit": "people" }, { "name": "Loaded cost", "unit": "currency per year" }],
-    "breakEven": "Earns its cost only if an exit is likelier than one in ten.",
-    "sensitivity": "Dominated by people, not tooling."
-  },
-  "injects": [{ "id": "inj-cost", "stage": "commit",
-                "prompt": "The CFO asks for one number before the board paper.",
-                "implication": "An unpriced hedge loses to a priced one.",
-                "probe": "What number do you give, and what is it a function of?" }],
-  "redFlags": [{ "id": "rf-free-portability", "signal": "Assumes Kubernetes makes portability free",
+  "modelAnswer": "b",
+  "assumptions": [{ "id": "asm-runbook-capacity", "statement": "The platform team can write and test an exit runbook on the regulator's timetable." }],
+  "injects": [{
+    "id": "inj-cost-number", "stage": "commit",
+    "fact": "Finance's first cut shows that holding second-provider engineers costs more than migrating analytics.",
+    "breaksAssumptions": ["asm-scoped-cheap"], "hurtsOptions": ["b", "c"],
+    "probe": "Does the call change, or does the board paper call the second provider a priced capability?"
+  }, {
+    "id": "inj-wave-rate", "stage": "after-commit", "atMonth": 4,
+    "fact": "The first two waves average 15 applications a month, not 20.",
+    "breaksAssumptions": ["asm-rate"], "hurtsOptions": ["a"],
+    "escapeHatches": ["negotiate a month-to-month holdover before signing"],
+    "resolvesPrediction": "That a plan sized on an unmeasured rate needs a dated fallback."
+  }],
+  "redFlags": [{ "id": "rf-portability-free", "signal": "Assumes Kubernetes makes portability free",
                  "whyItMatters": "The tax is in identity, data services and skills.",
                  "whatGoodLooksLike": "Prices the tax per workload." }],
-  "dissent": [{ "id": "ds-cfo", "role": "Group CFO", "position": "This is insurance we cannot price.",
-                "strongestArgument": "We pay twice for the same capacity for thirty months.",
-                "whatWouldMoveThem": "A regulator naming portability with a date." }],
-  "hiddenEvidence": [{ "id": "he-letter", "clue": "Nobody has quoted the clause the regulator relies on.",
-                       "reveals": "Whether the expectation is a document, a test, or portability.",
-                       "howToFind": "Regulatory affairs holds the expectation letter." }]
+  "dissent": [{ "id": "ds-cro", "option": "a", "role": "Group CRO",
+                "position": "A document does not retire concentration risk.",
+                "winsWhen": ["the supervisor names demonstrated portability with a date"],
+                "flipFact": "A supervisory letter that requires demonstrated portability." }],
+  "hiddenEvidence": [{ "id": "he-commitment", "ask": "Ask the acquired unit's finance lead for its cloud commitment.",
+                       "fact": "A three-year commitment was signed before the acquisition." }],
+  "quant": {
+    "question": "What does the multi-cloud policy cost per year, in one number?",
+    "formula": "engineers x loaded cost + duplicated tooling + delivery drag",
+    "givens": [
+      { "name": "Platform team", "value": 40, "unit": "people", "basis": "scenario", "source": null },
+      { "name": "Loaded cost per engineer", "value": null, "unit": "currency per year", "basis": "unknown", "source": null },
+      { "name": "BigQuery Enterprise slot", "value": 0.06, "unit": "USD/slot-hour", "basis": "sourced", "source": "https://cloud.google.com/bigquery/pricing" }
+    ],
+    "methods": ["tco3y", "sensitivity"],
+    "breakEven": "Pays only if the probability of a forced exit times its cost exceeds the annual cost.",
+    "sensitivity": "Dominated by people, not tooling."
+  },
+  "dialects": {
+    "gcp": { "answerMoves": false, "why": "The analytics estate runs under its own Google Cloud organisation.",
+             "trap": "Treating the acquired organisation as covered by group controls because identity is federated.",
+             "services": ["BigQuery", "VPC Service Controls"],
+             "mechanics": [{ "statement": "VPC Service Controls perimeters are configured per organisation.",
+                             "source": "https://cloud.google.com/vpc-service-controls/docs/overview", "verifiedAt": null }] }
+  }
 }
 ```
 
-All six blocks are required once `boardroom` is used, and the pack must declare `minAppSchema: 3`.
+The pack must declare `minAppSchema: 3`. A pack that carries `boardroom` while declaring 2 is rejected.
 
 ## 2. Validation rules
 
-| Block | Count | Rules |
+Unknown keys are errors at every level, so a typo cannot silently do nothing. Ids are `<prefix>-<slug>`
+and unique within their list.
+
+| Part | Count | Rules |
 |---|---|---|
-| `dialectPacks` | 1–5 providers | Keys from `aws`, `gcp`, `azure`, `alibaba`. Each: 1–5 `services`, `constraint` (6+ words), `defensibleAnswer` (8+), `trap` (6+). Must include the case's `hyperscalerContext.primaryCloud` when that is a real provider. |
-| `quantitativeModel` | exactly one | `question` (6+ words), `formula` (a plain-language relationship), 2–6 `inputs` each with `name` and `unit`, optional `breakEven` and `sensitivity`. |
-| `injects` | 1–4 | ids `inj-<slug>`, `stage` in `framing`/`options`/`commit`/`after-commit`, `prompt` (6+), `implication` (6+), `probe` (5+). **At least one must be at `commit`** — an inject that cannot land on the moment of choice is decoration. |
-| `redFlags` | 2–5 | ids `rf-<slug>`, `signal` (4+), `whyItMatters` (6+), `whatGoodLooksLike` (6+). |
-| `hiddenEvidence` | 1–3 | ids `he-<slug>`, `clue` (5+), `reveals` (5+), `howToFind` (4+). |
-| `dissent` | 1–3 | ids `ds-<slug>`, `role`, `position` (4+), `strongestArgument` (6+, the best case rather than a straw man), `whatWouldMoveThem` (5+). |
+| `modelAnswer` | one | An option id of the case. |
+| `assumptions` | 1–4 | `asm-` ids; `statement` 6+ words. |
+| `injects` | 1–4 | `inj-` ids; `stage` in `framing`, `options`, `commit`, `after-commit`; `fact` 6+ words; `breaksAssumptions` names 1+ declared assumptions; `hurtsOptions` names 1+ options. `after-commit` needs `atMonth` (1–36) and 1–4 `escapeHatches`; other stages may not carry `atMonth`. `probe` 5+ and `resolvesPrediction` 5+ words when present. **At least one inject at `commit` or `after-commit`, and at least one that hurts the model answer**; otherwise the case never forces a re-decision. |
+| `redFlags` | 2–5 | `rf-` ids; `signal` 4+, `whyItMatters` 6+, optional `whatGoodLooksLike` 6+ words. |
+| `dissent` | 1–3 | `ds-` ids; `option` is a real option and **not** the model answer; `winsWhen` 1–4 conditions (4+ words each); `flipFact` 5+ words; optional `role`, `position`, `strongestArgument`, `whatWouldMoveThem`. |
+| `hiddenEvidence` | 1–3 | `he-` ids; `ask` 4+ words (the question, or who holds it); `fact` 5+ words; optional `clue`. A fact that largely repeats the context, the evidence lists, an inject or a red flag raises a review flag. |
+| `quant` | one | `question` 6+ words; optional `formula` 5+; 2–14 `givens`; optional `methods` from `tco3y`, `breakEven`, `rtoRpo`, `sensitivity`; optional `breakEven` and `sensitivity` 6+ words. |
+| `quant.givens[]` | — | `name`, `unit`, and `basis`: **`scenario`** = a number stated by the case, no source; **`sourced`** = a real-world number with an `https` source; **`unknown`** = `value: null`, no source, never estimated. |
+| `dialects` | 1–4 providers | Keys `aws`, `gcp`, `azure`, `alibaba`. Each: `answerMoves` (boolean), `why` 6+ words; `modelAnswer` 8+ words, required when `answerMoves` is true; optional `trap` 6+; optional 1–5 distinct `services`; optional up to 6 `mechanics`, each with a `statement` 6+ words, an `https` `source`, and `verifiedAt` that is `null` until a human checks it, or `YYYY-MM-DD`. |
 
-Unknown keys inside `boardroom` are errors, so a typo cannot silently do nothing. A pack that carries a
-`boardroom` block while declaring `minAppSchema: 2` is rejected: the app would otherwise render an
-incomplete rehearsal.
+**Review flags, not errors.** A pack still imports, but the preview shows "Needs human review" when a case
+has no dialect for its `hyperscalerContext.primaryCloud`, when a dialect states provider facts with no
+sourced mechanics, or when hidden evidence may already be given away.
 
-## 3. Why these six blocks
+`hyperscalerContext.primaryCloud` and `secondaryCloud` now accept `alibaba`.
 
-They are the six things that separate a case that teaches a *judgement* from a case that teaches a
-*service*. Each maps to a failure a principal actually makes:
+## 3. In the app
 
-- **Dialect packs** — the same decision is a different decision on Alibaba Cloud than on AWS. Without a
-  dialect, the case rewards generic reasoning and punishes the operator who knows the platform.
-- **Quantitative model** — every executive decision ends in one number. A candidate who cannot produce a
-  defensible order-of-magnitude number has not finished the analysis.
-- **Injects** — decisions are made under a moving brief. Static cases reward the candidate who read the
-  whole prompt first; injects reward the one who re-decides when the facts change.
-- **Red flags** — naming the observable habit that fails, and the contrasting behaviour, is what makes
-  feedback teachable rather than a matter of taste.
-- **Dissent** — a real room has a strongest counter-argument. Recording it, and what would move the
-  dissenter, forces the candidate to argue against the best version of the objection.
-- **Hidden evidence** — the mark of a principal is knowing which fact is missing and who holds it, not
-  reasoning harder on the facts given.
+- **Case page.** A collapsed *Boardroom pack* panel shows only what a candidate may use to decide: the
+  provider dialects (without their model answers), the number the room will ask for with its givens and
+  their basis, and hidden evidence as questions that open one at a time. Mechanics show as *unverified*
+  until a reviewer dates them.
+- **Decision Studio.** A case copied into the studio carries `caseContext.boardroom`, and each copied option
+  keeps its `caseOptionId`. Injects, red flags, recorded dissent, the break-even and the model answer stay
+  locked until a call is chosen; then an inject that hurts the chosen option is marked *hits your call*.
+  Decisions copied before `caseOptionId` existed are matched to the case by option name.
+- **Untrusted content.** Every boardroom string is escaped. Malformed blocks (for example from a
+  hand-edited workspace) render less; they never break the view.
+- **Packs.** `tools/make-pack.js` declares `minAppSchema: 3` only when a decision carries `boardroom`, so
+  packs without schema-3 content still import on 1.1.x apps.
 
-## 4. How many scenarios is "exceptional"?
+## 4. Content in 1.2.0
 
-Coverage is a matrix, not a count. A curriculum is exceptional when every cell of the matrix below has
-at least one case, and each case carries all six boardroom blocks.
-
-| Axis | Levels | Why |
+| Pack | Cases | Status |
 |---|---|---|
-| Persona | strategy, platform, security | The same fact set produces different defensible answers per role. |
-| Decision archetype | irreversible commitment, reversible bet, exit/retirement, standardise vs federate, buy vs build, risk acceptance, funding ask, incident response | These are the eight shapes of call a principal actually makes. |
-| Provider dialect | ≥2 per case, one matching the primary cloud | Prevents generic answers from scoring well. |
-| Pressure | one `commit`-stage inject per case | Tests re-decision, not recall. |
+| `core` 3.0.0 | 18 (3 with a boardroom block: `str-multicloud-default`, `str-dc-exit-pace`, `str-genai-platform`) | draft |
+| `scenarios-02` 1.0.0, bundled | 33: sovereignty and regulated placement (10), money and commitments (10), failure modes and exit plans (10), three strategy cases from Batch A | draft |
 
-That gives **24 core cases** (3 × 8) as the floor for a complete curriculum, **plus**:
+Every provider mechanic ships with `verifiedAt: null`. Content becomes `reviewed` only through the
+existing human sign-off in Content review.
 
-- **12 counter-cases** where the instinctive answer is wrong (the DC exit where lift-and-shift is right),
-  because calibration only improves when the obvious answer sometimes loses;
-- **8 failure-mode cases** written from post-incident reconstructions, so the red flags are earned;
-- **6 programme cases** that share one organisation and chain together (a decision programme), so
-  assumptions made in case 1 are tested in case 4.
+## 5. Coverage target
 
-**50 cases** is the threshold where the app stops being a demo and starts being a curriculum. The
-current core pack is 18; the plan is to grow to 50 in three batches (upgrade the existing 18 to schema 3,
-add 18 new archetype/domain cases, add 7 provider-native cases and 7 programme cases).
-
-## 5. In the app
-
-- **Case page** — a collapsed *Boardroom pack* panel: provider dialect cards, the number the room will
-  ask for, injects with their probe, red flags, recorded dissent, and hidden evidence behind a second
-  reveal so it does not spoil the case.
-- **Decision Studio** — a case copied into the studio carries `caseContext.boardroom`, so the rehearsal
-  material stays with the decision it belongs to.
-- **Packs** — `minAppSchema: 3`; the core pack ships at 3.0.0.
+Coverage is a matrix, not a count: persona (strategy, platform, security) × decision archetype
+(irreversible commitment, reversible bet, exit, standardise vs federate, buy vs build, risk acceptance,
+funding ask, incident response) × provider dialect, each case with at least one inject that hurts the
+model answer. The next additions are the two specified batches (organisation and operating model;
+agentic AI) and boardroom blocks for the remaining 15 core cases.

@@ -9,7 +9,9 @@
     "publishedAt": "2026-12-13",
     "minAppSchema": 3
   },
-  "bundledPacks": [],
+  "bundledPacks": [
+    "packs/scenarios-02.json"
+  ],
   "css": [
     "css/tokens.css",
     "css/app.css"

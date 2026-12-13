@@ -7,7 +7,7 @@
   "minAppSchema": 3,
   "checksum": {
     "alg": "SHA-256",
-    "value": "09060f166f89f9fd7785dcc1adeee67335f457c231196e65997f619f553e445f"
+    "value": "59d2eb02862bbcf1933bc9c76c172c502b67dfd1ed69a037cc4824c58b8bc115"
   },
   "content": {
     "decisions": [
@@ -147,86 +147,59 @@
         ],
         "timePressurePrompt": "The board risk committee meets in three weeks and has asked for a one-page position on provider concentration, with a cost attached.",
         "boardroom": {
-          "dialectPacks": {
-            "aws": {
-              "services": [
-                "AWS Organizations",
-                "Control Tower",
-                "SCPs",
-                "Direct Connect"
-              ],
-              "constraint": "The primary estate is governed by organization-level SCPs and Control Tower guardrails; anything outside that organization is outside your controls.",
-              "defensibleAnswer": "Keep every production workload inside the organization and treat concentration as an exit-testing and contractual problem, not a portability problem.",
-              "trap": "Counting a second provider as resilience when both estates depend on the same identity provider, the same ticketing system and the same three engineers."
+          "modelAnswer": "b",
+          "assumptions": [
+            {
+              "id": "asm-runbook-capacity",
+              "statement": "The platform team can write and test an exit runbook for one material workload on the regulator's timetable without stopping other work."
             },
-            "gcp": {
-              "services": [
-                "BigQuery",
-                "Vertex AI",
-                "VPC Service Controls",
-                "Assured Workloads"
-              ],
-              "constraint": "The acquired analytics estate is native to BigQuery and Vertex AI, and porting it would cost more than the concentration it removes.",
-              "defensibleAnswer": "Scope the second provider to analytics and ML with its own guardrails and billing, and say plainly that it is a capability decision rather than a resilience one.",
-              "trap": "Assuming VPC Service Controls and organization policy span both providers, so one control narrative covers the whole group."
+            {
+              "id": "asm-analytics-temporary",
+              "statement": "The second provider is temporary: the acquired analytics estate can move to the primary provider within the commitment term."
             },
-            "alibaba": {
-              "services": [
-                "ECS",
-                "PolarDB",
-                "OSS",
-                "CEN"
-              ],
-              "constraint": "One operating country is China-facing: public services need ICP filing and the data is subject to cross-border transfer review.",
-              "defensibleAnswer": "Name the data classes that may not leave the region and let a regional provider exist only for those workloads under a separate, documented control regime.",
-              "trap": "Treating Alibaba Cloud China regions as interchangeable with its international regions; accounts, filing and transfer rules differ before price does."
+            {
+              "id": "asm-scoped-cheap",
+              "statement": "Keeping analytics on the second provider as a scoped capability costs less per year than migrating it."
             }
-          },
-          "quantitativeModel": {
-            "question": "What does the multi-cloud policy cost per year, in one number?",
-            "formula": "annual portability cost = platform engineers held for the second provider x loaded cost + duplicated security and observability tooling + delivery drag on every new service",
-            "inputs": [
-              {
-                "name": "Engineers with production depth on the second provider",
-                "unit": "people (2 today)"
-              },
-              {
-                "name": "Loaded cost per platform engineer",
-                "unit": "currency per year"
-              },
-              {
-                "name": "Duplicated tooling for logging, policy and scanning",
-                "unit": "currency per year"
-              },
-              {
-                "name": "Delivery drag on each new service",
-                "unit": "weeks"
-              }
-            ],
-            "breakEven": "Portability earns its cost only if a provider exit is judged more likely than roughly one in ten over the commitment term; below that, a tested runbook and contractual protections are cheaper.",
-            "sensitivity": "The number is dominated by people, not tooling: one more engineer with second-provider depth moves it more than any licensing line."
-          },
+          ],
           "injects": [
             {
-              "id": "inj-exit-doc",
+              "id": "inj-exit-test",
               "stage": "framing",
-              "prompt": "The regulator's outsourcing team asks for the exit plan as a document this quarter, with named owners and a test date.",
-              "implication": "The deliverable is a tested runbook rather than a portability architecture, so the option that produces one fastest wins the framing.",
+              "fact": "The regulator's outsourcing team asks for the exit plan this quarter with named owners and a completed test on one material workload, not a document.",
+              "breaksAssumptions": [
+                "asm-runbook-capacity"
+              ],
+              "hurtsOptions": [
+                "a",
+                "b"
+              ],
               "probe": "Which single workload would you move to prove the plan, and who signs the runbook?"
             },
             {
               "id": "inj-bigquery-role",
               "stage": "options",
-              "prompt": "The acquired analytics lead says BigQuery is where the modellers are productive and asks to keep it permanently.",
-              "implication": "The second provider gets a durable capability role, which weakens the \"exit everything\" reading of the documented-exit option.",
+              "fact": "The acquired analytics lead says BigQuery is where the modellers are productive and asks to keep it permanently.",
+              "breaksAssumptions": [
+                "asm-analytics-temporary"
+              ],
+              "hurtsOptions": [
+                "b"
+              ],
               "probe": "What is the second provider now for: resilience, or a capability you cannot buy on the primary?"
             },
             {
               "id": "inj-cost-number",
               "stage": "commit",
-              "prompt": "The CFO asks for one number: what the multi-cloud policy costs per year, before the board paper is written.",
-              "implication": "A hedge that cannot be priced loses to a priced hedge, whatever the risk argument says.",
-              "probe": "What number do you give, and what is it a function of?"
+              "fact": "Finance's first cut shows that holding second-provider engineers and duplicated tooling costs more per year than migrating analytics over the commitment term.",
+              "breaksAssumptions": [
+                "asm-scoped-cheap"
+              ],
+              "hurtsOptions": [
+                "b",
+                "c"
+              ],
+              "probe": "Does the call change, or does the board paper say plainly that the second provider is a priced capability?"
             }
           ],
           "redFlags": [
@@ -251,34 +224,155 @@
           ],
           "dissent": [
             {
-              "id": "ds-cfo-duplication",
-              "role": "Group CFO",
-              "position": "The second provider exists only because of an acquisition, and a portability tax across everything is insurance we cannot price.",
-              "strongestArgument": "The committed-spend agreement means the group pays twice for the same capacity for thirty months, and the board sees the duplication before it sees the risk reduction.",
-              "whatWouldMoveThem": "A regulator naming demonstrated portability as a supervisory expectation, with a date attached."
+              "id": "ds-cro-portability",
+              "option": "a",
+              "role": "Group chief risk officer",
+              "position": "A document does not retire concentration risk; only workloads that can actually run elsewhere do.",
+              "strongestArgument": "The risk committee asked about concentration, and an untested runbook answers a different question.",
+              "winsWhen": [
+                "the supervisor names demonstrated portability as an expectation with a date",
+                "a material workload already runs on both providers"
+              ],
+              "flipFact": "A supervisory letter that requires demonstrated portability rather than a tested exit plan.",
+              "whatWouldMoveThem": "A completed exit test on a material workload, with its measured duration."
             },
             {
               "id": "ds-analytics-lead",
+              "option": "c",
               "role": "Acquired analytics lead",
               "position": "Standardising on the primary provider would undo two years of model work and lose the modellers who built it.",
               "strongestArgument": "The team is productive in BigQuery and Vertex AI, and a forced port costs more than the concentration it removes.",
+              "winsWhen": [
+                "the analytics estate stays the group's only footprint on the second provider",
+                "the modelling team would leave rather than port"
+              ],
+              "flipFact": "A retention assessment showing the modelling team leaves if analytics is forced to move.",
               "whatWouldMoveThem": "A funded migration path with equivalent tooling and a date the team accepts."
             }
           ],
           "hiddenEvidence": [
             {
-              "id": "he-expectation-letter",
-              "clue": "The regulator asked for an exit plan but nobody has quoted the clause they are relying on.",
-              "reveals": "Whether the expectation is a document, a test, or demonstrated portability, which are three very different programmes.",
-              "howToFind": "Ask regulatory affairs for the supervisory expectation letter and the outsourcing register entry."
+              "id": "he-acquired-commitment",
+              "clue": "Nobody in group finance has seen the acquired unit's own cloud contract.",
+              "ask": "Ask the acquired unit's finance lead for its committed-use agreement with the second provider.",
+              "fact": "The acquired unit signed a three-year commitment with the second provider eleven months before the acquisition, so leaving it carries a charge the group has never priced."
             },
             {
               "id": "he-drawdown-schedule",
-              "clue": "The committed-spend schedule is quoted in total but never per workload.",
-              "reveals": "How much of the estate is genuinely locked in, and therefore what portability would actually buy.",
-              "howToFind": "Procurement holds the drawdown schedule and finance holds the forecast it is measured against."
+              "clue": "The primary committed-spend schedule is quoted in total but never per workload.",
+              "ask": "Ask procurement for the drawdown schedule and finance for the forecast it is measured against.",
+              "fact": "Three workloads account for most of the committed drawdown, so concentration is a three-workload exit problem, not an estate-wide portability problem."
             }
-          ]
+          ],
+          "quant": {
+            "question": "What does the multi-cloud policy cost per year, in one number?",
+            "formula": "annual portability cost = second-provider engineers x loaded cost + duplicated security and observability tooling + delivery drag on each new service",
+            "givens": [
+              {
+                "name": "Platform team",
+                "value": 40,
+                "unit": "people",
+                "basis": "scenario",
+                "source": null
+              },
+              {
+                "name": "Share of workloads on the second provider",
+                "value": 20,
+                "unit": "percent",
+                "basis": "scenario",
+                "source": null
+              },
+              {
+                "name": "Primary committed-spend term",
+                "value": 30,
+                "unit": "months",
+                "basis": "scenario",
+                "source": null
+              },
+              {
+                "name": "Loaded cost per platform engineer",
+                "value": null,
+                "unit": "currency per year",
+                "basis": "unknown",
+                "source": null
+              },
+              {
+                "name": "Duplicated tooling for logging, policy and scanning",
+                "value": null,
+                "unit": "currency per year",
+                "basis": "unknown",
+                "source": null
+              },
+              {
+                "name": "Probability of a forced provider exit over the term",
+                "value": null,
+                "unit": "percent",
+                "basis": "unknown",
+                "source": null
+              }
+            ],
+            "breakEven": "Portability pays only if the probability of a forced exit times the cost of an unplanned move exceeds the annual portability cost over the term; both are unknown today, so the board paper must state them as assumptions.",
+            "sensitivity": "The number is dominated by people, not tooling: one more engineer with second-provider depth moves it more than any licensing line."
+          },
+          "dialects": {
+            "aws": {
+              "answerMoves": false,
+              "why": "The primary estate is governed by AWS Organizations service control policies and Control Tower guardrails; workloads outside that organisation sit outside those controls.",
+              "trap": "Counting a second provider as resilience when both estates depend on the same identity provider, the same ticketing system and the same few engineers.",
+              "services": [
+                "AWS Organizations",
+                "AWS Control Tower",
+                "Service control policies"
+              ],
+              "mechanics": [
+                {
+                  "statement": "Service control policies set the maximum available permissions for accounts in an AWS organization; they do not reach accounts or providers outside it.",
+                  "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html",
+                  "verifiedAt": null
+                }
+              ]
+            },
+            "gcp": {
+              "answerMoves": false,
+              "why": "The acquired analytics estate is native to BigQuery and Vertex AI and runs under its own Google Cloud organisation and billing account.",
+              "trap": "Treating the acquired Google Cloud organisation as covered by group controls because identity is federated; its organisation policies and service perimeters are configured separately and the AWS guardrails reach none of it.",
+              "services": [
+                "BigQuery",
+                "Vertex AI",
+                "VPC Service Controls"
+              ],
+              "mechanics": [
+                {
+                  "statement": "VPC Service Controls perimeters protect Google Cloud resources inside the projects of an organisation; they are configured per organisation.",
+                  "source": "https://cloud.google.com/vpc-service-controls/docs/overview",
+                  "verifiedAt": null
+                }
+              ]
+            },
+            "alibaba": {
+              "answerMoves": true,
+              "why": "If one of the operating countries is mainland China, a public service hosted there needs an ICP filing, which an international Alibaba Cloud account cannot obtain.",
+              "modelAnswer": "Keep the group on the primary provider, and run a separately governed mainland China estate only for the services and data that must be in country.",
+              "trap": "Treating Alibaba Cloud's mainland China regions as interchangeable with its international regions; the filing, the China-site account and transfer review change the plan before price does.",
+              "services": [
+                "ECS",
+                "OSS",
+                "Cloud Enterprise Network"
+              ],
+              "mechanics": [
+                {
+                  "statement": "Services whose domain names resolve to servers in the Chinese mainland must obtain an ICP filing before providing services.",
+                  "source": "https://www.alibabacloud.com/help/en/icp-filing/product-overview/what-is-an-icp-filing",
+                  "verifiedAt": null
+                },
+                {
+                  "statement": "Alibaba Cloud's international site does not support ICP filing; a China-site account is needed to apply.",
+                  "source": "https://www.alibabacloud.com/help/en/icp-filing/product-overview/what-is-an-icp-filing",
+                  "verifiedAt": null
+                }
+              ]
+            }
+          }
         }
       },
       {
@@ -475,75 +569,64 @@
         ],
         "timePressurePrompt": "The lease decision must be signed in six weeks: renew for five years, take the one-year extension at a 40% premium, or commit to exit in 22 months.",
         "boardroom": {
-          "dialectPacks": {
-            "aws": {
-              "services": [
-                "Application Migration Service",
-                "License Manager",
-                "Migration Hub",
-                "Direct Connect"
-              ],
-              "constraint": "Rehosting is mechanically easy on AWS, but 240 applications need licence terms that permit cloud hosts before a single server moves.",
-              "defensibleAnswer": "Sequence the waves by confirmed licence terms rather than by application criticality, and treat the unowned 15% as a retirement decision.",
-              "trap": "Planning by tooling readiness and discovering in wave three that a vendor licenses per socket and will not permit shared hosts."
-            },
-            "alibaba": {
-              "services": [
-                "Server Migration Center",
-                "ECS",
-                "OSS",
-                "Express Connect"
-              ],
-              "constraint": "Plant telemetry from the China sites is subject to cross-border transfer review, so those workloads may need a regional landing zone.",
-              "defensibleAnswer": "Split the estate: a group landing zone for corporate applications and a documented regional zone for plant data that cannot leave the country.",
-              "trap": "Assuming the China sites are just more servers to migrate; ICP filing, transfer review and a separate account structure change the schedule before the invoice."
-            }
-          },
-          "quantitativeModel": {
-            "question": "What applications-per-month rate do we need to finish before the lease ends?",
-            "formula": "required rate = applications remaining / (months to lease end - months of slack before the final cutover)",
-            "inputs": [
-              {
-                "name": "Applications remaining",
-                "unit": "applications (400)"
-              },
-              {
-                "name": "Months to lease end",
-                "unit": "months (22)"
-              },
-              {
-                "name": "Slack for the final cutover",
-                "unit": "months (2)"
-              },
-              {
-                "name": "Measured wave rate",
-                "unit": "applications per month (unmeasured today)"
-              }
-            ],
-            "breakEven": "400 over 20 working months is 20 applications a month; at a measured 15 a month the exit misses the date by about five months, which is where the extension premium starts to pay for itself.",
-            "sensitivity": "The answer is dominated by the measured rate and by how many of the 240 off-the-shelf applications are legally movable; a ten-application swing in either changes the option."
-          },
-          "injects": [
+          "modelAnswer": "a",
+          "assumptions": [
             {
-              "id": "inj-cost-frame",
-              "stage": "framing",
-              "prompt": "The CFO says the only number that matters is three-year total cost and asks you to stop talking about delivery risk.",
-              "implication": "Cost becomes the frame, so the 40% extension premium has to be compared against a funded optimisation phase rather than against nothing.",
-              "probe": "What does three-year cost look like for each option, and which line is the assumption?"
+              "id": "asm-licences",
+              "statement": "The 240 off-the-shelf applications can move to cloud hosts under their current licence terms."
             },
+            {
+              "id": "asm-measure-first",
+              "statement": "A real migration wave can be measured before the extension offer expires."
+            },
+            {
+              "id": "asm-rate",
+              "statement": "The migration factory can sustain 20 applications a month from the first wave onward."
+            }
+          ],
+          "injects": [
             {
               "id": "inj-licence-gap",
               "stage": "options",
-              "prompt": "Procurement reports that 60 of the 240 off-the-shelf applications have no cloud licensing terms and two vendors will not respond before the lease decision.",
-              "implication": "A pure 22-month rehost is no longer feasible for that slice, which pulls the plan toward a wave split or the extension.",
+              "fact": "Procurement reports that 60 of the 240 off-the-shelf applications have no cloud licensing terms and two vendors will not respond before the lease decision.",
+              "breaksAssumptions": [
+                "asm-licences"
+              ],
+              "hurtsOptions": [
+                "a"
+              ],
               "probe": "What do you do with the applications you cannot legally move in time?"
             },
             {
               "id": "inj-sign-today",
               "stage": "commit",
-              "prompt": "The facilities director asks you to sign the lease decision today, and the extension offer expires at the end of the month.",
-              "implication": "The decision is now a dated commitment with a real expiry rather than a plan you can keep refining.",
+              "fact": "The facilities director asks for the lease decision this week because the extension offer expires at month end, before any wave can be measured.",
+              "breaksAssumptions": [
+                "asm-measure-first"
+              ],
+              "hurtsOptions": [
+                "a",
+                "b"
+              ],
               "probe": "Which option do you sign, and what have you committed the organisation to if you are wrong?"
+            },
+            {
+              "id": "inj-wave-rate",
+              "stage": "after-commit",
+              "atMonth": 4,
+              "fact": "The first two waves average 15 applications a month, not 20, because each off-the-shelf application needs a licence confirmation before cutover.",
+              "breaksAssumptions": [
+                "asm-rate"
+              ],
+              "hurtsOptions": [
+                "a"
+              ],
+              "escapeHatches": [
+                "negotiate a month-to-month holdover clause before the lease decision is signed",
+                "move the unowned applications to a retire-or-replace track",
+                "contract a second partner for off-the-shelf rehosts"
+              ],
+              "resolvesPrediction": "That a plan sized on an unmeasured rate needs a dated fallback before the lease decision, not after it."
             }
           ],
           "redFlags": [
@@ -551,51 +634,138 @@
               "id": "rf-unmeasured-rate",
               "signal": "Plans 400 applications at an unmeasured rate",
               "whyItMatters": "Every wave after the first inherits the error, and the lease date does not move.",
-              "whatGoodLooksLike": "Measures one real wave, then sets the rate from evidence and sizes the extension against the gap."
+              "whatGoodLooksLike": "Measures one real wave, then sets the rate from evidence and sizes any extension against the gap."
             },
             {
               "id": "rf-cheap-migration",
-              "signal": "Treats lift-and-shift as the cheap option because the migration is cheap",
+              "signal": "Treats lift-and-shift as cheap because the migration invoice is cheap",
               "whyItMatters": "Rehosting moves the cost to run rate, where it compounds for years.",
               "whatGoodLooksLike": "Compares three-year total cost including a funded optimisation phase, not the migration invoice."
             },
             {
               "id": "rf-unowned-last",
-              "signal": "Leaves the 60 unowned applications until the last wave",
+              "signal": "Leaves the unowned applications until the last wave",
               "whyItMatters": "Nobody can migrate them safely, so they become the reason the deadline slips.",
               "whatGoodLooksLike": "Decides retire, re-own or replace for each unowned application before the wave that would reach it."
             }
           ],
           "dissent": [
             {
-              "id": "ds-cfo-premium",
-              "role": "CFO",
-              "position": "The 40% extension premium is money for nothing; rehost everything and optimise afterwards.",
-              "strongestArgument": "The premium is a certain cost, while the temporary inefficiency of rehosted workloads is an estimate.",
-              "whatWouldMoveThem": "A measured wave rate showing the exit misses the lease date, with the premium priced against the overrun."
-            },
-            {
               "id": "ds-infra-head",
+              "option": "b",
               "role": "Head of infrastructure",
               "position": "Twenty-two months for 400 applications with a team that has never done a cloud migration is not a plan.",
-              "strongestArgument": "The team's skills are co-location skills and the two contractors who know the estate leave in the spring.",
+              "strongestArgument": "The team's skills are co-location skills, and the two contractors who know the estate leave in the spring.",
+              "winsWhen": [
+                "the first measured wave runs well below 20 applications a month",
+                "the contractors who know the estate leave before wave three"
+              ],
+              "flipFact": "A measured wave rate below the 20 a month the lease date requires.",
               "whatWouldMoveThem": "A funded capacity plan that names who does each wave, not just how many applications per month."
             }
           ],
           "hiddenEvidence": [
             {
-              "id": "he-owner-gap",
-              "clue": "The inventory lists 400 applications but only 340 have a named owner.",
-              "reveals": "Which applications can actually be migrated and which need a retirement decision first.",
-              "howToFind": "Application portfolio office, cross-checked against the CMDB and the last access review."
+              "id": "he-licence-dates",
+              "clue": "The licensing correspondence covers the top twenty applications but not when the licences were bought.",
+              "ask": "Ask procurement which Windows Server and SQL Server licences were bought after October 2019, and with what rights.",
+              "fact": "Most of the Microsoft estate was licensed after October 2019 without mobility rights, so it cannot go onto dedicated hosts at a listed provider and must move to licence-included instances at a higher run rate."
             },
             {
               "id": "he-premium-total",
-              "clue": "Nobody has quoted the extension premium as a total number, only as a percentage.",
-              "reveals": "Whether the extension is cheaper than the funded optimisation phase it would buy time for.",
-              "howToFind": "Facilities holds the lease schedule and finance holds the run-rate baseline."
+              "clue": "The extension premium has only ever been quoted as a percentage.",
+              "ask": "Ask facilities for the extension premium as a total and finance for the run-rate baseline.",
+              "fact": "The premium in total is close to four months of the funded optimisation phase, so the extension is cheaper than any overrun longer than about four months."
             }
-          ]
+          ],
+          "quant": {
+            "question": "What applications-per-month rate do we need to finish before the lease ends?",
+            "formula": "required rate = applications remaining / (months to lease end - months of slack before the final cutover)",
+            "givens": [
+              {
+                "name": "Applications remaining",
+                "value": 400,
+                "unit": "applications",
+                "basis": "scenario",
+                "source": null
+              },
+              {
+                "name": "Off-the-shelf applications",
+                "value": 240,
+                "unit": "applications",
+                "basis": "scenario",
+                "source": null
+              },
+              {
+                "name": "Applications with no owner",
+                "value": 60,
+                "unit": "applications",
+                "basis": "scenario",
+                "source": null
+              },
+              {
+                "name": "Months to lease end",
+                "value": 22,
+                "unit": "months",
+                "basis": "scenario",
+                "source": null
+              },
+              {
+                "name": "Slack for the final cutover",
+                "value": 2,
+                "unit": "months",
+                "basis": "scenario",
+                "source": null
+              },
+              {
+                "name": "Extension premium",
+                "value": 40,
+                "unit": "percent",
+                "basis": "scenario",
+                "source": null
+              },
+              {
+                "name": "Measured wave rate",
+                "value": null,
+                "unit": "applications per month",
+                "basis": "unknown",
+                "source": null
+              }
+            ],
+            "breakEven": "400 applications over 20 working months is 20 a month. At 15 a month the exit takes about 27 months: roughly seven months past the working window and five past the lease end, which is the gap the extension premium must be priced against.",
+            "sensitivity": "The answer is dominated by the measured rate and by how many off-the-shelf applications are legally movable; a ten-application swing in either changes the option."
+          },
+          "dialects": {
+            "aws": {
+              "answerMoves": false,
+              "why": "Rehosting is mechanically straightforward on AWS, but Microsoft licences bought after October 2019 without Software Assurance and mobility rights cannot go onto its dedicated hosts.",
+              "trap": "Planning waves by tooling readiness and discovering in wave three that the licences in hand only permit licence-included instances, which changes the run-rate case.",
+              "services": [
+                "AWS Application Migration Service",
+                "AWS License Manager",
+                "Amazon EC2 Dedicated Hosts"
+              ],
+              "mechanics": [
+                {
+                  "statement": "Since 1 October 2019, on-premises licences bought without Software Assurance and mobility rights cannot be deployed on dedicated hosted cloud services from Microsoft, Alibaba, Amazon or Google.",
+                  "source": "https://www.microsoft.com/licensing/news/updated-licensing-rights-for-dedicated-cloud",
+                  "verifiedAt": null
+                }
+              ]
+            },
+            "alibaba": {
+              "answerMoves": false,
+              "why": "Alibaba Cloud is also one of Microsoft's listed providers, so the same dedicated-host licence rule applies there as on AWS.",
+              "trap": "Choosing a second provider for some plants to escape the licence constraint, when the same rule applies to it.",
+              "mechanics": [
+                {
+                  "statement": "Microsoft names Alibaba among the listed providers whose dedicated hosts are covered by the October 2019 licensing change.",
+                  "source": "https://www.microsoft.com/licensing/news/updated-licensing-rights-for-dedicated-cloud",
+                  "verifiedAt": null
+                }
+              ]
+            }
+          }
         }
       },
       {
@@ -733,86 +903,64 @@
         ],
         "timePressurePrompt": "Legal found a customer-facing feature running on a personal model key over the weekend and wants a position before the next release.",
         "boardroom": {
-          "dialectPacks": {
-            "gcp": {
-              "services": [
-                "Vertex AI Model Garden",
-                "VPC Service Controls",
-                "Cloud DLP",
-                "Cloud Quotas"
-              ],
-              "constraint": "Vertex AI keeps model calls inside your own project boundary, so the data-handling terms are the cloud's rather than the model vendor's.",
-              "defensibleAnswer": "Keep the gateway thin: policy, logging and quotas at the project edge, and let Vertex AI carry the data-boundary guarantees.",
-              "trap": "Building a token proxy that re-implements what VPC Service Controls and Cloud DLP already enforce, then staffing it with three people."
+          "modelAnswer": "c",
+          "assumptions": [
+            {
+              "id": "asm-shadow-internal",
+              "statement": "Today's shadow model usage is internal experimentation and sends no customer data to a vendor."
             },
-            "alibaba": {
-              "services": [
-                "Bailian Model Studio",
-                "PAI-EAS",
-                "Cloud Firewall",
-                "ActionTrail"
-              ],
-              "constraint": "Any generative feature offered to users in China needs a security assessment, algorithm filing and content moderation before launch.",
-              "defensibleAnswer": "Put moderation and filing evidence in the gateway itself, because it is the only place that sees every prompt and response.",
-              "trap": "Assuming international model vendors are usable for China-facing features at all; the filing requirement, not latency, decides the architecture."
+            {
+              "id": "asm-adoption",
+              "statement": "The gateway team can match new vendor model features within thirty days, so teams have no reason to bypass it."
             },
-            "aws": {
-              "services": [
-                "Amazon Bedrock",
-                "Guardrails for Amazon Bedrock",
-                "IAM",
-                "CloudWatch"
-              ],
-              "constraint": "Bedrock keeps model calls inside the account boundary, but the four existing vendor contracts sit outside it.",
-              "defensibleAnswer": "Honour the four contracts until they lapse and route everything new through the boundary-respecting path.",
-              "trap": "Treating a similar chat-completion API shape as portability; safety filters, retention terms and quotas differ per provider."
+            {
+              "id": "asm-visibility-case",
+              "statement": "Spend visibility alone justifies the gateway's running cost."
             }
-          },
-          "quantitativeModel": {
-            "question": "Is the gateway cheaper than the shadow spend it replaces?",
-            "formula": "annual gateway cost = gateway engineering (FTE x loaded cost) + logging and evaluation storage + model spend routed through it",
-            "inputs": [
-              {
-                "name": "Gateway engineers",
-                "unit": "FTE (3 proposed)"
-              },
-              {
-                "name": "Loaded cost per engineer",
-                "unit": "currency per year"
-              },
-              {
-                "name": "Shadow model spend today",
-                "unit": "currency per year from card statements"
-              },
-              {
-                "name": "Exception volume",
-                "unit": "share of model traffic"
-              }
-            ],
-            "breakEven": "Three engineers cost roughly what one to two mid-size teams spend on model tokens a year, so the gateway only pays if it also prevents a data incident or a duplicated vendor contract.",
-            "sensitivity": "Exception share is the lever: above roughly a quarter of traffic the gateway is a toll booth nobody uses, and the control claim collapses."
-          },
+          ],
           "injects": [
             {
               "id": "inj-personal-key",
               "stage": "framing",
-              "prompt": "A product team shipped a customer-facing feature on a personal OpenAI key over the weekend, and Legal found out on Monday.",
-              "implication": "The case is now an incident with a clock rather than a policy design, so the answer has to include the next 48 hours.",
+              "fact": "A product team shipped a customer-facing feature on a personal model API key over the weekend, and Legal found out on Monday.",
+              "breaksAssumptions": [
+                "asm-shadow-internal"
+              ],
+              "hurtsOptions": [
+                "b"
+              ],
               "probe": "What do you do in the next two days, before any gateway exists?"
-            },
-            {
-              "id": "inj-early-move",
-              "stage": "options",
-              "prompt": "The four contracted teams offer to move onto the gateway early if it matches their vendor's features within thirty days.",
-              "implication": "Feature-adoption speed becomes the variable that decides whether the paved road is used or bypassed.",
-              "probe": "What do you promise them, and what happens when you miss it?"
             },
             {
               "id": "inj-board-number",
               "stage": "commit",
-              "prompt": "Finance asks for one number: gateway run cost against the card spend it replaces, for the next board paper.",
-              "implication": "A control argument with no number loses to a spend argument with one.",
-              "probe": "What is the number, and what does it exclude?"
+              "fact": "Finance's first cut shows three gateway engineers cost more per year than the card spend the gateway would bring into view.",
+              "breaksAssumptions": [
+                "asm-visibility-case"
+              ],
+              "hurtsOptions": [
+                "a",
+                "c"
+              ],
+              "probe": "What is the case for the gateway if it is not spend, and what number carries it?"
+            },
+            {
+              "id": "inj-feature-lag",
+              "stage": "after-commit",
+              "atMonth": 3,
+              "fact": "The gateway misses the thirty-day window for two vendor features, and three teams file exceptions in the same week.",
+              "breaksAssumptions": [
+                "asm-adoption"
+              ],
+              "hurtsOptions": [
+                "c"
+              ],
+              "escapeHatches": [
+                "publish the adoption window and the exception route on day one",
+                "let teams reach a vendor directly through the gateway's logging path while a feature lands",
+                "size the gateway team to the feature backlog rather than to three people"
+              ],
+              "resolvesPrediction": "That a paved road with a fixed adoption promise will miss it, and the exception route carries the load until it catches up."
             }
           ],
           "redFlags": [
@@ -837,34 +985,151 @@
           ],
           "dissent": [
             {
-              "id": "ds-ciso-hope",
+              "id": "ds-ciso-mandate",
+              "option": "a",
               "role": "CISO",
               "position": "An exception route with logging requirements is not a control, it is a hope.",
-              "strongestArgument": "The DLP proxy cannot inspect TLS model traffic, so direct access is invisible today and only a chokepoint makes the claim true.",
+              "strongestArgument": "The DLP proxy cannot inspect encrypted model traffic, so direct access is invisible today and only a chokepoint makes the control claim true.",
+              "winsWhen": [
+                "shadow usage has already sent customer data to a vendor",
+                "the exception route cannot be logged end to end"
+              ],
+              "flipFact": "Evidence that customer data has already reached an external model through a personal key.",
               "whatWouldMoveThem": "Evidence that the exception path is logged end to end, with a named owner and a review date for each exception."
             },
             {
               "id": "ds-product-speed",
+              "option": "b",
               "role": "Product lead",
               "position": "A central gateway means every new model capability arrives months after our competitors have it.",
               "strongestArgument": "The platform group has never run a production gateway and the proposed team is three people.",
-              "whatWouldMoveThem": "A published adoption window with a track record, and a fast exception route that does not need a committee."
+              "winsWhen": [
+                "the gateway misses its adoption window more than once",
+                "model capability is the product's main differentiator"
+              ],
+              "flipFact": "A gateway adoption window that has already slipped twice.",
+              "whatWouldMoveThem": "A published adoption window with a track record, and an exception route that does not need a committee."
             }
           ],
           "hiddenEvidence": [
             {
-              "id": "he-shadow-map",
-              "clue": "Finance can see card spend but not which teams send what to which model.",
-              "reveals": "The size of the shadow estate and whether any of it touches customer data.",
-              "howToFind": "Corporate card statements plus the vendor dashboards the four contracted teams can export."
+              "id": "he-spend-concentration",
+              "clue": "Card spend is reported as one total across thirty teams.",
+              "ask": "Ask finance to split the card statements by team and by vendor.",
+              "fact": "Two teams account for about three-quarters of the card spend, so serving those two first captures most of the visibility at a fraction of the effort."
             },
             {
               "id": "he-termination-terms",
               "clue": "The four vendor contracts have never been read for termination terms.",
-              "reveals": "Whether the contracts can be consolidated into the gateway or must run their course.",
-              "howToFind": "Procurement holds the contracts and legal owns the termination clauses."
+              "ask": "Ask procurement and legal for the renewal and termination clauses in the four vendor contracts.",
+              "fact": "Two of the four contracts renew automatically in five months with a twelve-month minimum, so consolidation has a deadline nobody in the platform group knew about."
             }
-          ]
+          ],
+          "quant": {
+            "question": "Is the gateway cheaper than what it replaces, once the model spend that happens anyway is taken out?",
+            "formula": "gateway overhead = engineers x loaded cost + logging and evaluation storage; set against duplicate contracts avoided + expected cost of a data incident avoided",
+            "givens": [
+              {
+                "name": "Product teams wanting model access",
+                "value": 30,
+                "unit": "teams",
+                "basis": "scenario",
+                "source": null
+              },
+              {
+                "name": "Gateway engineers proposed",
+                "value": 3,
+                "unit": "FTE",
+                "basis": "scenario",
+                "source": null
+              },
+              {
+                "name": "Existing direct vendor contracts",
+                "value": 4,
+                "unit": "contracts",
+                "basis": "scenario",
+                "source": null
+              },
+              {
+                "name": "Loaded cost per engineer",
+                "value": null,
+                "unit": "currency per year",
+                "basis": "unknown",
+                "source": null
+              },
+              {
+                "name": "Shadow model spend today",
+                "value": null,
+                "unit": "currency per year",
+                "basis": "unknown",
+                "source": null
+              },
+              {
+                "name": "Exception share of model traffic",
+                "value": null,
+                "unit": "percent",
+                "basis": "unknown",
+                "source": null
+              }
+            ],
+            "breakEven": "The gateway pays for itself only if avoided duplicate contracts plus the expected cost of a data incident exceed its overhead; model spend is the same either way and belongs on neither side.",
+            "sensitivity": "Exception share is the lever: as exceptions grow, the gateway becomes a toll booth teams route around and the control claim collapses."
+          },
+          "dialects": {
+            "gcp": {
+              "answerMoves": false,
+              "why": "Vertex AI calls stay inside your Google Cloud projects and VPC Service Controls can fence the Vertex AI API, but neither inspects what a prompt contains.",
+              "trap": "Assuming VPC Service Controls or Sensitive Data Protection make a gateway unnecessary; perimeters control API access, and screening prompts and responses needs Model Armor or an equivalent in the request path.",
+              "services": [
+                "Vertex AI",
+                "VPC Service Controls",
+                "Model Armor",
+                "Sensitive Data Protection"
+              ],
+              "mechanics": [
+                {
+                  "statement": "Model Armor screens LLM prompts and responses for prompt injection, sensitive data and harmful content.",
+                  "source": "https://docs.cloud.google.com/model-armor/overview",
+                  "verifiedAt": null
+                },
+                {
+                  "statement": "VPC Service Controls perimeters restrict which projects and networks can reach protected Google Cloud APIs.",
+                  "source": "https://cloud.google.com/vpc-service-controls/docs/overview",
+                  "verifiedAt": null
+                }
+              ]
+            },
+            "aws": {
+              "answerMoves": false,
+              "why": "Amazon Bedrock keeps model calls inside the account and Amazon Bedrock Guardrails can filter prompts and responses, but the four existing vendor contracts sit outside it.",
+              "trap": "Treating a similar chat-completion API shape as portability; safety filters, retention terms and quotas differ per provider.",
+              "services": [
+                "Amazon Bedrock",
+                "Amazon Bedrock Guardrails",
+                "AWS IAM"
+              ],
+              "mechanics": [
+                {
+                  "statement": "Amazon Bedrock Guardrails apply configurable content filters and sensitive-information filters to model inputs and outputs.",
+                  "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails.html",
+                  "verifiedAt": null
+                }
+              ]
+            },
+            "alibaba": {
+              "answerMoves": true,
+              "why": "If a feature is offered to the public in mainland China and has public-opinion attributes, it needs a security assessment and an algorithm filing before launch.",
+              "modelAnswer": "Run a separate mainland China path through the gateway that carries the filing evidence and content moderation, and keep that path's models inside the filed service.",
+              "trap": "Assuming every internal tool needs the same filing; the requirement attaches to public-facing services with public-opinion attributes, so scope it before it blocks internal use.",
+              "mechanics": [
+                {
+                  "statement": "Article 17 of the Interim Measures for generative AI services requires a security assessment and algorithm filing for services with public-opinion attributes or social-mobilisation capacity.",
+                  "source": "https://www.cac.gov.cn/2023-07/13/c_1690898327029107.htm",
+                  "verifiedAt": null
+                }
+              ]
+            }
+          }
         }
       },
       {

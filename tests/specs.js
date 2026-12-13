@@ -158,7 +158,8 @@ module.exports = {
     const r = await S(page, () => {
       const L = window.CloudBoardroom.S.lib;
       const by = (arr, k) => arr.reduce((m, x) => { m[x[k]] = (m[x[k]] || 0) + 1; return m; }, {});
-      return { d: L.decisions.length, dp: by(L.decisions, 'persona'), a: L.architectures.length, a7: L.architectures.every((x) => x.modelAnswer.length === 7),
+      const core = L.decisions.filter((x) => !x._src || x._src.packId === 'core'); // bundled add-on packs are counted in their own spec
+      return { d: core.length, dp: by(core, 'persona'), a: L.architectures.length, a7: L.architectures.every((x) => x.modelAnswer.length === 7),
         o: by(L.objections, 'persona'), c: L.artifacts.length, m: L.controlMappings.length,
         mUnknown: L.controlMappings.every((x) => x.verified === false && x.coverage === null && x.evidence === null),
         draft: [].concat(L.decisions, L.architectures, L.objections, L.artifacts).every((x) => x.reviewStatus === 'draft' && ['generated-practice', 'synthetic-case'].includes(x.origin)),
@@ -534,7 +535,8 @@ module.exports = {
 
   async 'case library: 50 cases, start in studio, compare after the call'({ page, url }) {
     await open(page, url, '#/cases');
-    assert.match(await page.textContent('[data-testid="case-count"]'), /18 cases/);
+    const total = await S(page, () => window.CloudBoardroom.S.lib.decisions.length);
+    assert.match(await page.textContent('[data-testid="case-count"]'), new RegExp(total + ' cases'), 'core 18 plus bundled add-on packs');
     assert.strictEqual(await page.locator('[data-testid="case-card"]').first().locator('text=Strategy').count(), 1, 'strategy persona first');
     await go(page, '#/case?id=sec-secrets-management');
     await page.click('button:has-text("Work it in Decision Studio")');
@@ -636,16 +638,17 @@ module.exports = {
     await page.waitForSelector('[data-testid="pack-preview"]');
     const pv = await page.textContent('[data-testid="pack-preview"]');
     assert.match(pv, /checksum verified/); assert.match(pv, /Added \(1\)/); assert.match(pv, /Changed \(1\)/); assert.match(pv, /Unchanged \(1\)/);
-    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.length), 18, 'dry run must not merge');
+    const before = await S(page, () => window.CloudBoardroom.S.lib.decisions.filter((x) => !x._src || x._src.packId !== 'test-pack').length);
+    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.length), before, 'dry run must not merge');
     await page.click('button:has-text("Merge into library")');
     await page.waitForSelector('.flash:has-text("Checksum verified")');
-    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.length), 19);
+    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.length), before + 1);
     await go(page, '#/case?id=tst-new-case');
     await page.click('button:has-text("Work it in Decision Studio")');
     await page.waitForSelector('#dec-title');
     assert.strictEqual(await page.inputValue('#dec-title'), 'Imported case from test pack');
     await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
-    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.length), 19, 'imported pack persists');
+    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.length), before + 1, 'imported pack persists');
   },
 
   async 'pack import: checksum mismatch and bad schema are rejected'({ page, url }) {
@@ -855,41 +858,128 @@ module.exports = {
     assert.match(await page.textContent('[data-testid="pack-preview"]'), /schema 2 \(brownfield \+ stakeholder context\) is required/);
   },
 
-  async 'schema 3: the boardroom block renders on the case and travels into the studio'({ page, url }) {
+  async 'schema 3: the case page shows dialects, the number and evidence to ask for, and locks the answer key'({ page, url }) {
     await open(page, url);
     await go(page, '#/case?id=str-multicloud-default');
     await page.waitForSelector('[data-testid="case-boardroom"]');
     assert.strictEqual(await page.locator('[data-testid="boardroom-dialects"] > div').count(), 3, 'three provider dialects');
-    assert.strictEqual(await page.locator('[data-testid="boardroom-injects"] > li').count(), 3, 'three injects');
-    assert.strictEqual(await page.locator('[data-testid="boardroom-redflags"] > li').count(), 3, 'three red flags');
-    assert.strictEqual(await page.locator('[data-testid="boardroom-dissent"] > li').count(), 2, 'two recorded dissents');
     assert.match(await page.textContent('[data-testid="boardroom-model"]'), /multi-cloud policy cost per year/);
-    await page.click('[data-testid="case-boardroom"] > summary');
-    await page.click('[data-testid="boardroom-hidden"] > summary');
-    assert.match(await page.textContent('[data-testid="boardroom-hidden"]'), /supervisory expectation letter/);
+    assert.ok(await page.locator('[data-testid="boardroom-givens"] tbody tr').count() >= 2, 'givens table renders');
+    assert.match(await page.textContent('[data-testid="boardroom-givens"]'), /from the case[\s\S]*unknown/, 'givens carry their basis');
+    assert.match(await page.textContent('[data-testid="boardroom-dialects"]'), /unverified/, 'sourced mechanics show as unverified until a reviewer dates them');
+    for (const t of ['boardroom-injects', 'boardroom-redflags', 'boardroom-dissent', 'boardroom-answer', 'dialect-model']) assert.strictEqual(await page.locator('[data-testid="' + t + '"]').count(), 0, t + ' stays locked before a call is chosen');
+    assert.strictEqual(await page.locator('[data-testid="boardroom-locked"]').count(), 1);
+    assert.strictEqual(await page.locator('[data-testid="boardroom-hidden"] details[open]').count(), 0, 'hidden evidence is closed until asked');
+    await go(page, '#/case?id=str-finops-centralise');
+    assert.strictEqual(await page.locator('[data-testid="case-boardroom"]').count(), 0, 'a case without a boardroom block shows no panel');
+  },
+
+  async 'schema 3: choosing a call in the studio unlocks injects, dissent and the model answer'({ page, url }) {
+    await open(page, url);
+    await go(page, '#/case?id=str-multicloud-default');
     await page.click('button:has-text("Work it in Decision Studio")');
     await page.waitForSelector('[data-testid="from-case"]');
-    assert.ok(await page.locator('[data-testid="from-case"] [data-testid="case-boardroom"]').count() > 0, 'boardroom block carried into the studio');
-    const carried = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].caseContext.boardroom.dialectPacks.gcp.services[0]);
-    assert.strictEqual(carried, 'BigQuery', 'dialect packs survive the copy');
+    assert.strictEqual(await page.locator('[data-testid="from-case"] [data-testid="boardroom-locked"]').count(), 1, 'locked until a call is chosen');
+    const carried = await S(page, () => window.CloudBoardroom.S.ws.decisions.items[0].caseContext.boardroom.dialects.gcp.services[0]);
+    assert.strictEqual(carried, 'BigQuery', 'the boardroom block survives the copy');
+    const id = await S(page, () => { const d = window.CloudBoardroom.S.ws.decisions.items[0]; d.chosen = d.options.find((o) => o.caseOptionId === 'b').id; return d.id; });
+    await go(page, '#/decision?id=' + id + '&r=1');
+    await page.waitForSelector('[data-testid="from-case"] [data-testid="boardroom-injects"]', { state: 'attached' });
+    assert.strictEqual(await page.locator('[data-testid="from-case"] [data-testid="boardroom-injects"] > li').count(), 3, 'three injects');
+    assert.strictEqual(await page.locator('[data-testid="from-case"] [data-testid="boardroom-dissent"] > li').count(), 2, 'two recorded dissents');
+    const t = await page.textContent('[data-testid="from-case"]');
+    assert.match(t, /hits your call/, 'an inject that hurts the chosen option is flagged');
+    assert.match(t, /Model answer:\s*Primary cloud plus documented exit/);
+    // An older decision without caseOptionId is matched to the case by option name.
+    await S(page, () => { const d = window.CloudBoardroom.S.ws.decisions.items[0]; d.options.forEach((o) => { delete o.caseOptionId; }); });
+    await go(page, '#/decision?id=' + id + '&r=2');
+    await page.waitForSelector('[data-testid="from-case"] [data-testid="boardroom-injects"]', { state: 'attached' });
     await clearWorkspace(page);
   },
 
-  async 'schema 3: an incomplete boardroom block, or a pack that does not declare schema 3, is rejected'({ page, url }) {
+  async 'schema 3: a malformed boardroom block in a workspace renders less, never breaks the view'({ page, url }) {
+    await open(page, url);
+    await S(page, () => {
+      window.CloudBoardroom.S.ws.decisions.items.push(normalizeDecision({ id: 'dec-bad', title: 'Bad', caseContext: { accountableRole: 'CIO',
+        boardroom: { dialects: { gcp: { services: 'BigQuery', mechanics: 'x' }, constructor: 1 }, injects: 'oops', redFlags: { a: 1 }, quant: [], hiddenEvidence: [null, 5, { ask: 7 }], dissent: 'x' } } }));
+    });
+    await go(page, '#/decision?id=dec-bad');
+    await page.waitForSelector('[data-testid="from-case"]');
+    assert.doesNotMatch(await page.textContent('main'), /failed to render/);
+    await clearWorkspace(page);
+  },
+
+  async 'schema 3: the validator rejects every incomplete or inconsistent block'({ page, url }) {
+    await open(page, url);
+    const results = await S(page, () => {
+      const base = JSON.parse(JSON.stringify(window.CloudBoardroom.S.lib.decisions.find((x) => x.id === 'str-genai-platform'))); delete base._src;
+      const run = (mut) => { const d = JSON.parse(JSON.stringify(base)); d.id = 'tst-s3'; mut(d); const c = { decisions: [d] };
+        const r = validatePack({ format: 'cloud-boardroom-pack', packId: 's3-neg', packVersion: '1.0.0', title: 't', publishedAt: '2026-12-13', minAppSchema: 3, content: c, checksum: { alg: 'SHA-256', value: packChecksum(c) } });
+        return { ok: r.ok, errors: r.errors.join(' | '), warnings: r.warnings.join(' | ') }; };
+      const b = (d) => d.boardroom;
+      return {
+        valid: run(() => {}),
+        nullBlock: run((d) => { d.boardroom = null; }),
+        emptyBlock: run((d) => { d.boardroom = {}; }),
+        unknownTop: run((d) => { b(d).dialectPacks = {}; }),
+        unknownNested: run((d) => { b(d).injects[0].stagee = 'commit'; }),
+        modelNotOption: run((d) => { b(d).modelAnswer = 'zz'; }),
+        dissentIsModel: run((d) => { b(d).dissent[0].option = 'c'; }),
+        undeclaredAssumption: run((d) => { b(d).injects[0].breaksAssumptions = ['asm-nope']; }),
+        noBreaks: run((d) => { b(d).injects[0].breaksAssumptions = []; }),
+        modelNeverHurt: run((d) => { b(d).injects.forEach((x) => { x.hurtsOptions = ['b']; }); }),
+        noCommitStage: run((d) => { b(d).injects.forEach((x) => { x.stage = 'framing'; delete x.atMonth; delete x.escapeHatches; }); }),
+        afterCommitNoMonth: run((d) => { delete b(d).injects[2].atMonth; }),
+        dupIds: run((d) => { b(d).redFlags[1].id = b(d).redFlags[0].id; }),
+        badIdFormat: run((d) => { b(d).hiddenEvidence[0].id = 'evidence-1'; }),
+        sourcedNoUrl: run((d) => { b(d).quant.givens.push({ name: 'Price', value: 1, unit: 'USD', basis: 'sourced', source: null }); }),
+        unknownWithValue: run((d) => { b(d).quant.givens.push({ name: 'Guess', value: 3, unit: 'x', basis: 'unknown', source: null }); }),
+        scenarioWithSource: run((d) => { b(d).quant.givens[0].source = 'https://example.com/'; }),
+        badProvider: run((d) => { b(d).dialects.oracle = b(d).dialects.gcp; }),
+        mechanicNoVerified: run((d) => { delete b(d).dialects.gcp.mechanics[0].verifiedAt; }),
+        answerMovesNoAnswer: run((d) => { delete b(d).dialects.alibaba.modelAnswer; }),
+        noPrimaryDialect: run((d) => { delete b(d).dialects.gcp; }),
+        leakedEvidence: run((d) => { b(d).hiddenEvidence[0].fact = d.evidenceMissing[0]; }),
+        schema2Legacy: (() => { const l = JSON.parse(JSON.stringify(window.CloudBoardroom.S.lib.decisions.find((x) => x.id === 'str-finops-centralise'))); delete l._src; l.id = 'tst-s2'; const c = { decisions: [l] };
+          return validatePack({ format: 'cloud-boardroom-pack', packId: 's2-ok', packVersion: '1.0.0', title: 't', publishedAt: '2026-12-13', minAppSchema: 2, content: c, checksum: { alg: 'SHA-256', value: packChecksum(c) } }).ok; })(),
+      };
+    });
+    assert.ok(results.valid.ok, 'the shipped case validates: ' + results.valid.errors);
+    assert.strictEqual(results.schema2Legacy, true, 'a schema-2 pack without boardroom fields still imports');
+    const rejects = { nullBlock: /must be an object/, emptyBlock: /modelAnswer must be the id/, unknownTop: /dialectPacks is not a known field/, unknownNested: /stagee is not a known field/,
+      modelNotOption: /modelAnswer must be the id/, dissentIsModel: /dissent must argue for something else/, undeclaredAssumption: /"asm-nope" is not a declared assumption/, noBreaks: /must name at least one assumption/,
+      modelNeverHurt: /at least one inject must hurt the model answer/, noCommitStage: /at least one at the commit stage/, afterCommitNoMonth: /atMonth must be a whole month/, dupIds: /duplicate id/,
+      badIdFormat: /id must look like he-<slug>/, sourcedNoUrl: /a sourced given carries a number and an https source/, unknownWithValue: /an unknown given has value null/, scenarioWithSource: /a scenario given carries a number from the case and no source/,
+      badProvider: /provider must be one of/, mechanicNoVerified: /verifiedAt must be null/, answerMovesNoAnswer: /modelAnswer is required when answerMoves is true/ };
+    for (const [k, re] of Object.entries(rejects)) { assert.strictEqual(results[k].ok, false, k + ' should be rejected'); assert.match(results[k].errors, re, k); }
+    assert.ok(results.noPrimaryDialect.ok, 'a missing primary-cloud dialect is a review flag, not an error');
+    assert.match(results.noPrimaryDialect.warnings, /no dialect for the primary cloud "gcp"/);
+    assert.match(results.leakedEvidence.warnings, /may already be given away/);
+  },
+
+  async 'schema 3: a pack that carries boardroom fields must declare schema 3'({ page, url }) {
     await open(page, url);
     const base = await S(page, () => { const d = JSON.parse(JSON.stringify(window.CloudBoardroom.S.lib.decisions[0])); delete d._src; return d; });
-    const noCommit = JSON.parse(JSON.stringify(base)); noCommit.id = 'tst-nocommit';
-    noCommit.boardroom.injects.forEach((i) => { i.stage = 'framing'; });
-    await go(page, '#/settings');
-    await page.setInputFiles('#pack-file', tmpFile('s3bad.json', makePack({ decisions: [noCommit] }, { packId: 's3bad', minAppSchema: 3 })));
-    await page.waitForSelector('[data-testid="pack-preview"]');
-    assert.match(await page.textContent('[data-testid="pack-preview"]'), /at least one at the commit stage/);
-    await page.click('button:has-text("Cancel")');
     const underDeclared = JSON.parse(JSON.stringify(base)); underDeclared.id = 'tst-s2decl';
+    await go(page, '#/settings');
     await page.setInputFiles('#pack-file', tmpFile('s3decl.json', makePack({ decisions: [underDeclared] }, { packId: 's3decl', minAppSchema: 2 })));
     await page.waitForSelector('[data-testid="pack-preview"]');
     assert.match(await page.textContent('[data-testid="pack-preview"]'), /boardroom fields need the pack to declare minAppSchema 3/);
     await page.click('button:has-text("Cancel")');
+  },
+
+  async 'schema 3: the bundled scenarios-02 pack loads 33 draft cases that all validate'({ page, url }) {
+    await open(page, url);
+    const r = await S(page, () => {
+      const env = (window.CloudBoardroom.S.bundledPacks || []).find((x) => x.packId === 'scenarios-02');
+      const v = env ? validatePack(env) : { ok: false, errors: ['missing'] };
+      return { ok: v.ok, errors: v.errors.slice(0, 3), n: env ? env.content.decisions.length : 0, minS: env && env.minAppSchema,
+        drafts: env ? env.content.decisions.every((d) => d.reviewStatus === 'draft' && !d.reviewedBy) : false,
+        inLibrary: window.CloudBoardroom.S.lib.decisions.filter((d) => d._src && d._src.packId === 'scenarios-02').length };
+    });
+    assert.ok(r.ok, 'scenarios-02 validates: ' + r.errors.join(' | '));
+    assert.strictEqual(r.n, 33); assert.strictEqual(r.minS, 3); assert.ok(r.drafts, 'every bundled case is an unreviewed draft');
+    assert.strictEqual(r.inLibrary, 33, 'all 33 merge into the case library');
   },
 
   async 'escaping: hostile text in every content and user field never becomes live HTML'({ page, url }) {
@@ -899,8 +989,8 @@ module.exports = {
     // Poison every free-text field in the content library.
     await page.evaluate((P) => {
       const KEYS = new Set(['title', 'context', 'name', 'summary', 'statement', 'owner', 'modelJustification', 'preMortem', 'prompt', 'exemplar', 'scenario', 'intent', 'code', 'note', 'label', 'whatGoodLooksLike', 'audience', 'csfName', 'stakeholder', 'budgetAuthority', 'fiscalTiming', 'suggestion', 'brownfieldFit', 'objectionType',
-        'signal', 'whyItMatters', 'clue', 'reveals', 'howToFind', 'role', 'position', 'strongestArgument', 'whatWouldMoveThem', 'implication', 'probe', 'constraint', 'defensibleAnswer', 'trap', 'question', 'formula', 'breakEven', 'sensitivity', 'cloudSpecificHook', 'secondaryCloudNote', 'accountableRole', 'mitigationForLoser', 'timePressurePrompt', 'aiWorkloadNote']);
-      const LISTS = new Set(['followUps', 'constraints', 'pitfalls', 'incentives', 'leverage', 'compromiseExamples', 'modelAnswer', 'tags', 'services', 'consultedRoles', 'evidenceAvailable', 'evidenceMissing', 'whoLoses']);
+        'signal', 'whyItMatters', 'clue', 'reveals', 'howToFind', 'role', 'position', 'strongestArgument', 'whatWouldMoveThem', 'implication', 'probe', 'constraint', 'defensibleAnswer', 'trap', 'question', 'formula', 'breakEven', 'sensitivity', 'fact', 'ask', 'why', 'flipFact', 'resolvesPrediction', 'cloudSpecificHook', 'secondaryCloudNote', 'accountableRole', 'mitigationForLoser', 'timePressurePrompt', 'aiWorkloadNote']);
+      const LISTS = new Set(['followUps', 'constraints', 'pitfalls', 'incentives', 'leverage', 'compromiseExamples', 'modelAnswer', 'tags', 'services', 'winsWhen', 'escapeHatches', 'consultedRoles', 'evidenceAvailable', 'evidenceMissing', 'whoLoses']);
       const walk = (o) => { if (Array.isArray(o)) return o.forEach(walk); if (!o || typeof o !== 'object') return;
         for (const k of Object.keys(o)) { const v = o[k];
           if (typeof v === 'string' && KEYS.has(k)) o[k] = v + P;
@@ -1184,7 +1274,7 @@ module.exports = {
     const r = run(inFile);
     assert.strictEqual(r.status, 0, r.stderr + r.stdout);
     const pack = JSON.parse(fs.readFileSync(out, 'utf8'));
-    assert.strictEqual(pack.minAppSchema, 3);
+    assert.strictEqual(pack.minAppSchema, 2, 'no boardroom block, so the pack stays importable on schema-2 apps');
     assert.strictEqual(pack.checksum.value, appSha256(canonical(pack.content)));
     assert.deepStrictEqual(Object.keys(pack.content).sort(), ['decisions', 'objections']);
     // --normalise repairs common AI shape slips without changing wording.
@@ -1440,16 +1530,16 @@ module.exports = {
       await page.waitForSelector('[data-testid="rep-title"]');
       const titleB = (await page.textContent('[data-testid="rep-title"]')).trim();
       assert.strictEqual(titleA, titleB, 'same week picks the same case');
-      // Advance one week — the rep must change (18 cases, so +1 week = different index)
+      // Advance one week — the rep must change (more than one case, so +1 week = different index)
       await page.clock.setSystemTime(t0 + 7 * DAY);
       await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
       await go(page, '#/rep');
       await page.waitForSelector('[data-testid="rep-title"]');
       const titleC = (await page.textContent('[data-testid="rep-title"]')).trim();
       assert.notStrictEqual(titleC, titleA, 'next week picks a different case');
-      // Verify the deterministic index: week 24 -> index (24-1) % 18 = 5
-      const expected = await S(page, () => window.CloudBoardroom.S.lib.decisions[5].title);
-      assert.strictEqual(titleA, expected, 'ISO week 24 maps to library index 5');
+      // Verify the deterministic index: week 24 -> index (24-1) % library size
+      const expected = await S(page, () => { const L = window.CloudBoardroom.S.lib.decisions; return L[(24 - 1) % L.length].title; });
+      assert.strictEqual(titleA, expected, 'ISO week 24 maps to library index (24 - 1) mod library size');
     } finally { await clearWorkspace(page); }
   },
 
