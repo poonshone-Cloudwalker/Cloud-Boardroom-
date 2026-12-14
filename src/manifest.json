@@ -10,7 +10,8 @@
     "minAppSchema": 3
   },
   "bundledPacks": [
-    "packs/scenarios-02.json"
+    "packs/scenarios-02.json",
+    "packs/scenarios-03.json"
   ],
   "css": [
     "css/tokens.css",

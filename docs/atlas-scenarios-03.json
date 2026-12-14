@@ -1,0 +1,526 @@
+{
+  "atlasId": "scenarios-03",
+  "packVersion": "1.0.0",
+  "minAppSchema": 3,
+  "createdAt": "2026-12-14",
+  "note": "Step 0 of the scenarios-03 pack: one entry per case. No trap may repeat within this atlas or duplicate an existing case in src/content. primaryCloud follows the validator enum on main (aws|gcp|azure|alibaba|multi|hybrid); the four Alibaba-anchored cases are primary alibaba now that CLOUDS accepts it.",
+  "cases": [
+    {
+      "slug": "plt-cutover-orphan-team",
+      "batch": 1,
+      "persona": "platform",
+      "orgType": "manufacturer",
+      "primaryCloud": "aws",
+      "domain": "operating model",
+      "trap": "The team that built the platform is disbanded at programme close-out, and the knowledge leaves with it.",
+      "providerMechanic": "A landing zone built by a programme team has no owner in the run organisation; account and OU structure, IAM boundaries and guardrails decay without one."
+    },
+    {
+      "slug": "plt-oncall-across-timezones",
+      "batch": 1,
+      "persona": "platform",
+      "orgType": "regulated-bank",
+      "primaryCloud": "azure",
+      "domain": "operating model",
+      "trap": "A follow-the-sun rota is designed and announced but nobody is actually staffed at night.",
+      "providerMechanic": "Alert routing and escalation policies inherit the roster; a rota with no night shift turns every out-of-hours page into a next-morning ticket."
+    },
+    {
+      "slug": "str-platform-team-funding",
+      "batch": 1,
+      "persona": "strategy",
+      "orgType": "retail",
+      "primaryCloud": "gcp",
+      "domain": "operating model",
+      "trap": "The platform team is funded as a project with an end date rather than as a product with a run budget.",
+      "providerMechanic": "Platform capability is expressed as quota, policy and pipeline defaults that need continuous maintenance; a project budget funds the build and nothing that keeps those defaults current."
+    },
+    {
+      "slug": "plt-centre-of-excellence-gate",
+      "batch": 1,
+      "persona": "platform",
+      "orgType": "public-sector",
+      "primaryCloud": "azure",
+      "domain": "operating model",
+      "trap": "A centre of excellence becomes the review bottleneck it was created to remove.",
+      "providerMechanic": "Policy-as-code and landing-zone change review concentrated in one team serialises every subscription or project onboarding behind one queue."
+    },
+    {
+      "slug": "sec-embedded-vs-central-security",
+      "batch": 1,
+      "persona": "security",
+      "orgType": "regulated-bank",
+      "primaryCloud": "aws",
+      "domain": "operating model",
+      "trap": "Embedded security engineers report to product leadership, so the CISO owns the risk without the staff.",
+      "providerMechanic": "Guardrail and detection ownership sits with the security function while the engineers who would implement it answer to delivery targets; findings are raised and not remediated."
+    },
+    {
+      "slug": "plt-build-vs-buy-sre",
+      "batch": 1,
+      "persona": "platform",
+      "orgType": "scale-up",
+      "primaryCloud": "gcp",
+      "domain": "operating model",
+      "trap": "Reliability is bought as a managed service without buying the runbooks, so the team cannot operate the failure modes the service does not absorb.",
+      "providerMechanic": "A managed control plane removes host operations and leaves the workload's own failure modes (quota, dependency saturation, bad deploy) unowned."
+    },
+    {
+      "slug": "str-retention-after-outage",
+      "batch": 1,
+      "persona": "strategy",
+      "orgType": "healthcare",
+      "primaryCloud": "multi",
+      "domain": "operating model",
+      "trap": "An outage's real cost lands in attrition and trust, but the incident report counts only lost transactions.",
+      "providerMechanic": "Multi-provider failover that worked technically still cost the on-call engineers two nights, and the cost appears in the following quarter's resignations."
+    },
+    {
+      "slug": "plt-documentation-decay",
+      "batch": 1,
+      "persona": "platform",
+      "orgType": "manufacturer",
+      "primaryCloud": "aws",
+      "domain": "operating model",
+      "trap": "Runbooks are written once at handover and never exercised, so they are fiction at the moment they are needed.",
+      "providerMechanic": "Recovery procedures that reference consoles, roles and resource names from the build phase stop matching the estate after the first structural change."
+    },
+    {
+      "slug": "str-insourcing-reversal",
+      "batch": 1,
+      "persona": "strategy",
+      "orgType": "public-sector",
+      "primaryCloud": "hybrid",
+      "domain": "operating model",
+      "trap": "Insourcing is approved without the institutional knowledge that left with the outsourcer.",
+      "providerMechanic": "The outsourced estate's undocumented coupling (shared directories, legacy integrations) is only discovered by the new in-house team during the first incident."
+    },
+    {
+      "slug": "plt-cab-throughput",
+      "batch": 1,
+      "persona": "platform",
+      "orgType": "scale-up",
+      "primaryCloud": "azure",
+      "domain": "operating model",
+      "trap": "A change advisory board throttles the platform it was created to make safe.",
+      "providerMechanic": "A weekly change window applied to a platform whose deployments are continuous converts every pipeline fix into a calendar dependency."
+    },
+    {
+      "slug": "sec-agent-write-tool",
+      "batch": 2,
+      "persona": "security",
+      "orgType": "scale-up",
+      "primaryCloud": "gcp",
+      "domain": "agentic AI",
+      "trap": "An agent is given a write tool and no named owner of its evaluation.",
+      "providerMechanic": "A service-account-backed tool invocation is auditable after the fact but nothing gates the agent's action set before it executes."
+    },
+    {
+      "slug": "plt-agent-cost-attribution",
+      "batch": 2,
+      "persona": "platform",
+      "orgType": "retail",
+      "primaryCloud": "aws",
+      "domain": "agentic AI",
+      "trap": "Inference unit cost has no owner because every team calls one shared endpoint.",
+      "providerMechanic": "A shared gateway endpoint aggregates token spend into one line item, so no team sees its own marginal cost per request."
+    },
+    {
+      "slug": "sec-agent-prompt-injection",
+      "batch": 2,
+      "persona": "security",
+      "orgType": "public-sector",
+      "primaryCloud": "azure",
+      "domain": "agentic AI",
+      "trap": "Untrusted document content is treated as instructions by a retrieval agent.",
+      "providerMechanic": "Retrieved chunks enter the same context window as the system prompt, so a document can address the model directly."
+    },
+    {
+      "slug": "plt-agent-eval-pipeline",
+      "batch": 2,
+      "persona": "platform",
+      "orgType": "healthcare",
+      "primaryCloud": "gcp",
+      "domain": "agentic AI",
+      "trap": "Model quality is judged by a demo rather than a regression suite, so every prompt change is an unmeasured release.",
+      "providerMechanic": "Managed model versions can be deprecated or silently updated, and without a fixed evaluation set the change is invisible until users report it."
+    },
+    {
+      "slug": "sec-agent-data-scope",
+      "batch": 2,
+      "persona": "security",
+      "orgType": "regulated-bank",
+      "primaryCloud": "aws",
+      "domain": "agentic AI",
+      "trap": "An agent gets read access to everything because scoping it was slower than granting it.",
+      "providerMechanic": "A broad read role on the data estate is one IAM change away and per-dataset scoping needs an owner per dataset."
+    },
+    {
+      "slug": "plt-agent-observability",
+      "batch": 2,
+      "persona": "platform",
+      "orgType": "manufacturer",
+      "primaryCloud": "azure",
+      "domain": "agentic AI",
+      "trap": "Traces stop at the model API boundary, so agent behaviour cannot be reconstructed after a bad outcome.",
+      "providerMechanic": "Provider-side request logs record the call, not the tool sequence, retrieved context and intermediate decisions that produced it."
+    },
+    {
+      "slug": "str-agent-build-vs-buy",
+      "batch": 2,
+      "persona": "strategy",
+      "orgType": "scale-up",
+      "primaryCloud": "multi",
+      "domain": "agentic AI",
+      "trap": "An agent platform is bought in a form that cannot be exited without losing the prompts and evaluation history.",
+      "providerMechanic": "Managed agent builders store prompts, tools and evaluation runs in provider-specific formats with no portable export."
+    },
+    {
+      "slug": "sec-agent-credential-rotation",
+      "batch": 2,
+      "persona": "security",
+      "orgType": "regulated-bank",
+      "primaryCloud": "aws",
+      "domain": "agentic AI",
+      "trap": "Rotation is described as removal of a standing credential when the agent still holds standing access.",
+      "providerMechanic": "A rotating secret in a managed store is still a long-lived identity for the agent if its role permissions are broad and never re-scoped."
+    },
+    {
+      "slug": "plt-agent-rate-limits",
+      "batch": 2,
+      "persona": "platform",
+      "orgType": "retail",
+      "primaryCloud": "gcp",
+      "domain": "agentic AI",
+      "trap": "Upstream rate limits are absorbed by retries until the retries themselves become the outage.",
+      "providerMechanic": "Per-project quota on model endpoints is shared by every caller, so client-side retry with backoff multiplies load exactly when the quota is exhausted."
+    },
+    {
+      "slug": "str-agent-liability",
+      "batch": 2,
+      "persona": "strategy",
+      "orgType": "public-sector",
+      "primaryCloud": "hybrid",
+      "domain": "agentic AI",
+      "trap": "No one is accountable when an agent's decision harms a citizen, because accountability was assigned to the tool's vendor.",
+      "providerMechanic": "The agency remains the decision-maker of record for a public-facing determination even when a vendor model produced the recommendation."
+    },
+    {
+      "slug": "plt-data-platform-governance",
+      "batch": 3,
+      "persona": "platform",
+      "orgType": "regulated-bank",
+      "primaryCloud": "azure",
+      "domain": "data",
+      "trap": "Governance owns the definitions while no team owns the pipeline that has to produce them.",
+      "providerMechanic": "A central catalogue and policy set can be declared without owning the domain pipelines that must conform to it."
+    },
+    {
+      "slug": "str-cross-cloud-data-gravity",
+      "batch": 3,
+      "persona": "strategy",
+      "orgType": "retail",
+      "primaryCloud": "multi",
+      "domain": "data",
+      "trap": "A warehouse is copied across clouds to chase a dashboard latency problem that belongs to the query layer.",
+      "providerMechanic": "Cross-cloud egress and dual-pipeline maintenance cost more than the latency the copy removes."
+    },
+    {
+      "slug": "plt-hybrid-interconnect-single-carrier",
+      "batch": 3,
+      "persona": "platform",
+      "orgType": "manufacturer",
+      "primaryCloud": "hybrid",
+      "domain": "network",
+      "trap": "Interconnect redundancy is bought twice from one carrier path and shares its failure.",
+      "providerMechanic": "Two private circuits that terminate in the same meet-me room and carrier backbone are one failure domain."
+    },
+    {
+      "slug": "plt-private-endpoint-quota",
+      "batch": 3,
+      "persona": "platform",
+      "orgType": "healthcare",
+      "primaryCloud": "aws",
+      "domain": "network",
+      "trap": "Private endpoint sprawl reaches a per-VPC or route-table limit that becomes the architecture constraint.",
+      "providerMechanic": "Endpoint and route limits are per-VPC and per-route-table, so a per-team VPC model hits ceilings as the estate grows."
+    },
+    {
+      "slug": "plt-hybrid-dns-resolution",
+      "batch": 3,
+      "persona": "platform",
+      "orgType": "public-sector",
+      "primaryCloud": "hybrid",
+      "domain": "network",
+      "trap": "Two authoritative resolvers and conditional forwarding create a loop that only appears under load.",
+      "providerMechanic": "Conditional forwarders pointing at each other resolve until a timeout, then fail over in a way that hides the loop in normal operation."
+    },
+    {
+      "slug": "str-edge-mec-placement",
+      "batch": 3,
+      "persona": "strategy",
+      "orgType": "scale-up",
+      "primaryCloud": "alibaba",
+      "domain": "network",
+      "trap": "Workloads are placed at the edge for a latency budget the origin database already dominates.",
+      "providerMechanic": "Edge compute reduces network hops but every request still returns to a regional database, so p99 is unchanged."
+    },
+    {
+      "slug": "sec-iot-fleet-update-tail",
+      "batch": 3,
+      "persona": "security",
+      "orgType": "manufacturer",
+      "primaryCloud": "azure",
+      "domain": "edge",
+      "trap": "A fleet is treated as deployable when a long tail of devices never checks in, so the update tail never closes.",
+      "providerMechanic": "Device update campaigns report success on devices that are online; the tail is invisible and permanent without an attestation path."
+    },
+    {
+      "slug": "plt-cdn-waf-consolidation",
+      "batch": 3,
+      "persona": "platform",
+      "orgType": "retail",
+      "primaryCloud": "multi",
+      "domain": "network",
+      "trap": "WAF and CDN policies are consolidated into one global ruleset that must change in lockstep, so one bad rule is a total outage.",
+      "providerMechanic": "A single global policy has no per-property blast radius; rule changes propagate to every property at once."
+    },
+    {
+      "slug": "sec-erasure-across-backups",
+      "batch": 3,
+      "persona": "security",
+      "orgType": "healthcare",
+      "primaryCloud": "gcp",
+      "domain": "data",
+      "trap": "Erasure is executed on the primary store and declared complete while immutable backups still hold the record.",
+      "providerMechanic": "Object-lock and snapshot retention deliberately prevent deletion, so erasure must be a lifecycle design rather than a delete call."
+    },
+    {
+      "slug": "str-data-mesh-reference-data",
+      "batch": 3,
+      "persona": "strategy",
+      "orgType": "regulated-bank",
+      "primaryCloud": "azure",
+      "domain": "data",
+      "trap": "A data mesh gives every domain ownership of its copy of shared reference data and no one owns the reference set.",
+      "providerMechanic": "Domain-owned products optimise for their consumers, so the shared customer and product identifiers diverge without a designated owner."
+    },
+    {
+      "slug": "sec-dora-third-party-register",
+      "batch": 4,
+      "persona": "security",
+      "orgType": "regulated-bank",
+      "primaryCloud": "azure",
+      "domain": "regulation",
+      "trap": "The ICT third-party register lists contracts rather than dependencies, so concentration risk is invisible.",
+      "providerMechanic": "Managed services hide the sub-processors beneath them; a register built from procurement records misses the shared platform underneath twenty vendors."
+    },
+    {
+      "slug": "sec-fedramp-boundary-creep",
+      "batch": 4,
+      "persona": "security",
+      "orgType": "public-sector",
+      "primaryCloud": "aws",
+      "domain": "regulation",
+      "trap": "Services are added outside the authorisation boundary without re-authorisation, and the boundary becomes decorative.",
+      "providerMechanic": "An account boundary is only enforced by the controls inside it; a new managed service connected outside it inherits none of them."
+    },
+    {
+      "slug": "sec-pci-tokenisation-scope",
+      "batch": 4,
+      "persona": "security",
+      "orgType": "retail",
+      "primaryCloud": "gcp",
+      "domain": "regulation",
+      "trap": "Tokenisation is claimed to shrink card scope while the token vault and its integrations stay in scope.",
+      "providerMechanic": "The vault holds the reversible mapping, so its host, keys and access paths remain cardholder-data environment."
+    },
+    {
+      "slug": "sec-baa-scope-gap",
+      "batch": 4,
+      "persona": "security",
+      "orgType": "healthcare",
+      "primaryCloud": "aws",
+      "domain": "regulation",
+      "trap": "A business associate agreement covers the compute service but not the managed analytics service that also sees patient data.",
+      "providerMechanic": "Coverage is per service, and a managed analytics or logging service can process the same records under different terms."
+    },
+    {
+      "slug": "sec-sbom-provenance",
+      "batch": 4,
+      "persona": "security",
+      "orgType": "manufacturer",
+      "primaryCloud": "multi",
+      "domain": "supply chain",
+      "trap": "A software bill of materials is produced as a document with no gate on build provenance.",
+      "providerMechanic": "An SBOM lists components but proves nothing about who built the artefact; provenance attestation is a separate control at the build step."
+    },
+    {
+      "slug": "str-oss-maintainer-risk",
+      "batch": 4,
+      "persona": "strategy",
+      "orgType": "scale-up",
+      "primaryCloud": "hybrid",
+      "domain": "supply chain",
+      "trap": "Dependency risk is ranked by vulnerability count rather than maintainer concentration and release health.",
+      "providerMechanic": "A component with no current CVE can still be a single-maintainer project with no release in two years."
+    },
+    {
+      "slug": "sec-cicd-credential-compromise",
+      "batch": 4,
+      "persona": "security",
+      "orgType": "manufacturer",
+      "primaryCloud": "azure",
+      "domain": "supply chain",
+      "trap": "Long-lived deploy credentials in CI make one pipeline compromise an estate-wide event.",
+      "providerMechanic": "A deployment principal with broad subscription rights turns a runner compromise into control of every environment it deploys to."
+    },
+    {
+      "slug": "sec-forensics-log-expiry",
+      "batch": 4,
+      "persona": "security",
+      "orgType": "public-sector",
+      "primaryCloud": "gcp",
+      "domain": "security operations",
+      "trap": "Log retention is set for cost, so the investigation window is shorter than the time an intrusion takes to notice.",
+      "providerMechanic": "Audit log retention is a per-bucket setting; the default window is often shorter than the detection and escalation path."
+    },
+    {
+      "slug": "str-ransomware-cleanroom",
+      "batch": 4,
+      "persona": "strategy",
+      "orgType": "healthcare",
+      "primaryCloud": "alibaba",
+      "domain": "resilience",
+      "trap": "A clean room exists but its recovery credentials come from the directory the attacker already controls.",
+      "providerMechanic": "An isolated recovery environment that authenticates against the production directory is not isolated at the moment it matters."
+    },
+    {
+      "slug": "plt-privileged-access-small-team",
+      "batch": 4,
+      "persona": "platform",
+      "orgType": "scale-up",
+      "primaryCloud": "aws",
+      "domain": "security operations",
+      "trap": "Break-glass accounts are shared across the on-call rota, so privileged actions have no individual owner.",
+      "providerMechanic": "A shared emergency role logs a session but not a person, which defeats both attribution and the review that follows."
+    },
+    {
+      "slug": "str-ea-renewal-leverage",
+      "batch": 5,
+      "persona": "strategy",
+      "orgType": "regulated-bank",
+      "primaryCloud": "aws",
+      "domain": "commercial",
+      "trap": "An enterprise agreement is renewed on committed spend without modelling what the estate will actually consume.",
+      "providerMechanic": "Commitment is a floor, not a discount: unused commitment is paid whether or not the workload arrives."
+    },
+    {
+      "slug": "sec-ma-day-one-identity",
+      "batch": 5,
+      "persona": "security",
+      "orgType": "scale-up",
+      "primaryCloud": "azure",
+      "domain": "m-and-a",
+      "trap": "Day-one identity integration syncs directories without deciding whose joiner-mover-leaver process wins.",
+      "providerMechanic": "A directory sync makes accounts exist in both forests; it does not decide which system terminates access when someone leaves."
+    },
+    {
+      "slug": "str-repatriation-steady-workload",
+      "batch": 5,
+      "persona": "strategy",
+      "orgType": "manufacturer",
+      "primaryCloud": "alibaba",
+      "domain": "commercial",
+      "trap": "Repatriation is justified by comparing a cloud bill that includes operations with hardware capex that excludes them.",
+      "providerMechanic": "The on-premises comparison must carry the platform engineering, refresh cycle and resilience cost the cloud bill already contains."
+    },
+    {
+      "slug": "str-gpu-reservation-unproven",
+      "batch": 5,
+      "persona": "strategy",
+      "orgType": "scale-up",
+      "primaryCloud": "gcp",
+      "domain": "commercial",
+      "trap": "GPU capacity is reserved to secure supply before anyone has measured demand for the product that needs it.",
+      "providerMechanic": "Reserved accelerator capacity is billed on the reservation, not on utilisation, and cannot be re-sold when the product slips."
+    },
+    {
+      "slug": "str-carbon-region-choice",
+      "batch": 5,
+      "persona": "strategy",
+      "orgType": "public-sector",
+      "primaryCloud": "gcp",
+      "domain": "sustainability",
+      "trap": "A region is chosen for its carbon factor while residency and latency requirements silently override it.",
+      "providerMechanic": "Region carbon intensity and region availability of a service are independent; the lowest-carbon region may not host the service at all."
+    },
+    {
+      "slug": "str-oss-licence-change",
+      "batch": 5,
+      "persona": "strategy",
+      "orgType": "manufacturer",
+      "primaryCloud": "hybrid",
+      "domain": "supply chain",
+      "trap": "A relicensing event is handled as a legal review rather than as an architecture fork.",
+      "providerMechanic": "A dependency moving to a restrictive licence is a build-time fork decision, not a contract clause to negotiate after the next release."
+    },
+    {
+      "slug": "str-app-portfolio-retirement",
+      "batch": 5,
+      "persona": "strategy",
+      "orgType": "retail",
+      "primaryCloud": "azure",
+      "domain": "portfolio",
+      "trap": "Applications are retired by cost ranking, and the cheapest one turns out to be an authentication dependency for the rest.",
+      "providerMechanic": "Retirement requires a dependency read across identity, DNS and data flows, not a spend report."
+    },
+    {
+      "slug": "str-soc-outsourcing",
+      "batch": 5,
+      "persona": "strategy",
+      "orgType": "regulated-bank",
+      "primaryCloud": "multi",
+      "domain": "security operations",
+      "trap": "A security operations centre is outsourced without retaining the detection engineering that makes the service effective.",
+      "providerMechanic": "A managed SOC runs the rules it is given; if the client keeps no detection engineering, the rule set ages against a changing estate."
+    },
+    {
+      "slug": "sec-regulated-market-entry",
+      "batch": 5,
+      "persona": "security",
+      "orgType": "healthcare",
+      "primaryCloud": "alibaba",
+      "domain": "regulation",
+      "trap": "A new market launch treats data residency as a region choice when the regulator wants local control and evidence of approval.",
+      "providerMechanic": "Storing data in-country satisfies residency; the approval, local entity and audit evidence are separate obligations."
+    },
+    {
+      "slug": "plt-tech-debt-budget",
+      "batch": 5,
+      "persona": "platform",
+      "orgType": "public-sector",
+      "primaryCloud": "aws",
+      "domain": "portfolio",
+      "trap": "A technical-debt budget is approved as a percentage of run cost with nobody owning the register of what it buys.",
+      "providerMechanic": "Debt spending without a register becomes invisible maintenance that cannot be evidenced when the budget is reviewed."
+    }
+  ],
+  "openQuestions": [
+    {
+      "id": "q-alibaba-primary",
+      "question": "Can alibaba be a primary cloud?",
+      "resolved": "Resolved on main (PR #11): CLOUDS includes alibaba, so the four Alibaba-anchored cases are restored to primary alibaba."
+    },
+    {
+      "id": "q-orgtype-cap",
+      "question": "Is the orgType cap per batch or across all fifty?",
+      "resolved": "Resolved: the cap is per batch of ten (2+2+2+2+1+1)."
+    },
+    {
+      "id": "q-boardroom-shape",
+      "question": "Which boardroom contract does the validator accept?",
+      "resolved": "Resolved on main: modelAnswer, assumptions, injects with breaksAssumptions/hurtsOptions/atMonth/escapeHatches, dissent with option/winsWhen/flipFact, hiddenEvidence {ask,fact}, quant {question,formula,givens with basis}, dialects with mechanics {statement,source,verifiedAt}."
+    }
+  ]
+}
