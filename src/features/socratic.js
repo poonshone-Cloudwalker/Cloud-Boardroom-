@@ -144,11 +144,6 @@ registerFeature({
   defaults: () => ({ sessions: [] }),
   views: { socratic: viewSocratic, socraticSession: viewSocraticSession },
   nav: [{ view: 'socratic', group: 'Govern', label: 'Socratic panel', order: 2, also: ['socraticSession'] }],
-  onBoot() {
-    // Flush pending saves on tab close so the user's last response is not lost
-    // to the 120ms debounce.  Registered once at boot; settle() is async-safe.
-    window.addEventListener('pagehide', () => { try { settle(); } catch (e) { /* best effort */ } });
-  },
   mergeImport(cur, inc) {
     const curSessions = (cur && cur.sessions) || [];
     const incSessions = (inc && inc.sessions) || [];

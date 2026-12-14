@@ -7,8 +7,11 @@ async function boot() {
   document.documentElement.dataset.theme = S.device.theme;
 
   const stored = await idbGet('ws');
-  try { S.ws = stored ? migrateWs(stored) : defaultWs(); }
-  catch (e) { S.ws = defaultWs(); flash('Stored workspace could not be read (' + e.message + '). Started fresh; your daily backups are still available in Settings & data.', 'error'); }
+  // Work this app cannot read is never overwritten: saving stays off until the user decides what to do.
+  try { S.ws = stored ? migrateWs(stored) : defaultWs(); if (stored) markSynced(S.ws); }
+  catch (e) { S.ws = defaultWs(); S.locked = { reason: e.message, stored }; }
+
+  await absorbUnsaved();
 
   loadCorePack();
   loadBundledPacks();
@@ -17,10 +20,14 @@ async function boot() {
   const backups = (await idbGet('backups')) || [];
   S.backupsList = backups.map((b) => ({ day: b.day, at: b.at, decisions: (b.ws.decisions && b.ws.decisions.items || []).length }));
 
+  S.safetyList = safetySummary((await idbGet('safety')) || []);
+
   for (const f of FEATURES) if (f.onBoot) await f.onBoot();
   wireEvents();
   onRoute();
   S.booted = true;
+  showSaveBanner();
+  watchOtherTabs();
   if (stored) await flushSave(); // take today's backup on first open of the day
   document.getElementById('app').dataset.ready = 'true';
 }

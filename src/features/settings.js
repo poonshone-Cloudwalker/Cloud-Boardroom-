@@ -3,13 +3,34 @@ function workspaceExport() {
   return { format: 'cloud-boardroom-workspace', schema: APP.schema, appVersion: APP.version, exportedAt: new Date().toISOString(), ws: clone(S.ws) };
 }
 
-/* Merge an imported workspace into the current one. Features may provide mergeImport(current, incoming). */
+/* Merge an imported workspace into the current one. Features may provide mergeImport(current, incoming, tally);
+ * otherwise mergeImported() applies. Everything is checked before anything changes.
+ * Returns { kept }: records that differ on both sides where this device's copy stayed. */
 function importWorkspace(obj) {
-  const incoming = migrateWs(obj && obj.format === 'cloud-boardroom-workspace' ? obj.ws : obj);
-  for (const f of FEATURES) {
-    if (!f.wsKey || incoming[f.wsKey] == null) continue;
-    S.ws[f.wsKey] = f.mergeImport ? f.mergeImport(S.ws[f.wsKey], incoming[f.wsKey]) : incoming[f.wsKey];
+  const src = obj && obj.format === 'cloud-boardroom-workspace' ? obj.ws : obj;
+  if (!isPlain(src) || !Object.keys(src).some((k) => WS_KEYS[k])) throw new Error('This is not a CLOUD BOARDROOM workspace file');
+  const incoming = migrateWs(src);
+  const damaged = (what) => new Error('The file is damaged (' + what + '). Nothing was imported');
+  for (const k of Object.keys(WS_KEYS)) {
+    if (!isPlain(incoming[k])) throw damaged(k);
+    const want = WS_KEYS[k]();
+    for (const f of Object.keys(want)) {
+      const v = incoming[k][f];
+      if (v == null) incoming[k][f] = want[f];
+      else if (Array.isArray(v) !== Array.isArray(want[f]) || typeof v !== typeof want[f]) throw damaged(k + '.' + f);
+    }
   }
+  const tally = { kept: 0 }, next = {};
+  for (const f of FEATURES) if (f.wsKey) next[f.wsKey] = (f.mergeImport || mergeImported)(S.ws[f.wsKey], incoming[f.wsKey], tally);
+  Object.assign(S.ws, next);
+  return tally;
+}
+/* Import as the user sees it: keep a safety copy, merge, save, and say what happened. */
+async function importAndSave(obj, label) {
+  await addSafetyCopy('Before importing a workspace', S.ws);
+  const { kept } = importWorkspace(obj);
+  const ok = await flushSave();
+  flash(label + (kept ? ' ' + plural(kept, 'item') + ' differed on both sides, so this device\'s version was kept.' : '') + (ok ? '' : ' It is not saved yet.'), ok ? 'info' : 'error');
 }
 FEATURES.find((f) => f.id === 'decisions').mergeImport = (cur, inc) => {
   const byId = new Map(cur.items.map((d) => [d.id, d]));
@@ -32,12 +53,18 @@ function encryptedBackupHtml() {
     '<div class="row"><button type="button" data-action="vaultSeal">Download encrypted backup</button><span class="small muted">To restore, use Import workspace and pick the backup file.</span></div>';
 }
 
+/* Restoring replaces the whole workspace, so it asks once. */
+function restoreButtons(action, ref) {
+  if (S.ui.confirmRestore !== ref) return '<button type="button" data-action="askRestore" data-ref="' + esc(ref) + '">Restore</button>';
+  return '<span class="small">Replace everything you have now? A safety copy is kept.</span> <button type="button" class="primary" data-action="' + action + '" data-ref="' + esc(ref) + '">Yes, restore</button> <button type="button" data-action="cancelRestore">Cancel</button>';
+}
+
 function viewSettings() {
   const core = S.packStatus.core || {};
   const bundled = S.bundledPacks || [];
   const pv = S.ui.packPreview;
   const ai = S.device.ai;
-  const backups = S.backupsList || [];
+  const backups = S.backupsList || [], safety = S.safetyList || [];
   const diffList = (arr, cls) => arr.length ? '<ul class="' + cls + '">' + arr.slice(0, 60).map((x) => '<li>' + esc(x.collection + ': ' + x.title) + (x.reason ? ' <span class="muted small">(' + esc(x.reason) + ')</span>' : '') + '</li>').join('') + (arr.length > 60 ? '<li>…and ' + (arr.length - 60) + ' more</li>' : '') + '</ul>' : '<p class="muted small">None.</p>';
   return pageHead('Settings & data', 'Everything stays on this device. No account, no server, no telemetry.') +
     '<section class="card"><h2>Appearance</h2><div class="row">' + ['light', 'dark'].map((t) => '<label class="inline"><input type="radio" name="theme" data-input="setTheme" value="' + t + '"' + (S.device.theme === t ? ' checked' : '') + '> ' + (t === 'light' ? 'Light' : 'Dark') + '</label>').join('') + '</div>' +
@@ -46,7 +73,8 @@ function viewSettings() {
     '<section class="card"><h2>Workspace</h2><p class="small muted">Your decisions, outcomes, attempts and settings for redaction. The AI key is never included.</p>' +
       '<div class="row"><button type="button" data-action="exportWs">Export workspace</button><label class="btn" for="ws-file">Import workspace…</label><input type="file" id="ws-file" accept="application/json,.json" data-input="wsFile" class="sr-only"></div>' +
       encryptedBackupHtml() +
-      '<h3>Daily backups (last ' + MAX_BACKUPS + ')</h3><p class="small muted">These live in this browser. Clearing site data removes them, so keep an encrypted backup somewhere else too.</p>' + (backups.length ? '<ul data-testid="backups">' + backups.slice().reverse().map((b) => '<li>' + esc(b.day) + ' · ' + plural(b.decisions, 'decision') + ' <button type="button" data-action="restoreBackup" data-day="' + esc(b.day) + '">Restore</button></li>').join('') + '</ul>' : '<p class="muted small">No backups yet. One is kept per day, automatically.</p>') + '</section>' +
+      '<h3>Daily backups (last ' + MAX_BACKUPS + ')</h3><p class="small muted">These live in this browser. Clearing site data removes them, so keep an encrypted backup somewhere else too.</p>' + (backups.length ? '<ul data-testid="backups">' + backups.slice().reverse().map((b) => '<li>' + esc(b.day) + ' · ' + plural(b.decisions, 'decision') + ' ' + restoreButtons('restoreBackup', b.day) + '</li>').join('') + '</ul>' : '<p class="muted small">No backups yet. One is kept per day, automatically.</p>') +
+      (safety.length ? '<h3>Safety copies</h3><p class="small muted">Taken automatically just before a restore or an import, so you can go back.</p><ul data-testid="safety">' + safety.slice().reverse().map((c) => '<li>' + esc(new Date(c.at).toLocaleString() + ' · ' + c.reason) + ' ' + (c.raw ? '<button type="button" data-action="downloadSafety" data-ref="' + esc(c.id) + '">Download</button>' : esc('· ' + plural(c.decisions, 'decision')) + ' ' + restoreButtons('restoreSafety', c.id)) + '</li>').join('') + '</ul>' : '') + '</section>' +
 
     '<section class="card"><h2>Content updates</h2>' +
       '<p class="small" data-testid="core-pack">Core pack ' + esc(core.packVersion || '?') + ': ' + (core.ok ? pill('checksum verified', 'ok') : pill('not verified', 'danger')) + ' <span class="mono small">' + esc(String(core.checksum || '').slice(0, 16)) + '…</span></p>' +
@@ -76,7 +104,7 @@ function viewSettings() {
       '<label class="inline"><input type="checkbox" id="ai-preview" data-input="aiField" data-field="previewBeforeSend"' + (ai.previewBeforeSend !== false ? ' checked' : '') + '> Show me exactly what will be sent, and wait for my approval, before every AI request (recommended)</label>' +
       '<div class="row" style="margin-top:.5rem">' + (aiConfigured() ? pill('AI on', 'ai') : pill('AI off')) + '<button type="button" data-action="clearAiKey">Remove key from this device</button></div></section>' +
 
-    '<section class="card"><h2>Reset</h2>' + (S.ui.confirmReset ? '<p>This deletes every decision, outcome, backup and imported pack on this device. Export first if you want to keep anything.</p><div class="row"><button type="button" class="danger" data-action="resetAll">Delete everything on this device</button><button type="button" data-action="cancelReset">Cancel</button></div>' : '<button type="button" class="danger" data-action="askReset">Reset all data…</button>') + '</section>' +
+    '<section class="card"><h2>Reset</h2>' + (S.ui.confirmReset ? '<p>This deletes every decision, outcome, backup, safety copy and imported pack on this device, and your AI key. Export first if you want to keep anything.</p><div class="row"><button type="button" class="danger" data-action="resetAll">Delete everything on this device</button><button type="button" data-action="cancelReset">Cancel</button></div>' : '<button type="button" class="danger" data-action="askReset">Reset all data…</button>') + '</section>' +
     '<p class="small muted">CLOUD BOARDROOM ' + esc(APP.version) + ' · workspace schema ' + APP.schema + ' · cases are synthetic or generated practice and marked draft.</p>';
 }
 
@@ -103,7 +131,7 @@ registerFeature({
       readFileText(f).then((t) => {
         const obj = JSON.parse(t);
         if (obj && obj.format === VAULT_FORMAT) { S.ui.vaultPending = obj; flash('Encrypted backup selected. Enter its passphrase below.'); render(); const el = document.getElementById('vault-open-pass'); if (el) el.focus(); return; }
-        importWorkspace(obj); save(); flash('Workspace imported and merged.'); render();
+        return importAndSave(obj, 'Workspace imported and merged.').then(() => render());
       }).catch((e) => { flash('Import failed: ' + e.message, 'error'); render(); });
       return false;
     },
@@ -126,12 +154,23 @@ registerFeature({
     async vaultOpen() {
       const env = S.ui.vaultPending; const el = document.getElementById('vault-open-pass');
       if (!env) return;
-      try { const obj = await openJson(env, el ? el.value : ''); importWorkspace(obj); save(); S.ui.vaultPending = null; flash('Encrypted backup decrypted and merged.'); }
+      try { const obj = await openJson(env, el ? el.value : ''); await importAndSave(obj, 'Encrypted backup decrypted and merged.'); S.ui.vaultPending = null; }
       catch (e) { flash(e.message, 'error'); }
       render();
     },
     vaultCancel() { S.ui.vaultPending = null; render(); },
-    async restoreBackup(ds) { await restoreBackup(ds.day); flash('Restored the backup from ' + ds.day + '.'); render(); },
+    askRestore(ds) { S.ui.confirmRestore = ds.ref; render(); },
+    cancelRestore() { S.ui.confirmRestore = null; render(); },
+    async restoreBackup(ds) { S.ui.confirmRestore = null; await restoreBackup(ds.ref); flash('Restored the backup from ' + ds.ref + '. What you had before is under Safety copies.'); render(); },
+    async restoreSafety(ds) { S.ui.confirmRestore = null; const c = await getSafetyCopy(ds.ref); await replaceWs(c.ws, 'Before restoring a safety copy'); flash('Safety copy restored. What you had before is under Safety copies.'); render(); },
+    async downloadSafety(ds) { const c = await getSafetyCopy(ds.ref); downloadFile('cloud-boardroom-unreadable-' + todayISO() + '.json', JSON.stringify(c.ws, null, 2)); },
+    downloadUnreadable() { downloadFile('cloud-boardroom-unreadable-' + todayISO() + '.json', JSON.stringify(S.locked.stored, null, 2)); },
+    async startFresh() {
+      await addSafetyCopy('Saved work this app could not read', S.locked.stored, true);
+      await idbSet('ws', S.ws); markSynced(S.ws); S.locked = null; showSaveBanner(); await flushSave();
+      flash('Started fresh. The original is kept in Settings & data, under Safety copies.'); render();
+    },
+    async retrySave() { if (await flushSave()) { flash('Saved.'); render(); } },
     async mergePack() {
       const pv = S.ui.packPreview; if (!pv || !pv.validation.ok) return;
       S.packs = S.packs.filter((p) => p.packId !== pv.env.packId).concat([pv.env]);
@@ -145,9 +184,15 @@ registerFeature({
     askReset() { S.ui.confirmReset = true; render(); },
     cancelReset() { S.ui.confirmReset = false; render(); },
     async resetAll() {
+      clearTimeout(_saveTimer); await _savePromise; // a save still running must not put old data back
       S.ws = defaultWs(); S.packs = []; S.ui = {};
-      await idbSet('backups', []); await savePacks(); await flushSave(); await idbSet('backups', []); S.backupsList = [];
-      rebuildLibrary(); flash('All data on this device was deleted.'); go('command');
+      S.device.ai = defaultAi(); delete S.device.lastEncryptedBackup;
+      await idbSet('device', S.device); await savePacks(); await idbSet('safety', []); S.safetyList = [];
+      await idbDelete(await idbUnsavedKeys()); _changes = _stored = 0;
+      S.ws.updatedAt = new Date().toISOString(); await idbSet('ws', S.ws); markSynced(S.ws);
+      await idbSet('backups', []); S.backupsList = []; S.locked = null; setSaveError(null); showSaveBanner();
+      if (_channel) _channel.postMessage('reset');
+      rebuildLibrary(); flash('All data on this device was deleted, including your AI key.'); render();
     },
   },
 });

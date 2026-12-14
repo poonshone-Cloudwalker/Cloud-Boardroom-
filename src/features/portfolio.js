@@ -61,6 +61,9 @@ registerFeature({
   id: 'portfolio',
   wsKey: 'portfolio',
   defaults: () => ({ items: [] }),
+  mergeImport(cur, inc, tally) { // the same piece added on two devices has two ids: match on what it points to
+    return mergeImported(cur, { items: inc.items.filter((y) => !cur.items.some((x) => x.kind === y.kind && x.ref === y.ref)) }, tally);
+  },
   views: { portfolio: viewPortfolio },
   nav: [{ view: 'portfolio', group: 'Prove', label: 'Portfolio', order: 3 }],
   inputs: {

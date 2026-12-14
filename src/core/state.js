@@ -1,6 +1,7 @@
 /* The one state object. User work lives in S.ws (exported, backed up).
  * Content library (core pack + imported packs) lives in S.lib (rebuilt on boot).
  * Device-only settings (theme, AI key) live in S.device and are never exported. */
+function defaultAi() { return { provider: 'anthropic', baseUrl: '', model: '', key: '', previewBeforeSend: true }; }
 const S = {
   route: 'command',
   params: {},
@@ -8,10 +9,12 @@ const S = {
   lib: { decisions: [], architectures: [], guardrails: [], objections: [], artifacts: [], controlMappings: [] },
   packs: [],            // imported pack envelopes (raw), persisted separately
   packStatus: { core: null },
-  device: { theme: 'light', ai: { provider: 'anthropic', baseUrl: '', model: '', key: '', previewBeforeSend: true } },
+  device: { theme: 'light', ai: defaultAi() },
   ui: {},
   flash: null,
   storage: 'pending',
+  locked: null,         // { reason, stored } when saved work could not be read; nothing is written while set
+  saveError: null,      // why the last save failed, until one succeeds
 };
 
 const WS_KEYS = {};   // feature wsKey -> defaults factory
