@@ -7,7 +7,7 @@
   "minAppSchema": 3,
   "checksum": {
     "alg": "SHA-256",
-    "value": "4f7ae3c7de6dd88a6f111bef08b1b3644cfa1b545061dc5a4769ee54d7c92c86"
+    "value": "242ea832891959dc53a97d530b018bc0f30313a247700fe5bfd72f1a3e7a2995"
   },
   "content": {
     "decisions": [
@@ -38,7 +38,7 @@
               "ownership": 5,
               "continuity": 5,
               "cost": 2,
-              "reversibility": 4
+              "reversibility": 3
             }
           },
           {
@@ -462,10 +462,10 @@
             "reversibilityClass": "staged",
             "exitCost": "Moderate. The contract term is a year and triage knowledge leaves with it.",
             "scores": {
-              "coverage": 3,
+              "coverage": 4,
               "cost": 3,
-              "honesty": 3,
-              "speed": 3
+              "honesty": 4,
+              "speed": 4
             }
           },
           {
@@ -770,7 +770,7 @@
               "mechanics": [
                 {
                   "statement": "Azure Monitor alerts invoke action groups, so the paged recipient is decided by rule configuration rather than by the rota document.",
-                  "source": "https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/overview",
+                  "source": "https://learn.microsoft.com/en-us/azure/azure-monitor/alerts/action-groups",
                   "verifiedAt": null
                 }
               ]
@@ -786,7 +786,7 @@
               "mechanics": [
                 {
                   "statement": "Cloud Monitoring alerting policies send to notification channels, and a policy can be enabled in one project while the channel belongs to another team.",
-                  "source": "https://cloud.google.com/monitoring/docs/monitoring-overview",
+                  "source": "https://docs.cloud.google.com/monitoring/alerts",
                   "verifiedAt": null
                 }
               ]
@@ -833,7 +833,7 @@
             "reversibilityClass": "two-way",
             "exitCost": "Moderate. Chargeback can be reversed, but the incentive to bypass it is immediate.",
             "scores": {
-              "ownership": 3,
+              "ownership": 4,
               "adoption": 2,
               "cost": 4,
               "sustainability": 2
@@ -848,8 +848,8 @@
             "exitCost": "Moderate. A subscription can be repriced, but the roadmap commitment is public.",
             "scores": {
               "ownership": 5,
-              "adoption": 4,
-              "cost": 3,
+              "adoption": 2,
+              "cost": 2,
               "sustainability": 5
             }
           },
@@ -1160,7 +1160,7 @@
               "mechanics": [
                 {
                   "statement": "Organisation policy constraints are inherited from the organisation and folder level, so a guardrail can bind every project without a platform team in the path.",
-                  "source": "https://cloud.google.com/resource-manager/docs/creating-managing-organization",
+                  "source": "https://docs.cloud.google.com/organization-policy/overview",
                   "verifiedAt": null
                 }
               ]
@@ -1254,7 +1254,7 @@
               "control": 4,
               "throughput": 5,
               "risk": 4,
-              "cost": 3
+              "cost": 2
             }
           }
         ],
@@ -1571,13 +1571,6 @@
               "services": [
                 "Resource Directory",
                 "Resource Access Management"
-              ],
-              "mechanics": [
-                {
-                  "statement": "Alibaba Cloud organises accounts in a resource directory and applies controls per account, so coverage depends on the enrolment rather than on the folder.",
-                  "source": "https://www.alibabacloud.com/help/en/ram/product-overview/what-is-ram",
-                  "verifiedAt": null
-                }
               ]
             }
           }
@@ -1605,7 +1598,7 @@
             "exitCost": "Low. A reporting line can be redrawn at the next operating-model review.",
             "scores": {
               "authority": 5,
-              "speed": 4,
+              "speed": 3,
               "coverage": 4,
               "evidence": 5
             }
@@ -1622,8 +1615,8 @@
             "scores": {
               "authority": 5,
               "speed": 1,
-              "coverage": 3,
-              "evidence": 4
+              "coverage": 4,
+              "evidence": 5
             }
           },
           {
@@ -1948,7 +1941,7 @@
               "mechanics": [
                 {
                   "statement": "A permissions boundary sets the maximum permissions an identity can have, so a squad cannot widen its own access beyond what the boundary allows.",
-                  "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html",
+                  "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html",
                   "verifiedAt": null
                 }
               ]
@@ -2011,7 +2004,7 @@
             "scores": {
               "ownership": 5,
               "reliability": 4,
-              "cost": 4,
+              "cost": 2,
               "speed": 3
             }
           },
@@ -2325,7 +2318,7 @@
               "mechanics": [
                 {
                   "statement": "GKE release channels and maintenance windows decide when clusters are upgraded, so upgrade planning is a customer responsibility rather than a managed one.",
-                  "source": "https://cloud.google.com/monitoring/docs/monitoring-overview",
+                  "source": "https://docs.cloud.google.com/kubernetes-engine/docs/concepts/release-channels",
                   "verifiedAt": null
                 }
               ]
@@ -2337,13 +2330,6 @@
               "services": [
                 "Container Service for Kubernetes",
                 "Cloud Monitor"
-              ],
-              "mechanics": [
-                {
-                  "statement": "Alibaba Cloud documents ACK cluster upgrades as a customer-scheduled operation with a maintenance window the operator sets.",
-                  "source": "https://www.alibabacloud.com/help/en/vpc/what-is-vpc",
-                  "verifiedAt": null
-                }
               ]
             }
           }
@@ -2404,7 +2390,7 @@
             "scores": {
               "retention": 5,
               "reliability": 5,
-              "cost": 3,
+              "cost": 1,
               "visibility": 5
             }
           },
@@ -2418,9 +2404,9 @@
             "reversibilityClass": "staged",
             "exitCost": "High. The term is multi-year and the clinical context leaves with it.",
             "scores": {
-              "retention": 3,
-              "reliability": 3,
-              "cost": 2,
+              "retention": 4,
+              "reliability": 4,
+              "cost": 4,
               "visibility": 2
             }
           }
@@ -2728,7 +2714,7 @@
               "mechanics": [
                 {
                   "statement": "AWS Elastic Disaster Recovery replicates servers to a staging area and requires a drill to validate the launch path before an incident.",
-                  "source": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html",
+                  "source": "https://docs.aws.amazon.com/drs/latest/userguide/what-is-drs.html",
                   "verifiedAt": null
                 }
               ]
@@ -2807,7 +2793,7 @@
             "scores": {
               "evidence": 2,
               "coverage": 3,
-              "cost": 4,
+              "cost": 5,
               "durability": 3
             }
           },
@@ -2821,7 +2807,7 @@
             "scores": {
               "evidence": 5,
               "coverage": 3,
-              "cost": 3,
+              "cost": 1,
               "durability": 5
             }
           }
@@ -3115,7 +3101,7 @@
               "mechanics": [
                 {
                   "statement": "Systems Manager automation documents execute recovery steps as code, so the procedure can be run and recorded rather than described in prose.",
-                  "source": "https://docs.aws.amazon.com/systems-manager/latest/userguide/what-is-systems-manager.html",
+                  "source": "https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-automation.html",
                   "verifiedAt": null
                 }
               ]
@@ -3131,7 +3117,7 @@
               "mechanics": [
                 {
                   "statement": "Cloud Monitoring uptime checks and alerting policies record whether a service responds, which is evidence about the service rather than about the runbook.",
-                  "source": "https://cloud.google.com/monitoring/docs/monitoring-overview",
+                  "source": "https://docs.cloud.google.com/monitoring/uptime-checks",
                   "verifiedAt": null
                 }
               ]
@@ -3497,7 +3483,7 @@
               "mechanics": [
                 {
                   "statement": "Identity Center permission sets and trust relationships are configuration objects that can be exported and reviewed, which makes an undocumented dependency findable.",
-                  "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_introduction.html",
+                  "source": "https://docs.aws.amazon.com/singlesignon/latest/userguide/permissionsetsconcept.html",
                   "verifiedAt": null
                 }
               ]
@@ -3509,13 +3495,6 @@
               "services": [
                 "Microsoft Entra ID",
                 "Azure RBAC"
-              ],
-              "mechanics": [
-                {
-                  "statement": "Role assignments scoped to the tenant can be held by external accounts, so an access transfer has to name the principal rather than the application.",
-                  "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/overview",
-                  "verifiedAt": null
-                }
               ]
             }
           }
@@ -3559,7 +3538,7 @@
               "throughput": 5,
               "evidence": 5,
               "risk": 4,
-              "cost": 3
+              "cost": 1
             }
           },
           {
@@ -3573,8 +3552,8 @@
             "exitCost": "Low to reverse, high to recover the approval evidence.",
             "scores": {
               "throughput": 5,
-              "evidence": 1,
-              "risk": 1,
+              "evidence": 2,
+              "risk": 2,
               "cost": 5
             }
           },
@@ -3892,7 +3871,7 @@
               "mechanics": [
                 {
                   "statement": "Cloud Deploy release promotion requires an explicit approval for a target, which records the approver against the release.",
-                  "source": "https://cloud.google.com/iam/docs/overview",
+                  "source": "https://docs.cloud.google.com/deploy/docs/promote-release",
                   "verifiedAt": null
                 }
               ]
@@ -3923,8 +3902,8 @@
             "reversibilityClass": "two-way",
             "exitCost": "Low. Tools can be restored one at a time once they are owned.",
             "scores": {
-              "accountability": 4,
-              "safety": 4,
+              "accountability": 5,
+              "safety": 5,
               "speed": 2,
               "operability": 3
             }
@@ -4263,7 +4242,7 @@
               "mechanics": [
                 {
                   "statement": "Each Google Cloud service account carries its own role bindings, so a tool's authority can be narrowed to the single permission it needs.",
-                  "source": "https://cloud.google.com/iam/docs/overview",
+                  "source": "https://docs.cloud.google.com/iam/docs/service-account-overview",
                   "verifiedAt": null
                 }
               ]
@@ -4309,7 +4288,7 @@
             "exitCost": "Low. Tagging can be extended or changed at any release.",
             "scores": {
               "visibility": 5,
-              "savings": 3,
+              "savings": 1,
               "fairness": 5,
               "effort": 3
             }
@@ -4341,7 +4320,7 @@
             "exitCost": "Moderate. Quality regressions appear gradually and the switch can be reversed per route.",
             "scores": {
               "visibility": 1,
-              "savings": 5,
+              "savings": 4,
               "fairness": 3,
               "effort": 3
             }
@@ -4681,7 +4660,7 @@
             "exitCost": "Low. Filters can be tuned at any time.",
             "scores": {
               "isolation": 2,
-              "throughput": 5,
+              "throughput": 4,
               "detectability": 2,
               "effort": 5
             }
@@ -4712,7 +4691,7 @@
             "reversibilityClass": "two-way",
             "exitCost": "Low. Tools can return once the plane is separated.",
             "scores": {
-              "isolation": 4,
+              "isolation": 5,
               "throughput": 2,
               "detectability": 3,
               "effort": 4
@@ -5039,13 +5018,6 @@
               "services": [
                 "Model Studio",
                 "Resource Access Management"
-              ],
-              "mechanics": [
-                {
-                  "statement": "Model Studio applications run with a RAM identity, so the tool's authority is a role binding that can be narrowed independently of the prompt.",
-                  "source": "https://www.alibabacloud.com/help/en/ram/product-overview/what-is-ram",
-                  "verifiedAt": null
-                }
               ]
             }
           }
@@ -5088,24 +5060,24 @@
             "reversibilityClass": "staged",
             "exitCost": "Moderate. The set needs curation, and a stale set gives false confidence.",
             "scores": {
-              "quality": 5,
+              "quality": 4,
               "detectability": 5,
-              "safety": 5,
+              "safety": 4,
               "effort": 2
             }
           },
           {
             "id": "opt-more-demos",
-            "name": "More clinician demos before release",
-            "summary": "Widen the demo to six clinicians and record their sign-off before each prompt change.",
+            "name": "Standing clinician review panel",
+            "summary": "Run a standing panel of six clinicians on a fixed sample of real consultations every week and before each prompt change, and record their sign-off; no automated gate.",
             "violates": [],
             "reversibilityClass": "two-way",
             "exitCost": "Low. Demos can stop, and the coverage is still anecdotal.",
             "scores": {
-              "quality": 3,
-              "detectability": 2,
-              "safety": 3,
-              "effort": 4
+              "quality": 5,
+              "detectability": 3,
+              "safety": 4,
+              "effort": 1
             }
           },
           {
@@ -5419,13 +5391,6 @@
               "services": [
                 "Amazon Bedrock",
                 "AWS CloudWatch"
-              ],
-              "mechanics": [
-                {
-                  "statement": "Bedrock model access is granted per model and per region, so the set of versions a service can reach is a configuration choice.",
-                  "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-bedrock.html",
-                  "verifiedAt": null
-                }
               ]
             }
           }
@@ -5500,7 +5465,7 @@
             "scores": {
               "leastPrivilege": 5,
               "coverage": 1,
-              "effort": 4,
+              "effort": 3,
               "audit": 5
             }
           }
@@ -5786,7 +5751,7 @@
               "mechanics": [
                 {
                   "statement": "Lake Formation grants table and column permissions per principal, so a principal without a grant cannot read the table even if the underlying bucket policy allows it.",
-                  "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html",
+                  "source": "https://docs.aws.amazon.com/lake-formation/latest/dg/what-is-lake-formation.html",
                   "verifiedAt": null
                 }
               ]
@@ -5832,8 +5797,8 @@
             "exitCost": "Moderate. Instrumentation has to be maintained as tools are added.",
             "scores": {
               "reconstructability": 5,
-              "effort": 3,
-              "cost": 3,
+              "effort": 1,
+              "cost": 2,
               "audit": 5
             }
           },
@@ -6169,13 +6134,6 @@
                 "Application Insights",
                 "Azure Monitor",
                 "Azure Log Analytics"
-              ],
-              "mechanics": [
-                {
-                  "statement": "Application Insights correlates telemetry by operation id, so spans that do not carry the same id appear as unrelated requests.",
-                  "source": "https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/overview",
-                  "verifiedAt": null
-                }
               ]
             },
             "gcp": {
@@ -6188,8 +6146,8 @@
               ],
               "mechanics": [
                 {
-                  "statement": "Cloud Monitoring records latency per service, so a run appears as unrelated spans unless the services share a trace identifier.",
-                  "source": "https://cloud.google.com/monitoring/docs/monitoring-overview",
+                  "statement": "Cloud Trace follows a request across services through a propagated trace context, so a run appears as unrelated requests unless every hop carries that context.",
+                  "source": "https://docs.cloud.google.com/trace/docs/overview",
                   "verifiedAt": null
                 }
               ]
@@ -6266,7 +6224,7 @@
             "reversibilityClass": "staged",
             "exitCost": "Moderate. The contract binds only as far as the export is rehearsed.",
             "scores": {
-              "leverage": 4,
+              "leverage": 3,
               "portability": 4,
               "cost": 4,
               "speed": 4
@@ -6587,13 +6545,6 @@
               "services": [
                 "Model Studio",
                 "Resource Access Management"
-              ],
-              "mechanics": [
-                {
-                  "statement": "Model Studio applications hold prompt configuration and application settings server-side, so the export is a description rather than a deployable artefact.",
-                  "source": "https://www.alibabacloud.com/help/en/model-studio/what-is-model-studio",
-                  "verifiedAt": null
-                }
               ]
             }
           }
@@ -6637,8 +6588,8 @@
             "exitCost": "Moderate. The broker is a service that has to be operated.",
             "scores": {
               "privilege": 5,
-              "operability": 3,
-              "effort": 2,
+              "operability": 1,
+              "effort": 1,
               "audit": 5
             }
           },
@@ -6945,7 +6896,7 @@
               "mechanics": [
                 {
                   "statement": "Secrets Manager rotation replaces the secret value on a schedule and leaves the permissions of the principal that uses it unchanged.",
-                  "source": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html",
+                  "source": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotating-secrets.html",
                   "verifiedAt": null
                 }
               ]
@@ -6957,13 +6908,6 @@
               "services": [
                 "Microsoft Entra ID",
                 "Azure RBAC"
-              ],
-              "mechanics": [
-                {
-                  "statement": "An app registration's role assignments persist independently of the client secret's lifetime, so rotating the secret does not narrow the app's access.",
-                  "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/overview",
-                  "verifiedAt": null
-                }
               ]
             }
           }
@@ -7332,7 +7276,7 @@
               "mechanics": [
                 {
                   "statement": "Cloud Monitoring records quota and request metrics per project, so the burst that exhausts a shared quota is visible before it becomes an outage.",
-                  "source": "https://cloud.google.com/monitoring/docs/monitoring-overview",
+                  "source": "https://docs.cloud.google.com/monitoring/alerts/using-quota-metrics",
                   "verifiedAt": null
                 }
               ]
@@ -7347,8 +7291,8 @@
               ],
               "mechanics": [
                 {
-                  "statement": "Model Studio enforces rate limits per account and model, so callers sharing an account share the ceiling.",
-                  "source": "https://www.alibabacloud.com/help/en/model-studio/what-is-model-studio",
+                  "statement": "Model Studio applies rate limits at the account level across its users, workspaces and API keys, with separate limits per model, so callers sharing an account share the ceiling.",
+                  "source": "https://www.alibabacloud.com/help/en/model-studio/rate-limit",
                   "verifiedAt": null
                 }
               ]
@@ -7379,7 +7323,7 @@
             "scores": {
               "accountability": 5,
               "fairness": 5,
-              "throughput": 2,
+              "throughput": 1,
               "cost": 2
             }
           },
@@ -7410,7 +7354,7 @@
             "exitCost": "High. An automated denial is a decision with no author to appeal to.",
             "scores": {
               "accountability": 1,
-              "fairness": 2,
+              "fairness": 3,
               "throughput": 5,
               "cost": 5
             }
@@ -7777,24 +7721,24 @@
             "scores": {
               "ownership": 5,
               "conformance": 5,
-              "effort": 2,
-              "durability": 5
+              "effort": 1,
+              "durability": 4
             }
           },
           {
             "id": "opt-tooling",
-            "name": "Buy a catalogue and lineage tool",
-            "summary": "Buy a catalogue with automated lineage so the council can see which pipelines produce which elements.",
+            "name": "Lineage tool with domain owners of record",
+            "summary": "Buy a catalogue with automated lineage, have each domain lead name an owner of record for every element their pipelines produce, and alert the council when a definition and its producers diverge.",
             "violates": [
               "bf-ownership"
             ],
             "reversibilityClass": "two-way",
             "exitCost": "Low. The licence ends and the ownership gap returns.",
             "scores": {
-              "ownership": 2,
-              "conformance": 3,
-              "effort": 4,
-              "durability": 2
+              "ownership": 4,
+              "conformance": 4,
+              "effort": 3,
+              "durability": 3
             }
           },
           {
@@ -8119,7 +8063,7 @@
               "mechanics": [
                 {
                   "statement": "BigQuery scheduled queries run on a timetable against a table, so an assertion can be evaluated repeatedly but does not by itself stop the producing job.",
-                  "source": "https://cloud.google.com/bigquery/pricing",
+                  "source": "https://docs.cloud.google.com/bigquery/docs/scheduling-queries",
                   "verifiedAt": null
                 }
               ]
@@ -8167,7 +8111,7 @@
               "latency": 4,
               "cost": 4,
               "risk": 4,
-              "speed": 4
+              "speed": 5
             }
           },
           {
@@ -8194,10 +8138,10 @@
             "reversibilityClass": "two-way",
             "exitCost": "Low. Query and schema changes are reversible and cheap to test.",
             "scores": {
-              "latency": 5,
+              "latency": 4,
               "cost": 5,
               "risk": 5,
-              "speed": 5
+              "speed": 4
             }
           }
         ],
@@ -8498,13 +8442,6 @@
               "services": [
                 "Azure Synapse Analytics",
                 "Azure Data Factory"
-              ],
-              "mechanics": [
-                {
-                  "statement": "Azure Monitor records query duration and resource consumption per statement, so the cost of the join can be measured before any engine change.",
-                  "source": "https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/overview",
-                  "verifiedAt": null
-                }
               ]
             },
             "gcp": {
@@ -9265,13 +9202,6 @@
               "services": [
                 "Virtual Private Cloud",
                 "Resource Access Management"
-              ],
-              "mechanics": [
-                {
-                  "statement": "Alibaba Cloud private endpoints and route entries are scoped to the VPC that creates them, so each additional VPC repeats the configuration.",
-                  "source": "https://www.alibabacloud.com/help/en/vpc/what-is-vpc",
-                  "verifiedAt": null
-                }
               ]
             }
           }
@@ -9300,8 +9230,8 @@
             "reversibilityClass": "one-way",
             "exitCost": "High. Legacy systems hold hard-coded names that cannot be re-pointed quickly.",
             "scores": {
-              "correctness": 4,
-              "resilience": 4,
+              "correctness": 5,
+              "resilience": 5,
               "effort": 1,
               "risk": 2
             }
@@ -9316,7 +9246,7 @@
             "scores": {
               "correctness": 5,
               "resilience": 5,
-              "effort": 3,
+              "effort": 1,
               "risk": 4
             }
           },
@@ -9634,7 +9564,7 @@
               "mechanics": [
                 {
                   "statement": "Route 53 Resolver rules forward queries for specified domains to an on-premises resolver, so a rule can send a query back to a resolver that will send it back again.",
-                  "source": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/Welcome.html",
+                  "source": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-forwarding-outbound-queries.html",
                   "verifiedAt": null
                 }
               ]
@@ -9649,7 +9579,7 @@
               "mechanics": [
                 {
                   "statement": "Cloud DNS forwarding zones send queries for a domain to name servers the customer specifies, which can include the on-premises resolver that forwards back.",
-                  "source": "https://cloud.google.com/dns/docs/overview",
+                  "source": "https://docs.cloud.google.com/dns/docs/zones/forwarding-zones",
                   "verifiedAt": null
                 }
               ]
@@ -9725,7 +9655,7 @@
             "exitCost": "Low. Replicas and caches can be removed if they do not help.",
             "scores": {
               "latency": 5,
-              "cost": 4,
+              "cost": 3,
               "risk": 5,
               "effort": 4
             }
@@ -9996,13 +9926,6 @@
                 "Alibaba Cloud CDN",
                 "ApsaraDB for RDS",
                 "Object Storage Service"
-              ],
-              "mechanics": [
-                {
-                  "statement": "Edge and CDN locations serve content close to users, and a request that still needs a regional database read returns to the region for that read.",
-                  "source": "https://www.alibabacloud.com/help/en/oss/user-guide/what-is-oss",
-                  "verifiedAt": null
-                }
               ]
             },
             "gcp": {
@@ -10016,7 +9939,7 @@
               "mechanics": [
                 {
                   "statement": "Cloud CDN caches responses at edge locations, and any request that misses the cache still travels to the origin that serves it.",
-                  "source": "https://cloud.google.com/monitoring/docs/monitoring-overview",
+                  "source": "https://docs.cloud.google.com/cdn/docs/overview",
                   "verifiedAt": null
                 }
               ]
@@ -10046,9 +9969,9 @@
             "exitCost": "Moderate. The quarantine path needs an owner and a support process.",
             "scores": {
               "assurance": 5,
-              "cost": 3,
+              "cost": 1,
               "coverage": 5,
-              "effort": 3
+              "effort": 2
             }
           },
           {
@@ -10061,7 +9984,7 @@
             "reversibilityClass": "one-way",
             "exitCost": "High. A truck roll per device and the devices may be inaccessible.",
             "scores": {
-              "assurance": 4,
+              "assurance": 3,
               "cost": 1,
               "coverage": 4,
               "effort": 1
@@ -10078,7 +10001,7 @@
             "exitCost": "Low to reverse, and it acts on the reported state rather than the real one.",
             "scores": {
               "assurance": 2,
-              "cost": 4,
+              "cost": 5,
               "coverage": 2,
               "effort": 4
             }
@@ -10390,7 +10313,7 @@
               "mechanics": [
                 {
                   "statement": "Device twins store the last reported properties a device sent, so a device that never reconnects keeps a stale value that can read as compliant.",
-                  "source": "https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/overview",
+                  "source": "https://learn.microsoft.com/en-us/azure/iot-hub/iot-hub-devguide-device-twins",
                   "verifiedAt": null
                 }
               ]
@@ -10402,13 +10325,6 @@
               "services": [
                 "IoT Platform",
                 "Resource Access Management"
-              ],
-              "mechanics": [
-                {
-                  "statement": "A device shadow stores the last reported state, so a device that stops reporting leaves a value that no longer describes it.",
-                  "source": "https://www.alibabacloud.com/help/en/ram/product-overview/what-is-ram",
-                  "verifiedAt": null
-                }
               ]
             }
           }
@@ -10787,7 +10703,7 @@
               "mechanics": [
                 {
                   "statement": "WAF web ACLs are associated with distributions individually, so one ACL shared by every distribution carries the same blast radius as one global rule.",
-                  "source": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html",
+                  "source": "https://docs.aws.amazon.com/waf/latest/developerguide/web-acl.html",
                   "verifiedAt": null
                 }
               ]
@@ -10832,7 +10748,7 @@
             "reversibilityClass": "staged",
             "exitCost": "Moderate. Key management becomes part of the data model.",
             "scores": {
-              "compliance": 5,
+              "compliance": 4,
               "recovery": 4,
               "effort": 2,
               "durability": 5
@@ -11153,13 +11069,6 @@
               "services": [
                 "Object Storage Service",
                 "Key Management Service"
-              ],
-              "mechanics": [
-                {
-                  "statement": "Object storage retention rules prevent an object from being deleted or overwritten until the retention period ends, so erasure has to work around the bytes.",
-                  "source": "https://www.alibabacloud.com/help/en/oss/user-guide/what-is-oss",
-                  "verifiedAt": null
-                }
               ]
             }
           }
@@ -11233,7 +11142,7 @@
             "exitCost": "Moderate. The contract and its versioning need an owner and a change process.",
             "scores": {
               "consistency": 5,
-              "autonomy": 3,
+              "autonomy": 2,
               "effort": 3,
               "durability": 5
             }
@@ -11520,8 +11429,8 @@
               ],
               "mechanics": [
                 {
-                  "statement": "Data Share grants read access to a dataset in place, so a consumer can query the shared data without taking a copy.",
-                  "source": "https://learn.microsoft.com/en-us/azure/governance/policy/overview",
+                  "statement": "Data Share in-place sharing lets a consumer read a provider's data where it resides, without taking a copy, for the data stores that support it.",
+                  "source": "https://learn.microsoft.com/en-us/azure/data-share/overview",
                   "verifiedAt": null
                 }
               ]
@@ -11537,7 +11446,7 @@
               "mechanics": [
                 {
                   "statement": "Lake Formation grants access to tables in place, so a consumer reads the owner's table rather than replicating it.",
-                  "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_introduction.html",
+                  "source": "https://docs.aws.amazon.com/lake-formation/latest/dg/what-is-lake-formation.html",
                   "verifiedAt": null
                 }
               ]
@@ -11581,8 +11490,8 @@
             "reversibilityClass": "two-way",
             "exitCost": "Low. A map is a document that ages.",
             "scores": {
-              "coverage": 3,
-              "accuracy": 3,
+              "coverage": 4,
+              "accuracy": 4,
               "effort": 3,
               "durability": 2
             }
@@ -11611,9 +11520,9 @@
             "reversibilityClass": "staged",
             "exitCost": "Moderate. The generator needs an owner and the reconciliation needs a home.",
             "scores": {
-              "coverage": 5,
+              "coverage": 4,
               "accuracy": 5,
-              "effort": 2,
+              "effort": 1,
               "durability": 5
             }
           }
@@ -11899,8 +11808,8 @@
               ],
               "mechanics": [
                 {
-                  "statement": "Defender for Cloud inventories installed software and vulnerabilities per resource, which is a dependency view rather than a contract view.",
-                  "source": "https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/overview",
+                  "statement": "Defender for Cloud assesses vulnerabilities per resource, which is a technical dependency view rather than a contract view.",
+                  "source": "https://learn.microsoft.com/en-us/azure/defender-for-cloud/defender-for-cloud-introduction",
                   "verifiedAt": null
                 }
               ]
@@ -11996,7 +11905,7 @@
             "exitCost": "Moderate. The analytics estate is rebuilt inside a constrained account.",
             "scores": {
               "correctness": 4,
-              "effort": 3,
+              "effort": 2,
               "risk": 4,
               "speed": 3
             }
@@ -12287,8 +12196,8 @@
               ],
               "mechanics": [
                 {
-                  "statement": "Azure role assignments can be granted to a principal in another tenant, which creates a data path across the subscription boundary.",
-                  "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/overview",
+                  "statement": "Azure Lighthouse lets a customer delegate subscriptions and resource groups to users in another tenant, which creates an access path across the tenant boundary.",
+                  "source": "https://learn.microsoft.com/en-us/azure/lighthouse/overview",
                   "verifiedAt": null
                 }
               ]
@@ -12652,8 +12561,8 @@
               ],
               "mechanics": [
                 {
-                  "statement": "Cloud KMS records every decryption request against the key's audit log, so the systems that can render plaintext are enumerable.",
-                  "source": "https://cloud.google.com/iam/docs/overview",
+                  "statement": "Cloud KMS Decrypt calls are recorded as Data Access audit logs, so the systems that render plaintext are enumerable once those logs are enabled.",
+                  "source": "https://docs.cloud.google.com/kms/docs/audit-logging",
                   "verifiedAt": null
                 }
               ]
@@ -12665,13 +12574,6 @@
               "services": [
                 "Key Management Service",
                 "Resource Access Management"
-              ],
-              "mechanics": [
-                {
-                  "statement": "A key management service grants decrypt permission per principal, so the set of systems that can reverse a token is a permission list.",
-                  "source": "https://www.alibabacloud.com/help/en/ram/product-overview/what-is-ram",
-                  "verifiedAt": null
-                }
               ]
             }
           }
@@ -12729,7 +12631,7 @@
             "exitCost": "Moderate. The mapping and contract work is a quarter, and it recurs at renewal.",
             "scores": {
               "coverage": 5,
-              "effort": 2,
+              "effort": 1,
               "evidence": 5,
               "durability": 5
             }
@@ -12744,9 +12646,9 @@
             "reversibilityClass": "one-way",
             "exitCost": "High. The clinical teams lose the summarisation they now depend on.",
             "scores": {
-              "coverage": 4,
+              "coverage": 5,
               "effort": 1,
-              "evidence": 4,
+              "evidence": 5,
               "durability": 3
             }
           }
@@ -13046,13 +12948,6 @@
               "services": [
                 "Microsoft Purview",
                 "Microsoft Entra ID"
-              ],
-              "mechanics": [
-                {
-                  "statement": "Purview data maps record where data flows between systems, which is the input an agreement has to cover.",
-                  "source": "https://learn.microsoft.com/en-us/azure/governance/policy/overview",
-                  "verifiedAt": null
-                }
               ]
             }
           }
@@ -13126,7 +13021,7 @@
             "exitCost": "Moderate. Attestation needs publishing support and a verification step that must be maintained.",
             "scores": {
               "assurance": 5,
-              "effort": 2,
+              "effort": 1,
               "coverage": 5,
               "durability": 5
             }
@@ -13430,7 +13325,7 @@
               "mechanics": [
                 {
                   "statement": "A container registry stores images and tags, and without an attestation it records what was pushed rather than who produced it.",
-                  "source": "https://www.alibabacloud.com/help/en/ram/product-overview/what-is-ram",
+                  "source": "https://www.alibabacloud.com/help/en/acr/product-overview/what-is-container-registry",
                   "verifiedAt": null
                 }
               ]
@@ -13460,7 +13355,7 @@
             "exitCost": "Moderate. A funded seat is a standing cost and the arrangement can be ended.",
             "scores": {
               "risk": 5,
-              "cost": 3,
+              "cost": 1,
               "effort": 3,
               "durability": 5
             }
@@ -13491,7 +13386,7 @@
             "reversibilityClass": "staged",
             "exitCost": "Moderate. The migration is a quarter and the alternative has its own maintainers.",
             "scores": {
-              "risk": 4,
+              "risk": 5,
               "cost": 2,
               "effort": 1,
               "durability": 4
@@ -13784,7 +13679,7 @@
               "mechanics": [
                 {
                   "statement": "A container registry stores the image that was pushed, so a vendored dependency is only as reviewed as the artefact the build produced.",
-                  "source": "https://docs.aws.amazon.com/servicecatalog/latest/adminguide/introduction.html",
+                  "source": "https://docs.aws.amazon.com/AmazonECR/latest/userguide/what-is-ecr.html",
                   "verifiedAt": null
                 }
               ]
@@ -13800,7 +13695,7 @@
               "mechanics": [
                 {
                   "statement": "Artifact Registry stores and serves build artefacts, and what it holds is what the pipeline pushed rather than what was reviewed.",
-                  "source": "https://cloud.google.com/iam/docs/overview",
+                  "source": "https://docs.cloud.google.com/artifact-registry/docs/overview",
                   "verifiedAt": null
                 }
               ]
@@ -13861,9 +13756,9 @@
             "reversibilityClass": "staged",
             "exitCost": "Moderate. Two projects and a contributor list to maintain.",
             "scores": {
-              "containment": 4,
+              "containment": 5,
               "effort": 3,
-              "durability": 3,
+              "durability": 4,
               "speed": 2
             }
           },
@@ -14177,8 +14072,8 @@
               ],
               "mechanics": [
                 {
-                  "statement": "Service connections are authorised per pipeline or at project scope, so a project-scoped connection is available to every pipeline in it.",
-                  "source": "https://learn.microsoft.com/en-us/azure/devops/pipelines/process/approvals",
+                  "statement": "A service connection can be granted to all pipelines in a project or authorised per pipeline, so a project-wide grant is available to every pipeline in it.",
+                  "source": "https://learn.microsoft.com/en-us/azure/devops/pipelines/library/service-endpoints",
                   "verifiedAt": null
                 }
               ]
@@ -14242,7 +14137,7 @@
             "exitCost": "High. The cost grows without a review and the data becomes a liability.",
             "scores": {
               "evidence": 5,
-              "cost": 1,
+              "cost": 2,
               "effort": 3,
               "durability": 3
             }
@@ -14256,7 +14151,7 @@
             "exitCost": "Moderate. The tiers need an owner and a quarterly cost review.",
             "scores": {
               "evidence": 5,
-              "cost": 4,
+              "cost": 2,
               "effort": 3,
               "durability": 5
             }
@@ -14555,7 +14450,7 @@
               "mechanics": [
                 {
                   "statement": "Cloud Logging retention is configured per log bucket, so how far back an investigation can look is decided by the bucket a source writes to.",
-                  "source": "https://cloud.google.com/monitoring/docs/monitoring-overview",
+                  "source": "https://docs.cloud.google.com/logging/docs/buckets",
                   "verifiedAt": null
                 }
               ]
@@ -14571,7 +14466,7 @@
               "mechanics": [
                 {
                   "statement": "Log group retention is set per group, so a new source inherits whichever default the platform applies rather than the investigation's requirement.",
-                  "source": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html",
+                  "source": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Working-with-log-groups-and-streams.html",
                   "verifiedAt": null
                 }
               ]
@@ -14619,7 +14514,7 @@
             "exitCost": "High. A second estate to operate and fund.",
             "scores": {
               "recoverability": 5,
-              "cost": 1,
+              "cost": 2,
               "effort": 1,
               "durability": 4
             }
@@ -14635,7 +14530,7 @@
             "exitCost": "Low. A retention setting and a storage line.",
             "scores": {
               "recoverability": 3,
-              "cost": 4,
+              "cost": 3,
               "effort": 4,
               "durability": 2
             }
@@ -14649,7 +14544,7 @@
             "exitCost": "Moderate. Two standing changes and a rehearsal cadence.",
             "scores": {
               "recoverability": 5,
-              "cost": 4,
+              "cost": 2,
               "effort": 2,
               "durability": 5
             }
@@ -14934,13 +14829,6 @@
                 "Resource Directory",
                 "Object Storage Service",
                 "Resource Access Management"
-              ],
-              "mechanics": [
-                {
-                  "statement": "A resource directory groups accounts under one administrative structure, so an administrator in that structure can reach every account inside it.",
-                  "source": "https://www.alibabacloud.com/help/en/ram/product-overview/what-is-ram",
-                  "verifiedAt": null
-                }
               ]
             },
             "gcp": {
@@ -14954,7 +14842,7 @@
               "mechanics": [
                 {
                   "statement": "A project is an administrative boundary, and an identity with roles in two projects can reach both, so separation requires different principals.",
-                  "source": "https://cloud.google.com/resource-manager/docs/creating-managing-organization",
+                  "source": "https://docs.cloud.google.com/resource-manager/docs/creating-managing-projects",
                   "verifiedAt": null
                 }
               ]
@@ -14984,8 +14872,8 @@
             "exitCost": "Moderate. The elevation tool and the break-glass path need an owner.",
             "scores": {
               "containment": 5,
-              "speed": 5,
-              "effort": 3,
+              "speed": 3,
+              "effort": 2,
               "durability": 5
             }
           },
@@ -15000,7 +14888,7 @@
             "exitCost": "Low to change, and the night queue is the cost.",
             "scores": {
               "containment": 5,
-              "speed": 1,
+              "speed": 2,
               "effort": 4,
               "durability": 3
             }
@@ -15337,7 +15225,7 @@
               "mechanics": [
                 {
                   "statement": "Role assignments can be time-bound and eligible rather than active, so access can be granted for a window and expire.",
-                  "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/overview",
+                  "source": "https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/pim-configure",
                   "verifiedAt": null
                 }
               ]
@@ -15397,7 +15285,7 @@
             "exitCost": "Moderate. The ramp and the protection clause need managing each year.",
             "scores": {
               "cost": 5,
-              "flexibility": 4,
+              "flexibility": 3,
               "risk": 5,
               "speed": 3
             }
@@ -15698,13 +15586,6 @@
                 "AWS Savings Plans",
                 "AWS Cost Explorer",
                 "AWS Budgets"
-              ],
-              "mechanics": [
-                {
-                  "statement": "A savings plan commits to a spend per hour for a term and bills the difference whether or not the usage exists.",
-                  "source": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html",
-                  "verifiedAt": null
-                }
               ]
             },
             "azure": {
@@ -15717,8 +15598,8 @@
               ],
               "mechanics": [
                 {
-                  "statement": "Reservations apply to matching resources within a scope, so unused reservation is wasted rather than banked.",
-                  "source": "https://learn.microsoft.com/en-us/azure/governance/policy/overview",
+                  "statement": "Reservation discounts apply only to matching usage within the reservation's scope, so capacity reserved for one scope does not discount usage outside it.",
+                  "source": "https://learn.microsoft.com/en-us/azure/cost-management-billing/reservations/save-compute-costs-reservations",
                   "verifiedAt": null
                 }
               ]
@@ -15766,8 +15647,8 @@
             "exitCost": "Low to change, and the integration is deferred rather than done.",
             "scores": {
               "safety": 3,
-              "continuity": 4,
-              "effort": 4,
+              "continuity": 5,
+              "effort": 5,
               "audit": 3
             }
           },
@@ -15797,7 +15678,7 @@
             "scores": {
               "safety": 5,
               "continuity": 4,
-              "effort": 3,
+              "effort": 2,
               "audit": 5
             }
           }
@@ -16089,7 +15970,7 @@
               "mechanics": [
                 {
                   "statement": "IAM policy bindings at a folder are inherited by every project under it, so a grant made for one team can reach the whole folder.",
-                  "source": "https://cloud.google.com/resource-manager/docs/creating-managing-organization",
+                  "source": "https://docs.cloud.google.com/iam/docs/resource-hierarchy-access-control",
                   "verifiedAt": null
                 }
               ]
@@ -16119,7 +16000,7 @@
             "exitCost": "Low. A measurement costs a week and settles the question.",
             "scores": {
               "accuracy": 5,
-              "cost": 5,
+              "cost": 3,
               "effort": 4,
               "durability": 4
             }
@@ -16449,13 +16330,6 @@
                 "Object Storage Service",
                 "ApsaraDB for RDS",
                 "DataWorks"
-              ],
-              "mechanics": [
-                {
-                  "statement": "Object storage charges retrieval and internet transfer separately, so a bill line can mix a partner export with daily pipeline reads.",
-                  "source": "https://www.alibabacloud.com/help/en/oss/user-guide/what-is-oss",
-                  "verifiedAt": null
-                }
               ]
             },
             "gcp": {
@@ -16469,7 +16343,7 @@
               "mechanics": [
                 {
                   "statement": "Cloud Storage network egress is billed by destination, so a monthly export and a daily read are separable on the invoice.",
-                  "source": "https://cloud.google.com/bigquery/pricing",
+                  "source": "https://cloud.google.com/storage/pricing",
                   "verifiedAt": null
                 }
               ]
@@ -16514,7 +16388,7 @@
             "reversibilityClass": "staged",
             "exitCost": "Low. A small reservation can be extended or left to expire.",
             "scores": {
-              "cost": 4,
+              "cost": 3,
               "flexibility": 5,
               "risk": 5,
               "speed": 4
@@ -16532,7 +16406,7 @@
             "scores": {
               "cost": 2,
               "flexibility": 5,
-              "risk": 3,
+              "risk": 4,
               "speed": 5
             }
           },
@@ -16821,13 +16695,6 @@
                 "Compute Engine reservations",
                 "Vertex AI",
                 "Cloud Billing"
-              ],
-              "mechanics": [
-                {
-                  "statement": "A reservation holds capacity of a specific accelerator type in a zone for its term, so the commitment fixes the shape of the compute.",
-                  "source": "https://cloud.google.com/bigquery/docs/reservations-workload-management",
-                  "verifiedAt": null
-                }
               ]
             },
             "alibaba": {
@@ -16837,13 +16704,6 @@
               "services": [
                 "Elastic Compute Service",
                 "Resource Access Management"
-              ],
-              "mechanics": [
-                {
-                  "statement": "Reserved instance commitments apply to a specified instance family, so a change of accelerator family leaves the commitment unused.",
-                  "source": "https://www.alibabacloud.com/help/en/ram/product-overview/what-is-ram",
-                  "verifiedAt": null
-                }
               ]
             }
           }
@@ -16873,7 +16733,7 @@
             "exitCost": "Low to change region, and the number in the report stays unmeasured.",
             "scores": {
               "accuracy": 2,
-              "cost": 3,
+              "cost": 5,
               "effort": 5,
               "durability": 2
             }
@@ -16903,8 +16763,8 @@
             "exitCost": "Moderate. The window shift needs a scheduler change and the measurement needs repeating.",
             "scores": {
               "accuracy": 5,
-              "cost": 4,
-              "effort": 3,
+              "cost": 2,
+              "effort": 1,
               "durability": 5
             }
           },
@@ -17191,13 +17051,6 @@
                 "Cloud Scheduler",
                 "Compute Engine",
                 "Cloud Billing"
-              ],
-              "mechanics": [
-                {
-                  "statement": "Region and zone determine the physical location of compute, and a batch job's energy consumption is drawn from the grid serving that location.",
-                  "source": "https://cloud.google.com/bigquery/docs/locations",
-                  "verifiedAt": null
-                }
               ]
             },
             "aws": {
@@ -17207,13 +17060,6 @@
               "services": [
                 "AWS Batch",
                 "Amazon EC2"
-              ],
-              "mechanics": [
-                {
-                  "statement": "Regions host compute in different physical locations, so a workload's energy source changes with the region it is placed in.",
-                  "source": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html",
-                  "verifiedAt": null
-                }
               ]
             }
           }
@@ -17289,7 +17135,7 @@
             "exitCost": "Moderate. A valuation exercise takes a month and settles the argument.",
             "scores": {
               "risk": 5,
-              "cost": 4,
+              "cost": 3,
               "effort": 3,
               "durability": 5
             }
@@ -17575,13 +17421,6 @@
                 "AWS CodeBuild",
                 "Amazon ECR",
                 "AWS IoT Device Management"
-              ],
-              "mechanics": [
-                {
-                  "statement": "An over-the-air update reaches devices already in the field, so a dependency decision made for one release applies to every supported appliance.",
-                  "source": "https://docs.aws.amazon.com/systems-manager/latest/userguide/what-is-systems-manager.html",
-                  "verifiedAt": null
-                }
               ]
             },
             "alibaba": {
@@ -17591,13 +17430,6 @@
               "services": [
                 "Container Registry",
                 "Object Storage Service"
-              ],
-              "mechanics": [
-                {
-                  "statement": "A container image stores the dependency inside it, so rebuilding the image does not change the licence the shipped artefact carries.",
-                  "source": "https://www.alibabacloud.com/help/en/oss/user-guide/what-is-oss",
-                  "verifiedAt": null
-                }
               ]
             }
           }
@@ -17625,7 +17457,7 @@
             "exitCost": "Moderate. The mapping is a quarter and it shrinks the list.",
             "scores": {
               "safety": 5,
-              "saving": 3,
+              "saving": 1,
               "effort": 2,
               "durability": 5
             }
@@ -17674,7 +17506,7 @@
             "exitCost": "High. Age is unrelated to whether the data is still the only copy.",
             "scores": {
               "safety": 2,
-              "saving": 3,
+              "saving": 5,
               "effort": 5,
               "durability": 2
             }
@@ -17949,8 +17781,8 @@
               ],
               "mechanics": [
                 {
-                  "statement": "A service principal can outlive the application it belonged to, so a retired system can still be called by something nobody mapped.",
-                  "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/overview",
+                  "statement": "A service principal is the tenant-local instance of an application and is a separate object from the application registration, so a retired system can still be called through a principal nobody mapped.",
+                  "source": "https://learn.microsoft.com/en-us/entra/identity-platform/app-objects-and-service-principals",
                   "verifiedAt": null
                 }
               ]
@@ -18012,7 +17844,7 @@
             "exitCost": "Moderate. A standing team and a quarterly review of rule performance.",
             "scores": {
               "detection": 5,
-              "cost": 3,
+              "cost": 1,
               "effort": 3,
               "durability": 5
             }
@@ -18043,7 +17875,7 @@
             "reversibilityClass": "staged",
             "exitCost": "Moderate. A migration of alert handling and a new contract.",
             "scores": {
-              "detection": 3,
+              "detection": 4,
               "cost": 3,
               "effort": 2,
               "durability": 3
@@ -18344,7 +18176,7 @@
               "mechanics": [
                 {
                   "statement": "Security Hub aggregates findings from enabled services, so a provider receiving findings sees the alerts rather than the detection rules behind them.",
-                  "source": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html",
+                  "source": "https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub.html",
                   "verifiedAt": null
                 }
               ]
@@ -18360,7 +18192,7 @@
               "mechanics": [
                 {
                   "statement": "Sentinel analytics rules are authored in the customer workspace, so tuning them is a customer activity whatever the provider covers.",
-                  "source": "https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/overview",
+                  "source": "https://learn.microsoft.com/en-us/azure/sentinel/detect-threats-built-in",
                   "verifiedAt": null
                 }
               ]
@@ -18423,7 +18255,7 @@
             "scores": {
               "readiness": 5,
               "risk": 5,
-              "effort": 3,
+              "effort": 1,
               "durability": 5
             }
           },
@@ -18438,7 +18270,7 @@
             "exitCost": "Low to reverse, and the commercial opportunity is lost.",
             "scores": {
               "readiness": 3,
-              "risk": 4,
+              "risk": 5,
               "effort": 5,
               "durability": 3
             }
@@ -18721,13 +18553,6 @@
                 "Object Storage Service",
                 "Resource Access Management",
                 "ActionTrail"
-              ],
-              "mechanics": [
-                {
-                  "statement": "Cross-region replication copies objects to a bucket in another region, so the storage region alone does not determine where the data is.",
-                  "source": "https://www.alibabacloud.com/help/en/oss/user-guide/what-is-oss",
-                  "verifiedAt": null
-                }
               ]
             },
             "aws": {
@@ -18737,13 +18562,6 @@
               "services": [
                 "Amazon S3",
                 "AWS IAM"
-              ],
-              "mechanics": [
-                {
-                  "statement": "Replication and backup features write copies to a destination the customer configures, and a default can point outside the country.",
-                  "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html",
-                  "verifiedAt": null
-                }
               ]
             }
           }
@@ -18802,7 +18620,7 @@
             "reversibilityClass": "two-way",
             "exitCost": "Low. The list can change each quarter.",
             "scores": {
-              "outcome": 4,
+              "outcome": 5,
               "justification": 4,
               "effort": 4,
               "durability": 3
@@ -18818,7 +18636,7 @@
             "scores": {
               "outcome": 5,
               "justification": 5,
-              "effort": 3,
+              "effort": 2,
               "durability": 5
             }
           }
@@ -19102,13 +18920,6 @@
                 "AWS Database Migration Service",
                 "Amazon CloudWatch",
                 "AWS Budgets"
-              ],
-              "mechanics": [
-                {
-                  "statement": "An end-of-life engine receives no security patches after its support date, so the migration is a scheduled obligation rather than a discretionary item.",
-                  "source": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html",
-                  "verifiedAt": null
-                }
               ]
             },
             "gcp": {
@@ -19118,13 +18929,6 @@
               "services": [
                 "BigQuery",
                 "Cloud Monitoring"
-              ],
-              "mechanics": [
-                {
-                  "statement": "Managed services retire versions on a published schedule, so the customer's jobs and queries carry their own migration deadline.",
-                  "source": "https://cloud.google.com/bigquery/pricing",
-                  "verifiedAt": null
-                }
               ]
             }
           }

@@ -7,7 +7,7 @@
   "minAppSchema": 3,
   "checksum": {
     "alg": "SHA-256",
-    "value": "3675539a9020fca0176fb43e6282c669b1ef843f30360dd73f37f79524ccb557"
+    "value": "5050f1dfc23aa96a83eb446e74b60feef9e4bddeacd84515b6e0b6a4210d1865"
   },
   "content": {
     "decisions": [
@@ -3956,6 +3956,17 @@
               "why": "The commitment being sized is an AWS Savings Plan against an AWS fleet, so a GCP answer would describe a different instrument rather than a different judgement.",
               "mechanics": [
                 {
+                  "statement": "On GCP the equivalent instrument behaves differently: BigQuery slot commitments discount about 10 per cent for one year and 20 per cent for three, and resource-based commitments reach about 40 per cent but cover Compute Engine only, so the coverage question is decided by instrument choice.",
+                  "source": "https://cloud.google.com/docs/cuds",
+                  "verifiedAt": null
+                }
+              ]
+            },
+            "aws": {
+              "answerMoves": false,
+              "why": "Compute Savings Plans commit an hourly spend for one or three years and apply across instance families, sizes and regions.",
+              "mechanics": [
+                {
                   "statement": "A Compute Savings Plan applies to EC2 usage regardless of instance family, size, tenancy or region, and also to Fargate and Lambda, but the commitment itself is an hourly spend that bills whether or not the usage exists.",
                   "source": "https://docs.aws.amazon.com/savingsplans/latest/userguide/what-is-savings-plans.html",
                   "verifiedAt": null
@@ -3963,11 +3974,6 @@
                 {
                   "statement": "Savings Plans are offered for one year (365 days) or three years (1,095 days) with all-upfront, partial-upfront or no-upfront payment, and the price is fixed for the term.",
                   "source": "https://docs.aws.amazon.com/savingsplans/latest/userguide/what-is-savings-plans.html",
-                  "verifiedAt": null
-                },
-                {
-                  "statement": "On GCP the equivalent instrument behaves differently: BigQuery slot commitments discount about 10 per cent for one year and 20 per cent for three, and resource-based commitments reach about 40 per cent but cover Compute Engine only, so the coverage question is decided by instrument choice.",
-                  "source": "https://cloud.google.com/docs/cuds",
                   "verifiedAt": null
                 }
               ]
@@ -5427,13 +5433,19 @@
               "why": "The defect is a finance cycle and an organisation boundary, and neither changes because the underlying platform is GCP rather than another provider.",
               "mechanics": [
                 {
-                  "statement": "A Compute Savings Plan applies across instance family, size, tenancy and region but is purchased against a billing account, so consolidation into one billing account is what makes a single commitment serve every department.",
-                  "source": "https://docs.aws.amazon.com/savingsplans/latest/userguide/what-is-savings-plans.html",
-                  "verifiedAt": null
-                },
-                {
                   "statement": "Spend-based commitments are purchased at the Cloud Billing account and apply to eligible usage in any project that account pays for, while resource-based commitments are tied to the project where they are bought, which decides whether shared services can be pooled.",
                   "source": "https://cloud.google.com/docs/cuds",
+                  "verifiedAt": null
+                }
+              ]
+            },
+            "aws": {
+              "answerMoves": false,
+              "why": "A Compute Savings Plan floats across instance families, sizes and regions, so its discount follows the account that buys it rather than the team that uses it.",
+              "mechanics": [
+                {
+                  "statement": "A Compute Savings Plan applies across instance family, size, tenancy and region but is purchased against a billing account, so consolidation into one billing account is what makes a single commitment serve every department.",
+                  "source": "https://docs.aws.amazon.com/savingsplans/latest/userguide/what-is-savings-plans.html",
                   "verifiedAt": null
                 }
               ]
@@ -6178,13 +6190,19 @@
               "why": "The instrument is an Azure reservation on one agreement, and the split is a legal-entity problem, so changing platform would create a third agreement and a migration rather than a solution.",
               "mechanics": [
                 {
-                  "statement": "Reservations can be exchanged for another reservation of the same type, and refunds are capped at $50,000 in a rolling 12-month window, with the cap applying to all reservations in the agreement scope.",
-                  "source": "https://learn.microsoft.com/en-us/azure/cost-management-billing/reservations/save-compute-costs-reservations",
-                  "verifiedAt": null
-                },
-                {
                   "statement": "Resource-based commitments are tied to the project where they are purchased but can be shared across projects on the same billing account depending on the sharing configuration, which is the lever a two-entity split would use on GCP.",
                   "source": "https://cloud.google.com/docs/cuds",
+                  "verifiedAt": null
+                }
+              ]
+            },
+            "azure": {
+              "answerMoves": false,
+              "why": "Azure reservations can be exchanged for the same type and refunds are capped, so a reorganisation changes where the discount lands.",
+              "mechanics": [
+                {
+                  "statement": "Reservations can be exchanged for another reservation of the same type, and refunds are capped at $50,000 in a rolling 12-month window, with the cap applying to all reservations in the agreement scope.",
+                  "source": "https://learn.microsoft.com/en-us/azure/cost-management-billing/reservations/save-compute-costs-reservations",
                   "verifiedAt": null
                 }
               ]
@@ -7926,7 +7944,13 @@
                   "statement": "A resource record's TTL is a 32-bit signed integer giving the time the record may be cached before the source is consulted again, and zero means it may only be used for the transaction in progress.",
                   "source": "https://www.rfc-editor.org/rfc/rfc1035",
                   "verifiedAt": null
-                },
+                }
+              ]
+            },
+            "aws": {
+              "answerMoves": false,
+              "why": "Route 53 serves each hosted zone from four name servers and resolvers cache the delegation, so a cutover waits on caches the plan does not control.",
+              "mechanics": [
                 {
                   "statement": "A hosted zone is served by four name servers and resolvers typically cache that delegation for about two days, which is a separate and longer clock than any record TTL in the zone.",
                   "source": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/welcome-dns-service.html",
@@ -8269,13 +8293,23 @@
           "dialects": {
             "gcp": {
               "answerMoves": false,
-              "why": "The decision is which two regions to pair and what the write path does between them, and the constraint is distance and residency rather than a provider-specific feature.",
+              "why": "The decision is which two regions to pair and what the write path does between them, and the constraint is distance and residency rather than a provider-specific feature."
+            },
+            "azure": {
+              "answerMoves": false,
+              "why": "Azure region pairs set recovery sequencing and update ordering; they do not decide where your data is replicated.",
               "mechanics": [
                 {
                   "statement": "An Azure region pair is a pairing for recovery sequencing and update ordering, and pairing does not by itself guarantee replication of data or a recovery time, so a discount attached to the pair is not buying a DR capability.",
                   "source": "https://learn.microsoft.com/en-us/azure/reliability/cross-region-replication-azure",
                   "verifiedAt": null
-                },
+                }
+              ]
+            },
+            "aws": {
+              "answerMoves": false,
+              "why": "Aurora restores build a new cluster from continuous backups, so recovery time includes creating and repointing that cluster.",
+              "mechanics": [
                 {
                   "statement": "Aurora restores create a new cluster and the latest restorable point is typically within five minutes of now, which is a recovery-granularity number rather than a recovery-time number and cannot be used as an RTO.",
                   "source": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Managing.Backups.html",
@@ -8653,7 +8687,13 @@
                   "statement": "Automated backups can be retained from 1 to 365 days, with defaults of 7 days on Enterprise and 15 days on Enterprise Plus, so the backup retention and the recovery window are separate settings that are often left at different defaults.",
                   "source": "https://cloud.google.com/sql/docs/mysql/backup-recovery/backup-options",
                   "verifiedAt": null
-                },
+                }
+              ]
+            },
+            "aws": {
+              "answerMoves": false,
+              "why": "Aurora backups are continuous with a retention of one to thirty-five days, and a restore creates a new cluster rather than rewinding the old one.",
+              "mechanics": [
                 {
                   "statement": "Aurora automated backups are continuous and incremental with a retention period of 1 to 35 days, and a restore creates a new cluster whose latest restorable time is typically within five minutes of now.",
                   "source": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Managing.Backups.html",
@@ -9006,13 +9046,19 @@
               "why": "The dependency is the delegation and the resolver population, which sit outside any cloud estate, so changing provider does not change the exposure.",
               "mechanics": [
                 {
-                  "statement": "A hosted zone is served by four name servers and resolvers typically cache that delegation for about two days, so a change of name servers is a two-day propagation event rather than an instant switch.",
-                  "source": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/welcome-dns-service.html",
-                  "verifiedAt": null
-                },
-                {
                   "statement": "A record's TTL is the interval it may be cached before the source is consulted again, and zero means it may not be cached at all, so TTL governs records and not the delegation that points at the zone.",
                   "source": "https://www.rfc-editor.org/rfc/rfc1035",
+                  "verifiedAt": null
+                }
+              ]
+            },
+            "aws": {
+              "answerMoves": false,
+              "why": "Route 53 serves each hosted zone from four name servers, but a single provider still makes that provider the dependency.",
+              "mechanics": [
+                {
+                  "statement": "A hosted zone is served by four name servers and resolvers typically cache that delegation for about two days, so a change of name servers is a two-day propagation event rather than an instant switch.",
+                  "source": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/welcome-dns-service.html",
                   "verifiedAt": null
                 }
               ]
@@ -10048,7 +10094,11 @@
           "dialects": {
             "gcp": {
               "answerMoves": false,
-              "why": "The behaviour that lost the order is a per-item last-write-wins rule, and that rule is a configuration choice the team made rather than a property of the provider.",
+              "why": "The behaviour that lost the order is a per-item last-write-wins rule, and that rule is a configuration choice the team made rather than a property of the provider."
+            },
+            "aws": {
+              "answerMoves": false,
+              "why": "DynamoDB global tables resolve concurrent writes per item in eventual consistency mode, and offer a strong consistency mode with different trade-offs.",
               "mechanics": [
                 {
                   "statement": "A replicated table in eventual consistency mode resolves concurrent modifications per item by applying the write with the latest internal timestamp, so one of two simultaneous writes is discarded rather than merged.",
@@ -10423,7 +10473,13 @@
                   "statement": "An ACME client contacts the authority periodically to obtain updated certificates, so renewal stops when the client stops running and there is no server-side renewal on the applicant's behalf.",
                   "source": "https://www.rfc-editor.org/rfc/rfc8555",
                   "verifiedAt": null
-                },
+                }
+              ]
+            },
+            "aws": {
+              "answerMoves": false,
+              "why": "AWS Certificate Manager renews only certificates associated with supported services, so appliances outside AWS need their own renewal path.",
+              "mechanics": [
                 {
                   "statement": "Managed renewal covers certificates associated with a supported service and is not available for imported certificates or for certificates issued through ACME automation, which are renewed by the client that requested them.",
                   "source": "https://docs.aws.amazon.com/acm/latest/userguide/managed-renewal.html",

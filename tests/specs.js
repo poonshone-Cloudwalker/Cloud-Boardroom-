@@ -982,6 +982,52 @@ module.exports = {
     assert.strictEqual(r.inLibrary, 33, 'all 33 merge into the case library');
   },
 
+  async 'schema 3: the bundled scenarios-03 pack loads 50 draft cases that all validate'({ page, url }) {
+    await open(page, url);
+    const r = await S(page, () => {
+      const env = (window.CloudBoardroom.S.bundledPacks || []).find((x) => x.packId === 'scenarios-03');
+      const v = env ? validatePack(env) : { ok: false, errors: ['missing'] };
+      return { ok: v.ok, errors: v.errors.slice(0, 3), n: env ? env.content.decisions.length : 0,
+        drafts: env ? env.content.decisions.every((d) => d.reviewStatus === 'draft' && !d.reviewedBy) : false,
+        inLibrary: window.CloudBoardroom.S.lib.decisions.filter((d) => d._src && d._src.packId === 'scenarios-03').length };
+    });
+    assert.ok(r.ok, 'scenarios-03 validates: ' + r.errors.join(' | '));
+    assert.strictEqual(r.n, 50); assert.ok(r.drafts, 'every case is an unreviewed draft'); assert.strictEqual(r.inLibrary, 50);
+  },
+
+  async 'scenario packs: the model answer is the top-scoring option and the top two sit 5-10 points apart'({ page, url }) {
+    await open(page, url);
+    const bad = await S(page, () => {
+      const W = (o, cr) => cr.reduce((s, c) => s + c.weight * o.scores[c.id], 0) / 5;
+      const out = [];
+      for (const env of window.CloudBoardroom.S.bundledPacks || []) {
+        for (const d of env.content.decisions) {
+          if (!d.boardroom || !d.options.every((o) => o.scores)) continue;
+          const ranked = d.options.map((o) => [o.id, W(o, d.criteria)]).sort((a, b) => b[1] - a[1]);
+          const gap = ranked[0][1] - ranked[1][1];
+          if (ranked[0][0] !== d.boardroom.modelAnswer) out.push(env.packId + '/' + d.id + ': model answer ' + d.boardroom.modelAnswer + ' is not the top scorer ' + ranked[0][0]);
+          if (gap < 5 || gap > 10) out.push(env.packId + '/' + d.id + ': top-two gap ' + gap + ' is outside 5-10');
+        }
+      }
+      return out;
+    });
+    assert.deepStrictEqual(bad, [], 'a case that is not a close call is a quiz, not a decision');
+  },
+
+  async 'scenario packs: every provider mechanic cites that provider\'s own documentation'({ page, url }) {
+    await open(page, url);
+    const bad = await S(page, () => {
+      const HOSTS = { aws: /^https:\/\/(docs\.)?aws\.amazon\.com\//, gcp: /^https:\/\/(docs\.)?cloud\.google\.com\//, azure: /^https:\/\/learn\.microsoft\.com\//, alibaba: /^https:\/\/www\.alibabacloud\.com\// };
+      const out = [];
+      const all = (window.CloudBoardroom.S.bundledPacks || []).flatMap((e) => e.content.decisions).concat(window.CloudBoardroom.S.lib.decisions.filter((d) => !d._src || d._src.packId === 'core'));
+      for (const d of all) for (const [p, x] of Object.entries((d.boardroom && d.boardroom.dialects) || {})) for (const m of x.mechanics || []) {
+        if (HOSTS[p] && !HOSTS[p].test(m.source) && !/microsoft\.com\/licensing|cac\.gov\.cn|rfc-editor\.org|sre\.google/.test(m.source)) out.push(d.id + '/' + p + ': ' + m.source);
+      }
+      return out;
+    });
+    assert.deepStrictEqual(bad, [], 'a provider fact must link to that provider\'s documentation (cross-vendor licence, regulator, RFC and Google SRE pages excepted)');
+  },
+
   async 'escaping: hostile text in every content and user field never becomes live HTML'({ page, url }) {
     const PWN = 'Z"\'><b data-pwn="1">pwn</b><i data-pwn x="';
     await page.route('https://ai.test.invalid/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: 'AI says ' + PWN } }] }) }));
