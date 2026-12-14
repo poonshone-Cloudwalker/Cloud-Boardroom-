@@ -158,7 +158,8 @@ module.exports = {
     const r = await S(page, () => {
       const L = window.CloudBoardroom.S.lib;
       const by = (arr, k) => arr.reduce((m, x) => { m[x[k]] = (m[x[k]] || 0) + 1; return m; }, {});
-      return { d: L.decisions.length, dp: by(L.decisions, 'persona'), a: L.architectures.length, a7: L.architectures.every((x) => x.modelAnswer.length === 7),
+      const core = L.decisions.filter((x) => x._src && x._src.packId === 'core'); // core pack only; bundled packs add their own cases
+      return { d: core.length, dp: by(core, 'persona'), a: L.architectures.length, a7: L.architectures.every((x) => x.modelAnswer.length === 7),
         o: by(L.objections, 'persona'), c: L.artifacts.length, m: L.controlMappings.length,
         mUnknown: L.controlMappings.every((x) => x.verified === false && x.coverage === null && x.evidence === null),
         draft: [].concat(L.decisions, L.architectures, L.objections, L.artifacts).every((x) => x.reviewStatus === 'draft' && ['generated-practice', 'synthetic-case'].includes(x.origin)),
@@ -534,7 +535,8 @@ module.exports = {
 
   async 'case library: 50 cases, start in studio, compare after the call'({ page, url }) {
     await open(page, url, '#/cases');
-    assert.match(await page.textContent('[data-testid="case-count"]'), /18 cases/);
+    const libCount = await S(page, () => window.CloudBoardroom.S.lib.decisions.length);
+    assert.match(await page.textContent('[data-testid="case-count"]'), new RegExp('^' + libCount + ' cases'));
     assert.strictEqual(await page.locator('[data-testid="case-card"]').first().locator('text=Strategy').count(), 1, 'strategy persona first');
     await go(page, '#/case?id=sec-secrets-management');
     await page.click('button:has-text("Work it in Decision Studio")');
@@ -625,6 +627,7 @@ module.exports = {
 
   async 'pack import: dry run shows added/changed/unchanged, merge, decision appears in studio'({ page, url }) {
     await open(page, url);
+    const base = await S(page, () => window.CloudBoardroom.S.lib.decisions.length);
     const core = await S(page, () => window.CloudBoardroom.S.lib.decisions.find((d) => d.id === 'str-dc-exit-pace'));
     delete core._src;
     const changed = Object.assign({}, core, { title: 'How fast to exit the last data centre? (revised)' });
@@ -636,16 +639,16 @@ module.exports = {
     await page.waitForSelector('[data-testid="pack-preview"]');
     const pv = await page.textContent('[data-testid="pack-preview"]');
     assert.match(pv, /checksum verified/); assert.match(pv, /Added \(1\)/); assert.match(pv, /Changed \(1\)/); assert.match(pv, /Unchanged \(1\)/);
-    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.length), 18, 'dry run must not merge');
+    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.length), base, 'dry run must not merge');
     await page.click('button:has-text("Merge into library")');
     await page.waitForSelector('.flash:has-text("Checksum verified")');
-    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.length), 19);
+    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.length), base + 1);
     await go(page, '#/case?id=tst-new-case');
     await page.click('button:has-text("Work it in Decision Studio")');
     await page.waitForSelector('#dec-title');
     assert.strictEqual(await page.inputValue('#dec-title'), 'Imported case from test pack');
     await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
-    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.length), 19, 'imported pack persists');
+    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.length), base + 1, 'imported pack persists');
   },
 
   async 'pack import: checksum mismatch and bad schema are rejected'({ page, url }) {
@@ -1440,16 +1443,19 @@ module.exports = {
       await page.waitForSelector('[data-testid="rep-title"]');
       const titleB = (await page.textContent('[data-testid="rep-title"]')).trim();
       assert.strictEqual(titleA, titleB, 'same week picks the same case');
-      // Advance one week — the rep must change (18 cases, so +1 week = different index)
+      // Advance one week — the rep must change (the rotation moves one index per week)
       await page.clock.setSystemTime(t0 + 7 * DAY);
       await page.reload(); await page.waitForSelector('#app[data-ready="true"]');
       await go(page, '#/rep');
       await page.waitForSelector('[data-testid="rep-title"]');
       const titleC = (await page.textContent('[data-testid="rep-title"]')).trim();
       assert.notStrictEqual(titleC, titleA, 'next week picks a different case');
-      // Verify the deterministic index: week 24 -> index (24-1) % 18 = 5
-      const expected = await S(page, () => window.CloudBoardroom.S.lib.decisions[5].title);
-      assert.strictEqual(titleA, expected, 'ISO week 24 maps to library index 5');
+      // Verify the deterministic index: week 24 -> index (24-1) % library length
+      const expected = await S(page, () => {
+        const list = window.CloudBoardroom.S.lib.decisions;
+        return list[(24 - 1) % list.length].title;
+      });
+      assert.strictEqual(titleA, expected, 'ISO week 24 maps to the index the rotation gives');
     } finally { await clearWorkspace(page); }
   },
 
@@ -1759,5 +1765,81 @@ module.exports = {
       await page.waitForSelector('[data-testid="pattern-threshold"]');
       assert.match(await page.textContent('[data-testid="pattern-threshold"]'), /0 recorded decisions/);
     } finally { await clearWorkspace(page); }
+  },
+
+  async 'scenarios-03: bundled pack validates, carries batch 1, every case is a draft'({ page, url }) {
+    await open(page, url);
+    const info = await S(page, () => {
+      const env = (window.CloudBoardroom.S.bundledPacks || []).find((p) => p.packId === 'scenarios-03');
+      const v = window.CloudBoardroom.validatePack(env, {});
+      return {
+        found: !!env,
+        version: env && env.packVersion,
+        schema: env && env.minAppSchema,
+        ok: v.ok,
+        errors: v.errors,
+        counts: v.counts,
+        bundled: !!(window.CloudBoardroom.S.packStatus['scenarios-03'] || {}).bundled,
+        statuses: env ? env.content.decisions.map((d) => d.reviewStatus) : [],
+      };
+    });
+    assert.ok(info.found, 'scenarios-03 ships as a bundled pack');
+    assert.strictEqual(info.version, '1.0.0');
+    assert.strictEqual(info.schema, 3);
+    assert.ok(info.ok, 'bundled pack validates: ' + JSON.stringify(info.errors));
+    assert.deepStrictEqual(info.errors, [], 'no validation errors');
+    assert.strictEqual(info.counts.decisions, 10, 'batch 1 carries ten cases');
+    assert.ok(info.statuses.length === 10 && info.statuses.every((s) => s === 'draft'), 'every case is a draft');
+    assert.ok(info.bundled, 'pack is registered as bundled, not imported');
+    assert.strictEqual(await S(page, () => window.CloudBoardroom.S.lib.decisions.filter((d) => d._src && d._src.packId === 'scenarios-03').length), 10, 'all ten cases merged into the library');
+  },
+
+  async 'scenarios-03: intended answer is the top weighted option with a 5-10 point gap'({ page, url }) {
+    await open(page, url);
+    const rows = await S(page, () => {
+      const env = window.CloudBoardroom.S.bundledPacks.find((p) => p.packId === 'scenarios-03');
+      return env.content.decisions.map((d) => {
+        const w = {};
+        d.criteria.forEach((c) => { w[c.id] = c.weight; });
+        const totals = d.options.map((o) => {
+          let t = 0;
+          for (const k in w) t += w[k] * ((o.scores || {})[k]);
+          return { id: o.id, total: t / 5 };
+        }).sort((a, b) => b.total - a.total);
+        const lead = (d.modelJustification.match(/^Option ([A-Z])\./) || [])[1];
+        return {
+          id: d.id,
+          top: totals[0].id,
+          gap: totals[0].total - totals[1].total,
+          lead: lead && lead.toLowerCase(),
+          scored: d.options.every((o) => d.criteria.every((c) => typeof (o.scores || {})[c.id] === 'number')),
+        };
+      });
+    });
+    assert.strictEqual(rows.length, 10);
+    for (const r of rows) {
+      assert.ok(r.scored, r.id + ': every option scores every criterion');
+      assert.ok(r.gap >= 5 && r.gap <= 10, r.id + ': top-two gap ' + r.gap + ' is outside 5-10');
+      assert.strictEqual(r.lead, r.top, r.id + ': model justification must lead with the top option');
+    }
+  },
+
+  async 'scenarios-03: a bundled case renders its boardroom panel and carries into the studio'({ page, url }) {
+    await open(page, url);
+    await go(page, '#/case?id=plt-cab-throughput');
+    await page.waitForSelector('[data-testid="case-boardroom"]');
+    assert.ok(await page.locator('[data-testid="boardroom-dialects"] strong').count() >= 2, 'primary and a second provider dialect render');
+    assert.match(await page.textContent('[data-testid="boardroom-model"]'), /change queue/);
+    assert.ok(await page.locator('[data-testid="boardroom-injects"] li').count() >= 1, 'injects render');
+    assert.ok(await page.locator('[data-testid="boardroom-redflags"] li').count() >= 2, 'red flags render');
+    assert.ok(await page.locator('[data-testid="boardroom-dissent"] li').count() >= 1, 'dissent renders');
+    await page.click('button:has-text("Work it in Decision Studio")');
+    await page.waitForSelector('#dec-title');
+    assert.strictEqual(await page.inputValue('#dec-title'), 'Keep the weekly change board or tier changes by risk?');
+    const carried = await S(page, () => {
+      const d = window.CloudBoardroom.S.ws.decisions.items[0];
+      return !!(d.caseContext && d.caseContext.boardroom);
+    });
+    assert.ok(carried, 'boardroom material travels with the decision into the studio');
   },
 };

@@ -1,0 +1,2925 @@
+{
+ "format": "cloud-boardroom-pack",
+ "packId": "scenarios-03",
+ "packVersion": "1.0.0",
+ "title": "CLOUD BOARDROOM scenarios-03 (schema 3)",
+ "publishedAt": "2026-12-14",
+ "minAppSchema": 3,
+ "checksum": {
+  "alg": "SHA-256",
+  "value": "e73f0d9d1d2a87000010c7c544106383c11c317af73b981bb00e16bd428bd3dc"
+ },
+ "content": {
+  "decisions": [
+   {
+    "id": "plt-cutover-orphan-team",
+    "title": "Who runs the platform after the build team disbands at cutover?",
+    "persona": "platform",
+    "orgType": "manufacturer",
+    "origin": "synthetic-case",
+    "reviewStatus": "draft",
+    "tags": [
+     "operating model",
+     "platform team",
+     "handover",
+     "on-call",
+     "programme close-out"
+    ],
+    "context": "A three-year migration programme has moved 48 workloads to AWS and has nine months and eleven workloads left. The platform is eighteen accounts under Control Tower with a shared Terraform pipeline, built by a fourteen-person platform engineering team funded entirely by the programme. Programme governance has a board-approved close-out: every one of those fourteen roles ends when the last workload cuts over. The operations group that inherits the estate has six engineers, none of whom has run Kubernetes or the landing zone in production, and run funding was set at sixty percent of programme spend. The CIO has to decide whether to close the programme as planned or keep funding a team past cutover.",
+    "options": [
+     {
+      "id": "a",
+      "name": "Close out on plan",
+      "summary": "End the programme on schedule, hand the estate to the six-person operations group, and let them hire what they need.",
+      "violates": [
+       "bf-pager"
+      ],
+      "reversibilityClass": "one-way",
+      "exitCost": "high: a dispersed team cannot be reassembled inside a hiring cycle",
+      "scores": {
+       "c1": 2,
+       "c2": 4,
+       "c3": 2,
+       "c4": 3
+      }
+     },
+     {
+      "id": "b",
+      "name": "Team becomes the product team",
+      "summary": "Move the fourteen platform engineers into operations as a funded product team owning the landing zone and the pipeline.",
+      "violates": [],
+      "reversibilityClass": "two-way",
+      "exitCost": "low: the team already exists and its scope can be narrowed later",
+      "scores": {
+       "c1": 5,
+       "c2": 3,
+       "c3": 5,
+       "c4": 4
+      }
+     },
+     {
+      "id": "c",
+      "name": "Twelve-month managed run partner",
+      "summary": "Close the programme, contract a managed run partner for a year, and rebuild internal capability alongside them.",
+      "violates": [],
+      "reversibilityClass": "staged",
+      "exitCost": "medium: the partner holds the operational knowledge at the end of the term",
+      "scores": {
+       "c1": 5,
+       "c2": 3,
+       "c3": 3,
+       "c4": 5
+      }
+     },
+     {
+      "id": "d",
+      "name": "Two-quarter shadow rota",
+      "summary": "Keep the programme team for two quarters on a shadow rota while operations takes the pager with them.",
+      "violates": [
+       "bf-closeout"
+      ],
+      "reversibilityClass": "staged",
+      "exitCost": "medium: a two-quarter bridge ends before the hiring pipeline can replace it",
+      "scores": {
+       "c1": 4,
+       "c2": 3,
+       "c3": 4,
+       "c4": 2
+      }
+     }
+    ],
+    "criteria": [
+     {
+      "id": "c1",
+      "name": "Continuity of the estate",
+      "weight": 30
+     },
+     {
+      "id": "c2",
+      "name": "Run cost",
+      "weight": 25
+     },
+     {
+      "id": "c3",
+      "name": "Knowledge retained",
+      "weight": 25
+     },
+     {
+      "id": "c4",
+      "name": "Time to a stable operating state",
+      "weight": 20
+     }
+    ],
+    "brownfieldConstraints": [
+     {
+      "id": "bf-pager",
+      "type": "skill-gap",
+      "statement": "The operations group has six engineers, none of whom has run Kubernetes or the landing zone in production.",
+      "negotiable": false,
+      "horizonMonths": 9,
+      "owner": "Head of IT operations"
+     },
+     {
+      "id": "bf-closeout",
+      "type": "contractual-lock-in",
+      "statement": "The board-approved close-out ends all fourteen platform roles at the last workload cutover.",
+      "negotiable": true,
+      "horizonMonths": 9,
+      "owner": "Programme director"
+     },
+     {
+      "id": "bf-runbudget",
+      "type": "legacy-dependency",
+      "statement": "Run funding was set at sixty percent of programme spend, so a surviving team competes with existing operations lines.",
+      "negotiable": true,
+      "horizonMonths": 12,
+      "owner": "Finance business partner"
+     }
+    ],
+    "modelJustification": "Option B. The estate's operating knowledge exists in exactly one place, and the close-out plan disperses it at the moment the last workload arrives. Keeping the team as a funded product team converts programme capability into run capability without a hiring cycle, and it is the only option that leaves the pipeline with an owner. It costs more than closing out, but closing out is not cheap either: the six-person operations group would need two or three hires and a year to reach the same place. What would change the answer: a credible hiring plan that fills four platform roles before cutover, which would make the shadow rota a reasonable bridge.",
+    "preMortem": "The team stays, but the run budget funds maintenance only, so nobody is left to finish the landing zone's policy work and the pipeline slowly drifts from the estate. Failure mode: keeping the people without funding the product they were meant to own.",
+    "revisitTrigger": {
+     "type": "date",
+     "date": "2027-03-31",
+     "suggestion": "At the last cutover, confirm the product team's run budget and its named owner, or the estate reverts to an orphan."
+    },
+    "rubricNotes": {
+     "brownfieldFit": "A strong answer keeps the operating knowledge in the estate, respects that six engineers cannot carry pager for 48 workloads in nine months, and prices the run cost honestly rather than assuming the programme spend continues.",
+     "aiWorkload": false,
+     "aiWorkloadNote": "No model workloads are involved; the constraint is who carries pager after the programme ends."
+    },
+    "hyperscalerContext": {
+     "primaryCloud": "aws",
+     "secondaryCloud": null,
+     "cloudSpecificHook": "The landing zone is eighteen AWS accounts under Control Tower with a shared Terraform pipeline, and nobody outside the programme team has run either in production."
+    },
+    "whoLoses": [
+     "The six operations engineers, who inherit pager for a platform they did not build.",
+     "The programme team, whose planned exit becomes an ongoing product commitment."
+    ],
+    "mitigationForLoser": "Pair every operations engineer with a programme engineer for a paid shadow rotation before any pager handover, and publish the on-call load being accepted.",
+    "accountableRole": "CIO",
+    "consultedRoles": [
+     "Head of IT operations",
+     "Finance business partner",
+     "Programme director"
+    ],
+    "evidenceAvailable": [
+     "The programme close-out plan and role end dates",
+     "The operations group's current incident and ticket volume",
+     "Control Tower account inventory and pipeline ownership"
+    ],
+    "evidenceMissing": [
+     "Whether any operations engineer has production Kubernetes experience",
+     "The run cost of the platform team once programme funding ends"
+    ],
+    "timePressurePrompt": "The programme board signs the close-out plan in three weeks and the role end dates are already loaded in the HR system.",
+    "optionCount": 4,
+    "criteriaCount": 4,
+    "boardroom": {
+     "dialectPacks": {
+      "aws": {
+       "services": [
+        "AWS Control Tower",
+        "AWS Organizations",
+        "IAM Identity Center",
+        "CloudWatch"
+       ],
+       "constraint": "Control Tower and the shared Terraform pipeline are estate-wide control surfaces, so an unowned pipeline change reaches all eighteen accounts at once.",
+       "defensibleAnswer": "Give the pipeline a named product owner inside the run organisation and keep the guardrails under that owner, not under the programme.",
+       "trap": "Treating account handover as an inventory transfer when the pipeline and the guardrails are the thing that actually needs an owner."
+      },
+      "azure": {
+       "services": [
+        "Azure Landing Zone Accelerator",
+        "Management Groups",
+        "Microsoft Entra ID",
+        "Azure Monitor"
+       ],
+       "constraint": "Management group hierarchy and policy assignments are inherited by every subscription, so one unowned assignment change alters the whole estate.",
+       "defensibleAnswer": "Move the policy repository to the run organisation before the programme closes, with the same engineers who wrote it.",
+       "trap": "Rebuilding the landing zone in a second provider's model to escape the handover problem, which doubles the knowledge that has no owner."
+      }
+     },
+     "quantitativeModel": {
+      "question": "What does the platform cost per year once programme funding ends?",
+      "formula": "annual run cost = platform engineers x loaded cost + managed services + pipeline and tooling licences",
+      "inputs": [
+       {
+        "name": "Platform engineers retained",
+        "unit": "FTE"
+       },
+       {
+        "name": "Loaded cost per engineer",
+        "unit": "currency per year"
+       },
+       {
+        "name": "Managed run partner quote",
+        "unit": "currency per year"
+       },
+       {
+        "name": "Programme run budget",
+        "unit": "currency per year"
+       }
+      ],
+      "breakEven": "Fourteen engineers at 150k loaded is 2.1M a year; the managed run partner quotes 1.4M for the same coverage, so the partner is cheaper on cost until the knowledge you lose is priced.",
+      "sensitivity": "Below about ten retained engineers the partner is cheaper on cost alone; above ten the in-house team wins on cost and knowledge together."
+     },
+     "injects": [
+      {
+       "id": "inj-closeout-signed",
+       "stage": "framing",
+       "prompt": "The programme board signs the close-out plan as written and asks you to confirm the handover date.",
+       "implication": "The decision becomes a reversal of a signed plan rather than a design choice, so it needs a reason the board will accept.",
+       "probe": "What do you put in writing before the date is confirmed?"
+      },
+      {
+       "id": "inj-hr-dates",
+       "stage": "options",
+       "prompt": "HR confirms the fourteen roles cannot be extended without a new requisition cycle of four to six months.",
+       "implication": "Any option that keeps the team has to survive a gap, which changes the cost of every variant.",
+       "probe": "What keeps the estate running through the requisition gap?"
+      },
+      {
+       "id": "inj-board-question",
+       "stage": "commit",
+       "prompt": "The CFO asks what the estate costs to run next year, and whether the programme's sixty percent assumption survives.",
+       "implication": "A continuity argument without a run-cost number loses to a budget argument with one.",
+       "probe": "What number do you give, and what does it exclude?"
+      }
+     ],
+     "redFlags": [
+      {
+       "id": "rf-people-not-product",
+       "signal": "Keeps the team but funds it as programme residue",
+       "whyItMatters": "A team with no product budget cannot maintain guardrails or finish the landing zone.",
+       "whatGoodLooksLike": "Names the run budget, the owner and what the team stops doing to fit inside it."
+      },
+      {
+       "id": "rf-handover-as-event",
+       "signal": "Describes handover as a date rather than a period",
+       "whyItMatters": "Knowledge transfer that happens on cutover day transfers documents, not judgement.",
+       "whatGoodLooksLike": "Pairs engineers across a shadow rotation with real pages before the date."
+      },
+      {
+       "id": "rf-no-hiring-plan",
+       "signal": "Assumes operations will hire the gap after cutover",
+       "whyItMatters": "Platform hiring takes a requisition cycle and the pager arrives first.",
+       "whatGoodLooksLike": "Shows the requisitions approved and the start dates against the cutover plan."
+      }
+     ],
+     "dissent": [
+      {
+       "id": "ds-cfo-partner",
+       "role": "CFO",
+       "position": "A managed partner for a year is cheaper than fourteen permanent heads and comes with a contract we can end.",
+       "strongestArgument": "The partner quote is 1.4M against 2.1M for the team, and a contract has an exit date while headcount does not.",
+       "whatWouldMoveThem": "Evidence that the partner cannot hold the pipeline's change rate, or that the knowledge leaves at the end of the term."
+      },
+      {
+       "id": "ds-ops-load",
+       "role": "Head of IT operations",
+       "position": "My six engineers cannot absorb pager for 48 workloads in nine months even with a shadow rota.",
+       "strongestArgument": "The operations group has no production Kubernetes experience and its current incident volume already fills the week.",
+       "whatWouldMoveThem": "A named hiring plan with start dates before cutover, and a cap on the pages they would carry."
+      }
+     ],
+     "hiddenEvidence": [
+      {
+       "id": "he-pipeline-authors",
+       "clue": "The Terraform pipeline has commit history but no reviewing maintainer outside the programme.",
+       "reveals": "Whether anyone in operations has ever merged a pipeline change, which decides how real the shadow rota is.",
+       "howToFind": "Ask the repository owner for the last twelve months of merged pull requests and their authors."
+      },
+      {
+       "id": "he-attrition",
+       "clue": "Nobody has counted how many of the fourteen plan to stay if the roles move.",
+       "reveals": "Whether keeping the team is even available, or whether the programme engineers leave regardless of the decision.",
+       "howToFind": "Ask the programme director and HR for retention conversations already held with the team."
+      }
+     ]
+    }
+   },
+   {
+    "id": "plt-oncall-across-timezones",
+    "title": "Publish the follow-the-sun rota or pay for a real night shift?",
+    "persona": "platform",
+    "orgType": "regulated-bank",
+    "origin": "synthetic-case",
+    "reviewStatus": "draft",
+    "tags": [
+     "operating model",
+     "on-call",
+     "follow-the-sun",
+     "payments",
+     "service levels"
+    ],
+    "context": "A bank runs its payments API on Azure across three engineering teams in Singapore, London and Denver, eleven engineers each. A follow-the-sun rota was published last quarter covering three shifts. In practice the night shift is covered by volunteers who are also on the next day's standup: of 38 night pages a month, 47 percent are acknowledged after thirty minutes, and the service description the regulator has seen promises a four-hour recovery objective. The head of engineering has to decide whether to publish the rota as designed, pay for a dedicated night shift, or re-scope the service to business hours.",
+    "options": [
+     {
+      "id": "a",
+      "name": "Publish the rota as designed",
+      "summary": "Hold each team to its published shift and manage the night acknowledgements through performance reporting.",
+      "violates": [
+       "bf-headcount"
+      ],
+      "reversibilityClass": "two-way",
+      "exitCost": "low: the rota can be withdrawn at the next planning cycle",
+      "scores": {
+       "c1": 2,
+       "c2": 5,
+       "c3": 1,
+       "c4": 5
+      }
+     },
+     {
+      "id": "b",
+      "name": "Paid night shift in one region",
+      "summary": "Create a dedicated, compensated night shift in one region with a handover to the other two.",
+      "violates": [],
+      "reversibilityClass": "staged",
+      "exitCost": "medium: the shift becomes an expectation once engineers reorganise their lives around it",
+      "scores": {
+       "c1": 5,
+       "c2": 3,
+       "c3": 5,
+       "c4": 3
+      }
+     },
+     {
+      "id": "c",
+      "name": "Outsource the night window",
+      "summary": "Invoke the incumbent integrator's night-operations clause and hand the night window to them.",
+      "violates": [],
+      "reversibilityClass": "staged",
+      "exitCost": "medium: the clause can be ended at renewal but the internal night habit will have gone",
+      "scores": {
+       "c1": 5,
+       "c2": 2,
+       "c3": 4,
+       "c4": 4
+      }
+     },
+     {
+      "id": "d",
+      "name": "Business hours plus degraded mode",
+      "summary": "Re-scope the service description to business hours and design a degraded mode that holds overnight.",
+      "violates": [
+       "bf-slo"
+      ],
+      "reversibilityClass": "one-way",
+      "exitCost": "high: a weaker published service description is hard to restore with the regulator",
+      "scores": {
+       "c1": 2,
+       "c2": 4,
+       "c3": 4,
+       "c4": 2
+      }
+     }
+    ],
+    "criteria": [
+     {
+      "id": "c1",
+      "name": "Coverage at 03:00",
+      "weight": 30
+     },
+     {
+      "id": "c2",
+      "name": "Cost of the rota",
+      "weight": 25
+     },
+     {
+      "id": "c3",
+      "name": "Engineer sustainability",
+      "weight": 25
+     },
+     {
+      "id": "c4",
+      "name": "Speed to implement",
+      "weight": 20
+     }
+    ],
+    "brownfieldConstraints": [
+     {
+      "id": "bf-headcount",
+      "type": "skill-gap",
+      "statement": "Headcount is frozen at eleven engineers per team until the next financial year.",
+      "negotiable": false,
+      "horizonMonths": 9,
+      "owner": "Head of engineering"
+     },
+     {
+      "id": "bf-integrator",
+      "type": "contractual-lock-in",
+      "statement": "The incumbent integrator's contract contains a night-operations clause the bank has never invoked.",
+      "negotiable": true,
+      "horizonMonths": 14,
+      "owner": "Vendor management"
+     },
+     {
+      "id": "bf-slo",
+      "type": "legacy-dependency",
+      "statement": "The payments API carries a four-hour recovery objective in a regulator-facing service description.",
+      "negotiable": false,
+      "horizonMonths": 24,
+      "owner": "Service owner"
+     }
+    ],
+    "modelJustification": "Option B. A published rota that is not staffed is a control that exists on paper and fails at 03:00, which is exactly when the four-hour recovery objective is measured. Paying one region for a real night shift concentrates the cost where the coverage gap is, keeps the pager with people who can fix the service, and does not depend on a vendor's escalation path. It is slower to stand up than simply publishing, but publishing has already been tried. What would change the answer: headcount released for two additional engineers per team, which would make the published rota affordable as designed.",
+    "preMortem": "The paid shift is staffed by volunteers from the same three teams, so the people on nights are also on days and the attrition simply moves. Failure mode: paying a night allowance without changing who is expected to be awake.",
+    "revisitTrigger": {
+     "type": "metric",
+     "metric": {
+      "name": "night pages acknowledged after 30 minutes",
+      "threshold": "15 per month"
+     },
+     "suggestion": "If night acknowledgements fall below fifteen a month, reconsider whether a dedicated shift is still needed."
+    },
+    "rubricNotes": {
+     "brownfieldFit": "A strong answer respects the headcount freeze, keeps the four-hour objective intact, and does not assume the integrator's clause is free or fast.",
+     "aiWorkload": false,
+     "aiWorkloadNote": "No model workloads are involved; the case turns on who is awake at 03:00."
+    },
+    "hyperscalerContext": {
+     "primaryCloud": "azure",
+     "secondaryCloud": null,
+     "cloudSpecificHook": "The payments API runs in three Azure regions with zone-redundant services, so the platform rarely fails and the pages are almost always application faults that need the owning team."
+    },
+    "whoLoses": [
+     "The engineers in the region that takes the night shift, who carry the pages for all three teams.",
+     "The integrator, whose night-operations clause becomes an obligation rather than a clause."
+    ],
+    "mitigationForLoser": "Give the night shift a compressed week and a hard handover hour, and rotate which region takes the shift each quarter.",
+    "accountableRole": "Head of engineering",
+    "consultedRoles": [
+     "Service owner",
+     "Vendor management",
+     "HR business partner"
+    ],
+    "evidenceAvailable": [
+     "Thirty-eight night pages a month with acknowledgement times",
+     "The published rota and its actual coverage",
+     "The service description with the four-hour objective"
+    ],
+    "evidenceMissing": [
+     "How many night pages are actionable versus noise",
+     "Whether the integrator's night clause has a cost attached"
+    ],
+    "timePressurePrompt": "The regulator's next operational resilience review is in six weeks and will ask for evidence that the four-hour objective is achievable overnight.",
+    "optionCount": 4,
+    "criteriaCount": 4,
+    "boardroom": {
+     "dialectPacks": {
+      "azure": {
+       "services": [
+        "Azure Monitor",
+        "Azure Service Health",
+        "Action Groups",
+        "Azure Regions"
+       ],
+       "constraint": "Alert routing and escalation inherit the roster, so an unstaffed shift turns an Action Group into a queue rather than a page.",
+       "defensibleAnswer": "Staff one region properly and route the escalation policy to it, rather than spreading a thin rota across three.",
+       "trap": "Assuming zone redundancy in the platform removes the need for night cover, when application faults still page a human."
+      },
+      "aws": {
+       "services": [
+        "CloudWatch Alarms",
+        "AWS Systems Manager Incident Manager",
+        "Route 53 health checks",
+        "IAM Identity Center"
+       ],
+       "constraint": "Incident Manager escalation plans follow the on-call schedule attached to them, so an empty schedule silently escalates to nobody.",
+       "defensibleAnswer": "Attach the escalation plan to a schedule with real coverage in one region and test it at night.",
+       "trap": "Buying an incident tooling upgrade to fix an availability-of-humans problem."
+      }
+     },
+     "quantitativeModel": {
+      "question": "What does real night coverage cost against the rota as designed?",
+      "formula": "annual cover cost = engineers on shift x loaded cost x shift factor",
+      "inputs": [
+       {
+        "name": "Engineers on the night shift",
+        "unit": "FTE"
+       },
+       {
+        "name": "Loaded cost per engineer",
+        "unit": "currency per year"
+       },
+       {
+        "name": "Night pages per month",
+        "unit": "count"
+       },
+       {
+        "name": "Median night acknowledgement",
+        "unit": "minutes"
+       }
+      ],
+      "breakEven": "Eleven engineers at 140k loaded is 1.54M a year across three teams; a three-engineer night shift is 420k, which fits inside the existing envelope if headcount is released rather than added.",
+      "sensitivity": "Below about twenty night pages a month a dedicated shift costs more per page than the integrator's retainer; above thirty the integrator's escalation lag starts to show against the four-hour objective."
+     },
+     "injects": [
+      {
+       "id": "inj-volunteer-quits",
+       "stage": "framing",
+       "prompt": "The one engineer who covers most Denver nights hands in notice and names the rota as the reason.",
+       "implication": "The informal cover disappears before any formal decision is made, so the gap is immediate rather than planned.",
+       "probe": "Who is on the pager next month, and what do you tell them?"
+      },
+      {
+       "id": "inj-integrator-price",
+       "stage": "options",
+       "prompt": "The integrator prices the night clause at a level that consumes the whole discretionary training budget.",
+       "implication": "The outsourced option competes directly with the team's ability to keep its skills current.",
+       "probe": "What do you give up to buy the night window?"
+      },
+      {
+       "id": "inj-audit-evidence",
+       "stage": "commit",
+       "prompt": "The resilience review asks for the last ninety days of night acknowledgement evidence, by team.",
+       "implication": "Whatever you choose has to produce evidence from next month, not from the next reorganisation.",
+       "probe": "What evidence will exist in ninety days that does not exist today?"
+      }
+     ],
+     "redFlags": [
+      {
+       "id": "rf-rota-as-control",
+       "signal": "Treats a published rota as evidence of coverage",
+       "whyItMatters": "The objective is measured on recovery, not on a schedule that exists in a document.",
+       "whatGoodLooksLike": "Shows acknowledgement times per shift and names who is awake."
+      },
+      {
+       "id": "rf-volunteer-model",
+       "signal": "Relies on volunteers to cover the gap informally",
+       "whyItMatters": "Volunteer cover fails silently and takes the volunteer with it.",
+       "whatGoodLooksLike": "Compensates the shift explicitly and caps consecutive nights."
+      },
+      {
+       "id": "rf-weaken-slo",
+       "signal": "Solves the coverage gap by weakening the published objective",
+       "whyItMatters": "A regulator-facing service description is a commitment, not a tuning parameter.",
+       "whatGoodLooksLike": "Keeps the objective and changes the staffing or the architecture behind it."
+      }
+     ],
+     "dissent": [
+      {
+       "id": "ds-vendor-night",
+       "role": "Vendor manager",
+       "position": "The integrator already runs night operations for four other banks and can start inside a month.",
+       "strongestArgument": "The clause exists, the capability exists, and it is faster than recruiting a shift inside a headcount freeze.",
+       "whatWouldMoveThem": "Evidence that their escalation path cannot reach the application owners, who are the only people who can fix these faults."
+      },
+      {
+       "id": "ds-ops-manager",
+       "role": "Operations manager",
+       "position": "Publishing the rota as designed is the only option that fits the headcount freeze this year.",
+       "strongestArgument": "Any paid shift needs headcount or budget that is not available until the next financial year.",
+       "whatWouldMoveThem": "A reallocation inside the existing envelope that does not add heads."
+      }
+     ],
+     "hiddenEvidence": [
+      {
+       "id": "he-page-noise",
+       "clue": "Nobody has classified the night pages into actionable and noise.",
+       "reveals": "Whether the coverage problem is real or a symptom of alerting that pages humans for things a runbook could absorb.",
+       "howToFind": "Ask the on-call leads for the last quarter's pages with their resolution notes."
+      },
+      {
+       "id": "he-clause-terms",
+       "clue": "The night-operations clause has never been priced or read by anyone in engineering.",
+       "reveals": "Whether the outsourced option is a month away or a negotiation that will outlast the review.",
+       "howToFind": "Vendor management holds the contract and the integrator's service catalogue."
+      }
+     ]
+    }
+   },
+   {
+    "id": "str-platform-team-funding",
+    "title": "Fund the platform team as a product or let the project end?",
+    "persona": "strategy",
+    "orgType": "retail",
+    "origin": "synthetic-case",
+    "reviewStatus": "draft",
+    "tags": [
+     "operating model",
+     "funding",
+     "platform team",
+     "chargeback",
+     "golden path"
+    ],
+    "context": "A retailer with 210 stores built a platform team of nine engineers to give 34 product teams a paved path to production: pipeline templates, environment provisioning and a policy baseline on Google Cloud. The team shipped the first version in fourteen months and 120 applications now deploy through it. Its funding is a project line that closes with the current fiscal year in five months, and two of the nine engineers are contractors whose engagements end on the same date. Finance has no mechanism to bill product teams for shared engineering. The CFO has to decide whether to fund the team as a product with chargeback, fund it centrally, or let the project close and hand the assets to infrastructure operations.",
+    "options": [
+     {
+      "id": "a",
+      "name": "Let the project close",
+      "summary": "Hand the templates and pipelines to infrastructure operations and stop funding a dedicated team.",
+      "violates": [
+       "bf-fiscal"
+      ],
+      "reversibilityClass": "one-way",
+      "exitCost": "high: the paved path decays and rebuilding it costs another programme",
+      "scores": {
+       "c1": 2,
+       "c2": 4,
+       "c3": 2,
+       "c4": 4
+      }
+     },
+     {
+      "id": "b",
+      "name": "Product team with chargeback",
+      "summary": "Fund nine engineers as a product and bill product teams a per-team rate for the paved path.",
+      "violates": [],
+      "reversibilityClass": "staged",
+      "exitCost": "medium: chargeback can be withdrawn but the price signal is hard to un-teach",
+      "scores": {
+       "c1": 5,
+       "c2": 4,
+       "c3": 4,
+       "c4": 3
+      }
+     },
+     {
+      "id": "c",
+      "name": "Product team, central budget",
+      "summary": "Fund nine engineers as a product on the central technology budget with no chargeback.",
+      "violates": [],
+      "reversibilityClass": "two-way",
+      "exitCost": "low: the funding line can move between central and distributed later",
+      "scores": {
+       "c1": 5,
+       "c2": 2,
+       "c3": 5,
+       "c4": 3
+      }
+     },
+     {
+      "id": "d",
+      "name": "Smaller team at forty percent",
+      "summary": "Fund four engineers to maintain the paved path and stop new capability work.",
+      "violates": [],
+      "reversibilityClass": "two-way",
+      "exitCost": "low: the team can grow again if demand returns",
+      "scores": {
+       "c1": 3,
+       "c2": 3,
+       "c3": 3,
+       "c4": 5
+      }
+     }
+    ],
+    "criteria": [
+     {
+      "id": "c1",
+      "name": "Durability of the capability",
+      "weight": 30
+     },
+     {
+      "id": "c2",
+      "name": "Cost transparency",
+      "weight": 25
+     },
+     {
+      "id": "c3",
+      "name": "Adoption of the paved path",
+      "weight": 25
+     },
+     {
+      "id": "c4",
+      "name": "Time to a funding decision",
+      "weight": 20
+     }
+    ],
+    "brownfieldConstraints": [
+     {
+      "id": "bf-fiscal",
+      "type": "contractual-lock-in",
+      "statement": "The platform team's funding line closes with the current fiscal year and cannot carry over.",
+      "negotiable": true,
+      "horizonMonths": 5,
+      "owner": "Finance director"
+     },
+     {
+      "id": "bf-chargeback",
+      "type": "legacy-dependency",
+      "statement": "Finance has no mechanism to bill product teams monthly for shared engineering.",
+      "negotiable": true,
+      "horizonMonths": 12,
+      "owner": "Financial controller"
+     },
+     {
+      "id": "bf-contractors",
+      "type": "skill-gap",
+      "statement": "Two of the nine platform engineers are contractors whose engagements end in five months.",
+      "negotiable": false,
+      "horizonMonths": 5,
+      "owner": "Platform lead"
+     }
+    ],
+    "modelJustification": "Option B. The capability only stays funded if someone can see what it costs and what it buys, and chargeback is the only option that puts a price in front of the 34 teams consuming it. It is slower to stand up than a central line and less comfortable than the status quo, but a central budget reproduces the project funding problem in a new form: the platform competes every year with feature delivery and loses. What would change the answer: a finance mechanism that already allocates shared engineering costs, which would make option C faster and just as durable.",
+    "preMortem": "Chargeback is priced per team rather than per consumption, so the largest teams pay the least per deploy and the smallest teams leave the paved path. Failure mode: a price that does not track the cost it is meant to expose.",
+    "revisitTrigger": {
+     "type": "metric",
+     "metric": {
+      "name": "teams on the paved path",
+      "threshold": "below 25"
+     },
+     "suggestion": "If fewer than 25 of 34 teams remain on the paved path after two quarters of chargeback, revisit the pricing model."
+    },
+    "rubricNotes": {
+     "brownfieldFit": "A strong answer survives the fiscal-year cliff, accounts for two contractors leaving, and does not assume a chargeback mechanism exists today.",
+     "aiWorkload": false,
+     "aiWorkloadNote": "No model workloads are involved; the decision is how a shared capability is paid for."
+    },
+    "hyperscalerContext": {
+     "primaryCloud": "gcp",
+     "secondaryCloud": null,
+     "cloudSpecificHook": "The paved path is built on Google Cloud project factories and policy constraints, so the platform team owns the default project configuration for every product team."
+    },
+    "whoLoses": [
+     "The 34 product teams, who gain a visible cost for something that felt free.",
+     "The platform team, who move from shipping features to running a service with customers."
+    ],
+    "mitigationForLoser": "Phase the chargeback in at half rate for two quarters and publish what the rate buys, line by line.",
+    "accountableRole": "CTO",
+    "consultedRoles": [
+     "CFO",
+     "Finance director",
+     "Platform lead",
+     "Product leadership"
+    ],
+    "evidenceAvailable": [
+     "Deployment counts through the paved path",
+     "The project's funding line and end date",
+     "Contractor engagement end dates"
+    ],
+    "evidenceMissing": [
+     "What product teams would pay rather than use the paved path",
+     "The real maintenance load of the templates"
+    ],
+    "timePressurePrompt": "The fiscal-year budget submission closes in five weeks and the team's funding line is not in the draft.",
+    "optionCount": 4,
+    "criteriaCount": 4,
+    "boardroom": {
+     "dialectPacks": {
+      "gcp": {
+       "services": [
+        "Google Cloud project factory",
+        "Organization Policy Service",
+        "Cloud Build",
+        "IAM"
+       ],
+       "constraint": "Organization policies and the project factory are inherited defaults, so an unmaintained paved path silently sets the wrong default for every new project.",
+       "defensibleAnswer": "Fund the team that owns the organization policies and the project factory, and show each product team what it pays for them.",
+       "trap": "Funding a template library as a one-off deliverable when the real product is the default configuration of every new project."
+      },
+      "aws": {
+       "services": [
+        "AWS Control Tower",
+        "Service Catalog",
+        "AWS Organizations",
+        "CodePipeline"
+       ],
+       "constraint": "Service Catalog portfolios and Control Tower controls are inherited, so the same unmaintained default problem appears in a different control surface.",
+       "defensibleAnswer": "Keep one owner for the inherited defaults and price them to the teams consuming them.",
+       "trap": "Assuming a second provider's equivalent makes the platform cheaper to run rather than doubling the defaults to maintain."
+      }
+     },
+     "quantitativeModel": {
+      "question": "What does the paved path cost per product team per year?",
+      "formula": "annual platform cost = engineers x loaded cost; cost per team = annual platform cost / teams on the path",
+      "inputs": [
+       {
+        "name": "Platform engineers",
+        "unit": "FTE"
+       },
+       {
+        "name": "Loaded cost per engineer",
+        "unit": "currency per year"
+       },
+       {
+        "name": "Teams on the paved path",
+        "unit": "count"
+       },
+       {
+        "name": "Proposed chargeback rate",
+        "unit": "currency per team per year"
+       }
+      ],
+      "breakEven": "Nine engineers at 160k loaded is 1.44M a year; chargeback across 34 teams at 42k each is 1.428M, within one percent of the cost.",
+      "sensitivity": "Below about twenty teams the chargeback rate per team passes 70k and product leaders will rebuild the work inside their own budgets."
+     },
+     "injects": [
+      {
+       "id": "inj-contractor-exit",
+       "stage": "framing",
+       "prompt": "Both contractors confirm they will not extend, and they are the only two people who understand the policy baseline.",
+       "implication": "Whatever funding model is chosen has to include replacing the capability, not just paying for it.",
+       "probe": "What does the first ninety days of the new funding buy?"
+      },
+      {
+       "id": "inj-product-revolt",
+       "stage": "options",
+       "prompt": "Three of the largest product teams say they will run their own pipelines rather than pay a per-team rate.",
+       "implication": "Chargeback changes the adoption numbers the platform was built to improve.",
+       "probe": "What do you offer the largest teams so they stay?"
+      },
+      {
+       "id": "inj-cfo-question",
+       "stage": "commit",
+       "prompt": "The CFO asks for the cost per product team per year and what would happen if the team were halved.",
+       "implication": "A capability argument without a unit cost loses to a budget cut with one.",
+       "probe": "What is the unit cost, and what breaks first if you halve the team?"
+      }
+     ],
+     "redFlags": [
+      {
+       "id": "rf-project-thinking",
+       "signal": "Describes the platform as delivered rather than operated",
+       "whyItMatters": "A delivered artefact has no owner for the next requirement change.",
+       "whatGoodLooksLike": "Names the run budget, the owner and the change cadence."
+      },
+      {
+       "id": "rf-free-platform",
+       "signal": "Keeps the platform free to its consumers",
+       "whyItMatters": "A free shared service is the first line cut when budgets tighten.",
+       "whatGoodLooksLike": "Puts a visible price on the paved path and shows what it buys."
+      },
+      {
+       "id": "rf-halve-and-hope",
+       "signal": "Cuts the team to a maintenance rump",
+       "whyItMatters": "Maintenance without capability work lets the defaults drift from the estate.",
+       "whatGoodLooksLike": "States what the smaller team stops doing and what degrades as a result."
+      }
+     ],
+     "dissent": [
+      {
+       "id": "ds-cfo-central",
+       "role": "CFO",
+       "position": "A central line is simpler than building a billing mechanism finance does not have.",
+       "strongestArgument": "Chargeback needs a billing process, a dispute path and a pricing model, all of which cost money before they save any.",
+       "whatWouldMoveThem": "A chargeback pilot with two willing teams that shows the price changes behaviour."
+      },
+      {
+       "id": "ds-product-lead",
+       "role": "Product lead",
+       "position": "I will not pay for a pipeline I can build in a week with a template.",
+       "strongestArgument": "The paved path saves setup time but not enough to justify a per-team rate when the templates are public.",
+       "whatWouldMoveThem": "Evidence of what the paved path prevents: failed audits, drifted policies or duplicated security reviews."
+      }
+     ],
+     "hiddenEvidence": [
+      {
+       "id": "he-maintenance-load",
+       "clue": "Nobody has recorded how much of the team's week goes to maintenance rather than new capability.",
+       "reveals": "Whether nine engineers is the right size, which decides how defensible the budget request is.",
+       "howToFind": "Ask the platform lead for the last quarter's issue tracker split between maintenance and new work."
+      },
+      {
+       "id": "he-shadow-pipelines",
+       "clue": "Some teams already run their own pipelines and nobody has counted them.",
+       "reveals": "The real adoption rate behind the 120 applications, and whether chargeback would accelerate the drift.",
+       "howToFind": "Ask each product team which pipeline their production deploys actually use."
+      }
+     ]
+    }
+   },
+   {
+    "id": "plt-centre-of-excellence-gate",
+    "title": "Keep the centre of excellence as the approver or move its control into code?",
+    "persona": "platform",
+    "orgType": "public-sector",
+    "origin": "synthetic-case",
+    "reviewStatus": "draft",
+    "tags": [
+     "operating model",
+     "centre of excellence",
+     "policy as code",
+     "onboarding",
+     "governance"
+    ],
+    "context": "A public-sector agency runs 62 Azure subscriptions across 24 delivery teams. A cloud centre of excellence of seven people reviews every landing-zone change and every new subscription request. The queue holds 140 change requests, the median wait for a review is eleven days, and teams have started provisioning outside the approved pattern to avoid the queue. The chief digital officer has to decide whether to keep the centre as sole approver, move the standard controls into policy as code with the centre owning the policy repository, delegate approval to platform champions in each team, or add reviewers.",
+    "options": [
+     {
+      "id": "a",
+      "name": "Keep the centre as approver",
+      "summary": "Hold the current model and manage the queue with better reporting and prioritisation.",
+      "violates": [
+       "bf-mandate"
+      ],
+      "reversibilityClass": "two-way",
+      "exitCost": "low: the model can change at any time but the queue persists",
+      "scores": {
+       "c1": 2,
+       "c2": 5,
+       "c3": 1,
+       "c4": 4
+      }
+     },
+     {
+      "id": "b",
+      "name": "Policy in code, centre owns policy",
+      "summary": "Encode the standard controls as policy and let the centre own the policy repository and its exceptions.",
+      "violates": [],
+      "reversibilityClass": "staged",
+      "exitCost": "medium: policy coverage has to be built before the queue can shrink",
+      "scores": {
+       "c1": 5,
+       "c2": 4,
+       "c3": 5,
+       "c4": 2
+      }
+     },
+     {
+      "id": "c",
+      "name": "Delegate to platform champions",
+      "summary": "Give each team a trained champion who approves standard changes, with the centre auditing afterwards.",
+      "violates": [],
+      "reversibilityClass": "two-way",
+      "exitCost": "low: approval authority can be withdrawn team by team",
+      "scores": {
+       "c1": 5,
+       "c2": 2,
+       "c3": 4,
+       "c4": 4
+      }
+     },
+     {
+      "id": "d",
+      "name": "Add three reviewers",
+      "summary": "Grow the centre to ten people and work the queue down with more capacity.",
+      "violates": [],
+      "reversibilityClass": "two-way",
+      "exitCost": "low: the additional posts end with the funding",
+      "scores": {
+       "c1": 3,
+       "c2": 4,
+       "c3": 3,
+       "c4": 5
+      }
+     }
+    ],
+    "criteria": [
+     {
+      "id": "c1",
+      "name": "Time to onboard a team",
+      "weight": 30
+     },
+     {
+      "id": "c2",
+      "name": "Control consistency",
+      "weight": 25
+     },
+     {
+      "id": "c3",
+      "name": "Load on the centre",
+      "weight": 25
+     },
+     {
+      "id": "c4",
+      "name": "Reversibility",
+      "weight": 20
+     }
+    ],
+    "brownfieldConstraints": [
+     {
+      "id": "bf-mandate",
+      "type": "contractual-lock-in",
+      "statement": "The agency's security mandate names the centre of excellence as the approving authority for cloud change.",
+      "negotiable": true,
+      "horizonMonths": 18,
+      "owner": "Chief digital officer"
+     },
+     {
+      "id": "bf-posts",
+      "type": "skill-gap",
+      "statement": "The centre has seven funded posts and three of them are filled by contractors ending this year.",
+      "negotiable": false,
+      "horizonMonths": 10,
+      "owner": "Head of cloud"
+     },
+     {
+      "id": "bf-audit",
+      "type": "legacy-dependency",
+      "statement": "The auditor's last report asked for evidence that every change was reviewed by a competent person.",
+      "negotiable": false,
+      "horizonMonths": 12,
+      "owner": "Head of assurance"
+     }
+    ],
+    "modelJustification": "Option B. The queue is not a capacity problem, it is a design problem: the centre reviews work that a policy could evaluate in seconds, and only the exceptions need a person. Moving the standard controls into policy as code keeps the mandate satisfied, gives the auditor evidence by construction, and leaves the centre owning the thing it is uniquely qualified to own. Delegating to champions is faster but spreads judgement that the mandate assigns to the centre. What would change the answer: a mandate change that lets teams approve their own standard changes, which would make delegation the cheaper path.",
+    "preMortem": "Policy coverage reaches the easy eighty percent and the hard twenty percent still queues, so the median wait falls from eleven days to nine and everyone concludes nothing changed. Failure mode: automating the standard cases without measuring the exception rate that remains.",
+    "revisitTrigger": {
+     "type": "metric",
+     "metric": {
+      "name": "median review wait in days",
+      "threshold": "above 5"
+     },
+     "suggestion": "If the median wait is still above five days two quarters after policy coverage, the exception path is the bottleneck."
+    },
+    "rubricNotes": {
+     "brownfieldFit": "A strong answer keeps the mandate's approver role intact, accounts for three contractor posts ending, and gives the auditor evidence rather than an assurance.",
+     "aiWorkload": false,
+     "aiWorkloadNote": "No model workloads are involved; the case is about where approval authority sits."
+    },
+    "hyperscalerContext": {
+     "primaryCloud": "azure",
+     "secondaryCloud": null,
+     "cloudSpecificHook": "The agency's subscriptions sit under a management group hierarchy with Azure Policy assignments, so the centre already owns a control surface it is not using."
+    },
+    "whoLoses": [
+     "The delivery teams, who lose the champion model that let them move without a central queue.",
+     "The centre, which gives up approving standard changes and keeps only exceptions."
+    ],
+    "mitigationForLoser": "Give teams a documented exception route with a two-day service level, and move the centre's reviews to the exceptions it can still add judgement to.",
+    "accountableRole": "Chief digital officer",
+    "consultedRoles": [
+     "Head of assurance",
+     "Head of cloud",
+     "Delivery director"
+    ],
+    "evidenceAvailable": [
+     "The 140-request queue with wait times",
+     "Policy assignments already deployed at management group level",
+     "The auditor's last report"
+    ],
+    "evidenceMissing": [
+     "What proportion of requests are standard versus exceptions",
+     "How many teams already provision outside the approved pattern"
+    ],
+    "timePressurePrompt": "The auditor returns in eight weeks and the delivery director has escalated the onboarding wait to the permanent secretary.",
+    "optionCount": 4,
+    "criteriaCount": 4,
+    "boardroom": {
+     "dialectPacks": {
+      "azure": {
+       "services": [
+        "Azure Policy",
+        "Management Groups",
+        "Azure Landing Zone Accelerator",
+        "Microsoft Defender for Cloud"
+       ],
+       "constraint": "Policy assignments at management group scope are inherited by every subscription, so the centre can enforce a standard without reviewing each request.",
+       "defensibleAnswer": "Encode the standard controls as policy at management group scope and review only the exemptions.",
+       "trap": "Adding reviewers to a queue whose real content is work a policy assignment could evaluate."
+      },
+      "aws": {
+       "services": [
+        "AWS Organizations",
+        "Service Control Policies",
+        "AWS Config",
+        "Control Tower"
+       ],
+       "constraint": "Service control policies and Config rules provide the same inherited enforcement, so the design question is identical in a different control surface.",
+       "defensibleAnswer": "Keep the standard controls inherited and reserve human review for exceptions.",
+       "trap": "Migrating to another provider to escape the queue, which reproduces the same approval model under a new name."
+      }
+     },
+     "quantitativeModel": {
+      "question": "How much reviewer capacity does the standard case actually need?",
+      "formula": "reviews per reviewer = queued requests / reviewers; residual queue = requests x exception share",
+      "inputs": [
+       {
+        "name": "Queued change requests",
+        "unit": "count"
+       },
+       {
+        "name": "Centre reviewers",
+        "unit": "FTE"
+       },
+       {
+        "name": "Share that are standard changes",
+        "unit": "percent"
+       },
+       {
+        "name": "Median review wait",
+        "unit": "days"
+       }
+      ],
+      "breakEven": "Seven reviewers against 140 queued requests is twenty requests per reviewer; if four in five are standard changes, policy in code removes most of the queue without a hire.",
+      "sensitivity": "If exceptions stay above a quarter of requests, the centre is still the bottleneck and only the queue's name has changed."
+     },
+     "injects": [
+      {
+       "id": "inj-contractors",
+       "stage": "framing",
+       "prompt": "Two of the centre's contractors confirm they leave in ten months and their policy knowledge is undocumented.",
+       "implication": "The centre's capacity is going down, not up, which removes the option of working the queue harder.",
+       "probe": "What has to be written down before they go?"
+      },
+      {
+       "id": "inj-shadow-provisioning",
+       "stage": "options",
+       "prompt": "Assurance finds four subscriptions provisioned outside the approved pattern, each created to avoid the queue.",
+       "implication": "The current model is already failing its own control objective, which changes what 'safe' means in this decision.",
+       "probe": "What do you do about the four subscriptions, and what stops the fifth?"
+      },
+      {
+       "id": "inj-audit-question",
+       "stage": "commit",
+       "prompt": "The auditor asks who approved each of the last two hundred changes and on what evidence.",
+       "implication": "The answer has to be producible from a system, not reconstructed from memory and email.",
+       "probe": "What evidence will you be able to show, and where does it come from?"
+      }
+     ],
+     "redFlags": [
+      {
+       "id": "rf-queue-as-control",
+       "signal": "Treats the approval queue as the control",
+       "whyItMatters": "A queue that teams route around provides assurance without coverage.",
+       "whatGoodLooksLike": "Shows the control enforced in the platform and the exceptions reviewed by a person."
+      },
+      {
+       "id": "rf-more-reviewers",
+       "signal": "Answers a throughput problem with headcount",
+       "whyItMatters": "Adding reviewers scales the review of work that should not need review.",
+       "whatGoodLooksLike": "Removes the standard cases first, then sizes the exception path."
+      },
+      {
+       "id": "rf-champions-unowned",
+       "signal": "Delegates approval without an audit trail or a revocation path",
+       "whyItMatters": "Distributed authority without evidence fails the mandate it was meant to satisfy.",
+       "whatGoodLooksLike": "Names who can withdraw a champion's authority and what the audit trail records."
+      }
+     ],
+     "dissent": [
+      {
+       "id": "ds-assurance",
+       "role": "Head of assurance",
+       "position": "A policy assignment is not a competent person, and the mandate says a competent person reviews the change.",
+       "strongestArgument": "The auditor's finding was about human review, and replacing it with automation invites the same finding next year.",
+       "whatWouldMoveThem": "Evidence that the policy blocks the change before deployment and records who approved the exception."
+      },
+      {
+       "id": "ds-delivery",
+       "role": "Delivery director",
+       "position": "Delegating to champions is the only option that removes the wait this quarter.",
+       "strongestArgument": "Policy coverage takes months to build and the teams are already provisioning outside the pattern.",
+       "whatWouldMoveThem": "A staged policy rollout that removes the wait for the most common request first."
+      }
+     ],
+     "hiddenEvidence": [
+      {
+       "id": "he-request-mix",
+       "clue": "The queue has never been classified by request type.",
+       "reveals": "What share of the queue a policy could absorb, which decides whether the centre is a bottleneck or a capacity problem.",
+       "howToFind": "Ask the centre for the last quarter's queue with the request category recorded."
+      },
+      {
+       "id": "he-policy-gaps",
+       "clue": "Several policy assignments are deployed in audit mode rather than deny.",
+       "reveals": "How much enforcement already exists but is not being applied, which changes the effort estimate.",
+       "howToFind": "Ask the cloud platform lead for the current policy assignment report."
+      }
+     ]
+    }
+   },
+   {
+    "id": "sec-embedded-vs-central-security",
+    "title": "Should embedded security engineers report to product or to the CISO?",
+    "persona": "security",
+    "orgType": "regulated-bank",
+    "origin": "synthetic-case",
+    "reviewStatus": "draft",
+    "tags": [
+     "operating model",
+     "security engineering",
+     "reporting lines",
+     "remediation",
+     "audit"
+    ],
+    "context": "A bank has nine embedded security engineers across six product lines on AWS. Three report to the CISO; six report to product vice presidents who are measured on delivery dates. There are 212 open security findings, 34 percent are past their agreed service level, and the last internal audit found that remediation plans were accepted without a security owner. The CISO has to decide whether to leave reporting lines as they are, move all nine into the security function with a product-facing charter, keep them embedded but give the CISO a veto on their objectives, or centralise reviews as well as people.",
+    "options": [
+     {
+      "id": "a",
+      "name": "Leave reporting lines",
+      "summary": "Keep the current split and improve remediation tracking through reporting and escalation.",
+      "violates": [
+       "bf-audit"
+      ],
+      "reversibilityClass": "two-way",
+      "exitCost": "low: nothing structural changes",
+      "scores": {
+       "c1": 2,
+       "c2": 4,
+       "c3": 2,
+       "c4": 3
+      }
+     },
+     {
+      "id": "b",
+      "name": "Move all nine to CISO",
+      "summary": "Move every embedded engineer into the security function and keep them working inside product teams.",
+      "violates": [],
+      "reversibilityClass": "staged",
+      "exitCost": "medium: reporting lines can move back but the product relationship has to be rebuilt",
+      "scores": {
+       "c1": 5,
+       "c2": 3,
+       "c3": 5,
+       "c4": 4
+      }
+     },
+     {
+      "id": "c",
+      "name": "Embedded with CISO veto",
+      "summary": "Keep the engineers in product teams and give the CISO a veto over their objectives and appraisals.",
+      "violates": [],
+      "reversibilityClass": "two-way",
+      "exitCost": "low: the veto can be adjusted without moving anyone",
+      "scores": {
+       "c1": 4,
+       "c2": 4,
+       "c3": 4,
+       "c4": 4
+      }
+     },
+     {
+      "id": "d",
+      "name": "Centralise people and reviews",
+      "summary": "Move all nine to the CISO and centralise security review into a single team that product must book.",
+      "violates": [
+       "bf-delivery"
+      ],
+      "reversibilityClass": "one-way",
+      "exitCost": "high: a central review team becomes the only path and is hard to dismantle",
+      "scores": {
+       "c1": 5,
+       "c2": 1,
+       "c3": 4,
+       "c4": 2
+      }
+     }
+    ],
+    "criteria": [
+     {
+      "id": "c1",
+      "name": "Clarity of risk ownership",
+      "weight": 30
+     },
+     {
+      "id": "c2",
+      "name": "Delivery speed",
+      "weight": 25
+     },
+     {
+      "id": "c3",
+      "name": "Remediation rate",
+      "weight": 25
+     },
+     {
+      "id": "c4",
+      "name": "Retention of security talent",
+      "weight": 20
+     }
+    ],
+    "brownfieldConstraints": [
+     {
+      "id": "bf-audit",
+      "type": "contractual-lock-in",
+      "statement": "The internal audit finding requires a named security owner for every accepted remediation plan.",
+      "negotiable": false,
+      "horizonMonths": 6,
+      "owner": "Head of internal audit"
+     },
+     {
+      "id": "bf-delivery",
+      "type": "legacy-dependency",
+      "statement": "Product lines are committed to regulator-facing delivery dates that cannot absorb a central review queue.",
+      "negotiable": false,
+      "horizonMonths": 12,
+      "owner": "Chief operating officer"
+     },
+     {
+      "id": "bf-grade",
+      "type": "skill-gap",
+      "statement": "Security engineers are graded on a security career ladder that product managers cannot assess.",
+      "negotiable": true,
+      "horizonMonths": 9,
+      "owner": "HR business partner"
+     }
+    ],
+    "modelJustification": "Option B. Risk ownership without staff is the condition the audit found, and only moving the reporting line fixes it while keeping the engineers inside the product teams where they are useful. The veto option improves the paperwork without changing who the engineers answer to when a release date is at stake, and centralising reviews would satisfy the audit while creating the queue the delivery commitments cannot absorb. What would change the answer: a mandate that makes product leaders jointly accountable for security outcomes, which would make the veto model real rather than nominal.",
+    "preMortem": "The engineers move to the CISO and stop being invited to design reviews, so they find problems later and remediation slows. Failure mode: changing the reporting line without writing the product-facing charter that keeps them in the room.",
+    "revisitTrigger": {
+     "type": "metric",
+     "metric": {
+      "name": "findings past service level",
+      "threshold": "above 10 percent"
+     },
+     "suggestion": "If overdue findings stay above ten percent two quarters after the change, the constraint is capacity rather than reporting lines."
+    },
+    "rubricNotes": {
+     "brownfieldFit": "A strong answer satisfies the audit finding, keeps the delivery commitments intact, and accounts for a security career ladder product managers cannot assess.",
+     "aiWorkload": false,
+     "aiWorkloadNote": "No model workloads are involved; the case is about where security accountability sits."
+    },
+    "hyperscalerContext": {
+     "primaryCloud": "aws",
+     "secondaryCloud": null,
+     "cloudSpecificHook": "Guardrails live in AWS Organizations and Security Hub across a multi-account estate, so the engineers who can change them sit inside product accounts."
+    },
+    "whoLoses": [
+     "The six product vice presidents, who lose direct control of security capacity in their teams.",
+     "The embedded engineers, whose objectives now come from two directions."
+    ],
+    "mitigationForLoser": "Write a charter that gives product the demand channel and the CISO the priority call, and publish the response times product can expect.",
+    "accountableRole": "CISO",
+    "consultedRoles": [
+     "Chief operating officer",
+     "HR business partner",
+     "Head of internal audit",
+     "Product leadership"
+    ],
+    "evidenceAvailable": [
+     "The 212 open findings with age and service level",
+     "Current reporting lines and objectives",
+     "The audit finding on remediation ownership"
+    ],
+    "evidenceMissing": [
+     "How many findings were raised inside design reviews versus after release",
+     "Whether the six product-embedded engineers want to move"
+    ],
+    "timePressurePrompt": "Internal audit issues its follow-up report in six weeks and the CISO must show a structural change, not a tracking improvement.",
+    "optionCount": 4,
+    "criteriaCount": 4,
+    "boardroom": {
+     "dialectPacks": {
+      "aws": {
+       "services": [
+        "AWS Organizations",
+        "AWS Security Hub",
+        "IAM Access Analyzer",
+        "AWS Config"
+       ],
+       "constraint": "Security Hub findings aggregate centrally while remediation happens in product accounts, so accountability crosses the reporting line either way.",
+       "defensibleAnswer": "Move the people to the security function and keep their hands on the product accounts where the fixes are made.",
+       "trap": "Centralising reviews to satisfy an audit finding, then discovering the delivery commitments cannot absorb the queue."
+      },
+      "azure": {
+       "services": [
+        "Microsoft Defender for Cloud",
+        "Azure Policy",
+        "Microsoft Entra ID",
+        "Management Groups"
+       ],
+       "constraint": "Defender for Cloud recommendations are per subscription, so remediation ownership has to be assigned per subscription regardless of who reviews.",
+       "defensibleAnswer": "Assign remediation ownership per subscription and give the security function the staff who act on it.",
+       "trap": "Measuring security performance by recommendation count rather than by who closed what."
+      }
+     },
+     "quantitativeModel": {
+      "question": "How much overdue remediation does the structure actually carry?",
+      "formula": "overdue findings = open findings x share past service level; cost = engineers x loaded cost",
+      "inputs": [
+       {
+        "name": "Open findings",
+        "unit": "count"
+       },
+       {
+        "name": "Share past service level",
+        "unit": "percent"
+       },
+       {
+        "name": "Embedded security engineers",
+        "unit": "FTE"
+       },
+       {
+        "name": "Loaded cost per engineer",
+        "unit": "currency per year"
+       }
+      ],
+      "breakEven": "Nine engineers at 210k loaded is about 1.89M a year; 34 percent of 212 findings is roughly 72 overdue, which the structure carries regardless of who signs the objectives.",
+      "sensitivity": "If overdue findings fall below ten percent after the change, reporting was the problem; if they do not move, capacity is."
+     },
+     "injects": [
+      {
+       "id": "inj-vp-objection",
+       "stage": "framing",
+       "prompt": "Two product vice presidents say they will not release engineers to a security reporting line during the delivery window.",
+       "implication": "The move has to be negotiated with the people who currently hold the headcount.",
+       "probe": "What do they get in exchange for releasing the engineers?"
+      },
+      {
+       "id": "inj-engineer-exit",
+       "stage": "options",
+       "prompt": "One embedded engineer resigns and names the ambiguity about who sets their objectives.",
+       "implication": "Delay itself has a cost, and the current structure is already losing the people it depends on.",
+       "probe": "What do you tell the remaining eight this week?"
+      },
+      {
+       "id": "inj-audit-evidence",
+       "stage": "commit",
+       "prompt": "The auditor asks for the name of the security owner on each of the 212 findings.",
+       "implication": "The answer must be a field in a system, not a statement of intent.",
+       "probe": "Where does that name come from, and who maintains it?"
+      }
+     ],
+     "redFlags": [
+      {
+       "id": "rf-matrix-hope",
+       "signal": "Fixes accountability with a dotted line",
+       "whyItMatters": "A dotted line loses every argument about a release date.",
+       "whatGoodLooksLike": "Names one reporting line and one appraisal owner per engineer."
+      },
+      {
+       "id": "rf-tracking-not-structure",
+       "signal": "Answers an ownership finding with better tracking",
+       "whyItMatters": "The audit found no owner, and a dashboard does not create one.",
+       "whatGoodLooksLike": "Changes who the engineers answer to and records it in the objectives."
+      },
+      {
+       "id": "rf-central-review",
+       "signal": "Centralises review to create a control point",
+       "whyItMatters": "A central queue collides with fixed delivery dates and gets bypassed.",
+       "whatGoodLooksLike": "Keeps review inside the product cadence with a named security decision-maker."
+      }
+     ],
+     "dissent": [
+      {
+       "id": "ds-vp-delivery",
+       "role": "Product vice president",
+       "position": "Security engineers work best inside the team, and moving the line makes them visitors.",
+       "strongestArgument": "The engineers who ship with the team understand the design, and a security function that only reviews finds problems later.",
+       "whatWouldMoveThem": "A charter with guaranteed allocation and a security voice in design reviews."
+      },
+      {
+       "id": "ds-hr-ladder",
+       "role": "HR business partner",
+       "position": "The veto model gets the accountability without a reorganisation nobody has time for.",
+       "strongestArgument": "Product managers cannot assess a security career ladder, so the veto fixes the appraisal gap in weeks rather than quarters.",
+       "whatWouldMoveThem": "Evidence that the veto has been overruled in practice on a release decision."
+      }
+     ],
+     "hiddenEvidence": [
+      {
+       "id": "he-finding-origin",
+       "clue": "The finding register does not record whether a finding was raised in design review or after release.",
+       "reveals": "Whether embedded engineers are preventing issues or documenting them late, which decides how much the reporting line matters.",
+       "howToFind": "Ask the security operations lead for the register with the discovery stage recorded."
+      },
+      {
+       "id": "he-retention",
+       "clue": "Nobody has asked the six product-embedded engineers whether they would move.",
+       "reveals": "Whether the structural change is available at all, or whether it triggers resignations.",
+       "howToFind": "Ask HR for the last two engagement survey cuts by reporting line."
+      }
+     ]
+    }
+   },
+   {
+    "id": "plt-build-vs-buy-sre",
+    "title": "Buy reliability as a managed service and cut the SRE team?",
+    "persona": "platform",
+    "orgType": "scale-up",
+    "origin": "synthetic-case",
+    "reviewStatus": "draft",
+    "tags": [
+     "operating model",
+     "reliability",
+     "managed services",
+     "runbooks",
+     "incident response"
+    ],
+    "context": "A payments scale-up runs 40 services on managed Google Cloud infrastructure with an SRE team of four. Last quarter produced three incidents, all caused by dependency saturation rather than host failure, and one took 90 minutes to diagnose because nobody had a runbook for the dependency. A vendor offers a managed reliability platform with alert correlation and automated remediation for 240k a year. The CTO has to decide whether to cut the SRE team to two and buy the platform, buy the platform and keep the team at four while writing the runbooks, keep the team and build the runbooks without the purchase, or hire two more SREs.",
+    "options": [
+     {
+      "id": "a",
+      "name": "Cut to two and buy",
+      "summary": "Buy the managed platform, reduce the SRE team to two, and rely on automated remediation.",
+      "violates": [
+       "bf-runbooks"
+      ],
+      "reversibilityClass": "one-way",
+      "exitCost": "high: the two who remain cannot rebuild the team's coverage quickly",
+      "scores": {
+       "c1": 2,
+       "c2": 4,
+       "c3": 1,
+       "c4": 5
+      }
+     },
+     {
+      "id": "b",
+      "name": "Buy and keep four",
+      "summary": "Buy the platform, keep four SREs, and spend the freed time writing the runbooks the incidents exposed.",
+      "violates": [],
+      "reversibilityClass": "staged",
+      "exitCost": "medium: the platform contract has a term but the runbooks stay",
+      "scores": {
+       "c1": 5,
+       "c2": 3,
+       "c3": 5,
+       "c4": 3
+      }
+     },
+     {
+      "id": "c",
+      "name": "Keep four, write runbooks",
+      "summary": "Skip the purchase and have the existing team write and exercise the runbooks for the failure modes seen so far.",
+      "violates": [],
+      "reversibilityClass": "two-way",
+      "exitCost": "low: nothing is contracted",
+      "scores": {
+       "c1": 4,
+       "c2": 4,
+       "c3": 5,
+       "c4": 2
+      }
+     },
+     {
+      "id": "d",
+      "name": "Hire two more SREs",
+      "summary": "Grow the team to six and absorb the alert load with people rather than tooling.",
+      "violates": [
+       "bf-hiring"
+      ],
+      "reversibilityClass": "one-way",
+      "exitCost": "high: headcount is hard to reduce once filled",
+      "scores": {
+       "c1": 4,
+       "c2": 1,
+       "c3": 4,
+       "c4": 2
+      }
+     }
+    ],
+    "criteria": [
+     {
+      "id": "c1",
+      "name": "Reliability of the critical path",
+      "weight": 30
+     },
+     {
+      "id": "c2",
+      "name": "Cost",
+      "weight": 25
+     },
+     {
+      "id": "c3",
+      "name": "Operational knowledge",
+      "weight": 25
+     },
+     {
+      "id": "c4",
+      "name": "Time to effect",
+      "weight": 20
+     }
+    ],
+    "brownfieldConstraints": [
+     {
+      "id": "bf-runbooks",
+      "type": "skill-gap",
+      "statement": "The team has no written runbook for the dependency failure mode that caused last quarter's incidents.",
+      "negotiable": false,
+      "horizonMonths": 6,
+      "owner": "Head of engineering"
+     },
+     {
+      "id": "bf-hiring",
+      "type": "legacy-dependency",
+      "statement": "The hiring plan for the next two quarters is already committed to product engineering roles.",
+      "negotiable": true,
+      "horizonMonths": 6,
+      "owner": "CTO"
+     },
+     {
+      "id": "bf-contract",
+      "type": "contractual-lock-in",
+      "statement": "The vendor's platform contract runs for two years with no mid-term exit without penalty.",
+      "negotiable": true,
+      "horizonMonths": 24,
+      "owner": "Finance"
+     }
+    ],
+    "modelJustification": "Option B. The incidents were not host failures, so a platform that correlates alerts does not remove the cause; the missing artefact is the runbook for the dependency and the judgement to use it. Buying the platform and keeping the team buys the time to write those runbooks, and the contract term means the purchase has to earn its place alongside the knowledge rather than instead of it. Option C is close and cheaper, but it spends the team's time on tooling they would otherwise get for a fixed price. What would change the answer: evidence that the platform's automated remediation actually covers dependency saturation, which would make the cut to two defensible.",
+    "preMortem": "The platform is bought, the runbooks are written, and the team still cannot staff a weekend because four people cannot cover 40 services. Failure mode: treating a tooling purchase as a capacity decision.",
+    "revisitTrigger": {
+     "type": "event",
+     "event": {
+      "desc": "A fourth incident with the same dependency failure mode"
+     },
+     "suggestion": "If the same failure mode appears again after the runbooks exist, the problem is design rather than operations."
+    },
+    "rubricNotes": {
+     "brownfieldFit": "A strong answer separates tooling from capacity, keeps the runbook gap as the binding constraint, and respects the committed hiring plan.",
+     "aiWorkload": false,
+     "aiWorkloadNote": "No model workloads are involved; the case is about where reliability knowledge lives."
+    },
+    "hyperscalerContext": {
+     "primaryCloud": "gcp",
+     "secondaryCloud": null,
+     "cloudSpecificHook": "The estate runs on managed Google Cloud services, so the failure modes are quota, dependency saturation and bad deploys rather than host maintenance."
+    },
+    "whoLoses": [
+     "The two SREs who would have been cut, if the cheaper option wins elsewhere.",
+     "The product teams, whose feature work competes with the platform purchase."
+    ],
+    "mitigationForLoser": "Ring-fence two days a week of the team's time for runbook work and publish which services are covered each month.",
+    "accountableRole": "CTO",
+    "consultedRoles": [
+     "Head of engineering",
+     "Finance",
+     "SRE lead"
+    ],
+    "evidenceAvailable": [
+     "Three incident reports with root causes",
+     "Current alert volume and correlation rules",
+     "The vendor's remediation coverage list"
+    ],
+    "evidenceMissing": [
+     "Whether the vendor's automation covers dependency saturation",
+     "How much of the team's week goes to alert noise"
+    ],
+    "timePressurePrompt": "The vendor's pricing holds for thirty days and the board reviews run cost at the end of the quarter.",
+    "optionCount": 4,
+    "criteriaCount": 4,
+    "boardroom": {
+     "dialectPacks": {
+      "gcp": {
+       "services": [
+        "Google Cloud Monitoring",
+        "Cloud Run",
+        "Cloud Quotas",
+        "Error Reporting"
+       ],
+       "constraint": "Managed services remove host maintenance but leave the workload's own failure modes, so the platform team's knowledge is about quotas and dependencies.",
+       "defensibleAnswer": "Buy the correlation tooling and spend the team's time on the failure modes the tooling cannot remediate.",
+       "trap": "Assuming a managed control plane transfers operational knowledge, then cutting the people who hold it."
+      },
+      "aws": {
+       "services": [
+        "CloudWatch",
+        "AWS X-Ray",
+        "Service Quotas",
+        "AWS Health"
+       ],
+       "constraint": "The same split applies: the provider owns the control plane, the customer owns quotas, dependencies and deploys.",
+       "defensibleAnswer": "Keep the knowledge that the provider does not sell you.",
+       "trap": "Buying observability depth as a substitute for the runbooks the incidents actually exposed."
+      }
+     },
+     "quantitativeModel": {
+      "question": "What does the purchase save against the team it would replace?",
+      "formula": "annual saving = engineers removed x loaded cost - platform contract cost",
+      "inputs": [
+       {
+        "name": "SRE engineers today",
+        "unit": "FTE"
+       },
+       {
+        "name": "Loaded cost per engineer",
+        "unit": "currency per year"
+       },
+       {
+        "name": "Platform contract",
+        "unit": "currency per year"
+       },
+       {
+        "name": "Incidents last quarter",
+        "unit": "count"
+       }
+      ],
+      "breakEven": "Four SREs at 190k loaded is 760k a year; the platform is 240k, so cutting to two saves 380k and buys a tool that cannot write the runbooks.",
+      "sensitivity": "The saving disappears after one repeat of the dependency-saturation incident if it costs more than a day of the critical path."
+     },
+     "injects": [
+      {
+       "id": "inj-vendor-coverage",
+       "stage": "framing",
+       "prompt": "The vendor confirms its automated remediation covers host and network faults but not application dependency saturation.",
+       "implication": "The incidents that motivated the purchase are outside the product's coverage.",
+       "probe": "What still pages a human at 02:00 after the purchase?"
+      },
+      {
+       "id": "inj-weekend",
+       "stage": "options",
+       "prompt": "The team admits four people cannot cover a weekend for 40 services even with better correlation.",
+       "implication": "Capacity is a constraint independent of tooling, which changes the arithmetic of cutting to two.",
+       "probe": "Who is on call on Saturday, and what happens if two services fail at once?"
+      },
+      {
+       "id": "inj-board-cost",
+       "stage": "commit",
+       "prompt": "The board asks what the 240k buys that the existing monitoring does not.",
+       "implication": "The purchase has to be justified on a specific failure mode, not on category leadership.",
+       "probe": "Which incident would have been shorter, and by how much?"
+      }
+     ],
+     "redFlags": [
+      {
+       "id": "rf-tool-as-knowledge",
+       "signal": "Treats a platform purchase as a transfer of operational knowledge",
+       "whyItMatters": "Automation covers the failures it was built for, not the ones this estate has.",
+       "whatGoodLooksLike": "Names which failure modes the tool covers and who still owns the rest."
+      },
+      {
+       "id": "rf-cut-before-learn",
+       "signal": "Reduces the team in the same decision as the purchase",
+       "whyItMatters": "The people who would learn the new tool are the people being removed.",
+       "whatGoodLooksLike": "Keeps the team through one full quarter of running the tool."
+      },
+      {
+       "id": "rf-headcount-answer",
+       "signal": "Solves reliability by hiring without fixing the failure mode",
+       "whyItMatters": "More people absorb pages; they do not remove the dependency saturation.",
+       "whatGoodLooksLike": "Pairs any hiring with a design change for the failure that recurs."
+      }
+     ],
+     "dissent": [
+      {
+       "id": "ds-cfo-cut",
+       "role": "CFO",
+       "position": "If the platform automates remediation, paying for both the platform and four SREs is double cover.",
+       "strongestArgument": "380k a year of engineering cost is the largest line in the proposal and the vendor's coverage list looks broad.",
+       "whatWouldMoveThem": "Evidence that the incidents were outside the vendor's coverage and that the team is what shortened them."
+      },
+      {
+       "id": "ds-sre-lead",
+       "role": "SRE lead",
+       "position": "Four people cannot carry a weekend rota for 40 services, so the honest answer is more people, not more tooling.",
+       "strongestArgument": "The 90-minute diagnosis happened because nobody was awake with the context, not because the alerts were uncorrelated.",
+       "whatWouldMoveThem": "A rota design that gives genuine coverage with four, or automation that removes the page entirely."
+      }
+     ],
+     "hiddenEvidence": [
+      {
+       "id": "he-alert-noise",
+       "clue": "Nobody has measured how many of the team's pages are actionable.",
+       "reveals": "Whether the team is short of people or short of signal, which changes the whole arithmetic.",
+       "howToFind": "Ask the SRE lead for one month of pages with their resolution and whether action was taken."
+      },
+      {
+       "id": "he-dependency-owner",
+       "clue": "The saturated dependency is owned by a team that has never been in the incident review.",
+       "reveals": "Whether the fix belongs in design rather than operations.",
+       "howToFind": "Ask who owns the dependency and whether they attended the post-incident review."
+      }
+     ]
+    }
+   },
+   {
+    "id": "str-retention-after-outage",
+    "title": "Fund two more engineers or a resilience programme after the outage?",
+    "persona": "strategy",
+    "orgType": "healthcare",
+    "origin": "synthetic-case",
+    "reviewStatus": "draft",
+    "tags": [
+     "operating model",
+     "outage",
+     "attrition",
+     "resilience",
+     "board decision"
+    ],
+    "context": "A healthcare provider lost its patient portal for six hours across two cloud providers. Three engineers worked 41 hours across the weekend; two resigned within six weeks and both named on-call load in their exit interviews. The incident report records 17,400 lost patient sessions and no mention of the resignations. The board has approved funding for two additional SRE heads and the CTO must decide whether to take the heads, spend the same money on a resilience programme with a named owner and an on-call load budget, take the heads plus a review of on-call, or commission a resilience audit first.",
+    "options": [
+     {
+      "id": "a",
+      "name": "Take the two heads",
+      "summary": "Fill the two approved SRE posts and leave the operating model as it is.",
+      "violates": [
+       "bf-attrition"
+      ],
+      "reversibilityClass": "two-way",
+      "exitCost": "low: headcount can be redirected but the model stays the same",
+      "scores": {
+       "c1": 3,
+       "c2": 2,
+       "c3": 4,
+       "c4": 3
+      }
+     },
+     {
+      "id": "b",
+      "name": "Resilience programme with owner",
+      "summary": "Spend the money on a programme with a named owner, a failure-mode backlog and a published on-call load budget.",
+      "violates": [],
+      "reversibilityClass": "staged",
+      "exitCost": "medium: a programme needs governance that outlives the first quarter",
+      "scores": {
+       "c1": 5,
+       "c2": 5,
+       "c3": 3,
+       "c4": 4
+      }
+     },
+     {
+      "id": "c",
+      "name": "Heads plus on-call review",
+      "summary": "Fill the two posts and commission a review of on-call load and escalation.",
+      "violates": [],
+      "reversibilityClass": "two-way",
+      "exitCost": "low: the review ends and the heads remain",
+      "scores": {
+       "c1": 4,
+       "c2": 4,
+       "c3": 4,
+       "c4": 4
+      }
+     },
+     {
+      "id": "d",
+      "name": "Resilience audit first",
+      "summary": "Commission an external resilience audit before committing the funding.",
+      "violates": [
+       "bf-board"
+      ],
+      "reversibilityClass": "two-way",
+      "exitCost": "low: an audit can be stopped but the funding window closes",
+      "scores": {
+       "c1": 2,
+       "c2": 3,
+       "c3": 4,
+       "c4": 2
+      }
+     }
+    ],
+    "criteria": [
+     {
+      "id": "c1",
+      "name": "Prevention of recurrence",
+      "weight": 30
+     },
+     {
+      "id": "c2",
+      "name": "Staff retention",
+      "weight": 25
+     },
+     {
+      "id": "c3",
+      "name": "Cost",
+      "weight": 25
+     },
+     {
+      "id": "c4",
+      "name": "Evidence for the board",
+      "weight": 20
+     }
+    ],
+    "brownfieldConstraints": [
+     {
+      "id": "bf-attrition",
+      "type": "skill-gap",
+      "statement": "Two of the nine engineers who can operate the portal have resigned and their replacements are not hired.",
+      "negotiable": false,
+      "horizonMonths": 6,
+      "owner": "Head of infrastructure"
+     },
+     {
+      "id": "bf-board",
+      "type": "contractual-lock-in",
+      "statement": "The board approved two heads this quarter and expects the money spent before the next board meeting.",
+      "negotiable": true,
+      "horizonMonths": 3,
+      "owner": "CFO"
+     },
+     {
+      "id": "bf-clinical",
+      "type": "legacy-dependency",
+      "statement": "The portal shares an identity dependency with the clinical records system that cannot be changed this year.",
+      "negotiable": false,
+      "horizonMonths": 12,
+      "owner": "Chief clinical information officer"
+     }
+    ],
+    "modelJustification": "Option B. The outage was survivable; the resignations are not, because they remove the people who would handle the next one. A programme with a named owner and a published on-call load budget addresses both the failure mode and the reason people left, and it uses the approved money without assuming two hires will fix a design problem. Taking the heads is the comfortable answer and it is the one that leaves the operating model untouched. What would change the answer: evidence that the failure mode was a one-off capacity issue rather than a design gap, which would make additional heads the proportionate response.",
+    "preMortem": "The programme produces a risk register and a set of documents, the on-call load does not change, and the next resignation cites the same reason. Failure mode: a programme that reports progress without changing who is paged.",
+    "revisitTrigger": {
+     "type": "metric",
+     "metric": {
+      "name": "voluntary attrition among portal engineers",
+      "threshold": "above 1 per quarter"
+     },
+     "suggestion": "If attrition continues above one engineer a quarter, the on-call model rather than the funding is the cause."
+    },
+    "rubricNotes": {
+     "brownfieldFit": "A strong answer accounts for the two resignations already in flight, the board's spending deadline, and the identity dependency with clinical records.",
+     "aiWorkload": false,
+     "aiWorkloadNote": "No model workloads are involved; the case is about how an outage's real cost is counted."
+    },
+    "hyperscalerContext": {
+     "primaryCloud": "multi",
+     "secondaryCloud": "hybrid",
+     "cloudSpecificHook": "The portal spans two providers with a shared identity dependency on the clinical records system, so failover works technically while the identity path remains the single point of failure.",
+     "secondaryCloudNote": "The clinical records system stays in the on-premises data centre this year."
+    },
+    "whoLoses": [
+     "The engineers expecting relief from two additional hires.",
+     "The board, which approved heads and is offered a programme instead."
+    ],
+    "mitigationForLoser": "Hire one head as planned and spend the second on the programme, so the rota improves while the design work starts.",
+    "accountableRole": "CTO",
+    "consultedRoles": [
+     "CFO",
+     "Chief clinical information officer",
+     "Head of infrastructure"
+    ],
+    "evidenceAvailable": [
+     "The incident timeline and lost sessions",
+     "Two exit interviews naming on-call load",
+     "The on-call rota for the last six months"
+    ],
+    "evidenceMissing": [
+     "Whether the identity dependency caused the length of the outage",
+     "The current on-call load per engineer per month"
+    ],
+    "timePressurePrompt": "The next board meeting is in four weeks and the approved funding lapses if it is not committed.",
+    "optionCount": 4,
+    "criteriaCount": 4,
+    "boardroom": {
+     "dialectPacks": {
+      "aws": {
+       "services": [
+        "Route 53",
+        "Elastic Load Balancing",
+        "AWS Identity and Access Management",
+        "CloudWatch"
+       ],
+       "constraint": "DNS and load balancing failover work without the identity path, which is where the recovery time was actually spent.",
+       "defensibleAnswer": "Fund the failure mode that dominated recovery time rather than the one that failed over cleanly.",
+       "trap": "Adding regional redundancy to the part of the path that already failed over, and calling the resilience work done."
+      },
+      "azure": {
+       "services": [
+        "Azure Front Door",
+        "Azure Traffic Manager",
+        "Microsoft Entra ID",
+        "Azure Monitor"
+       ],
+       "constraint": "Traffic management and identity are separate failure domains, so a traffic failover test says nothing about the identity path.",
+       "defensibleAnswer": "Test the identity path explicitly and staff the team that operates it.",
+       "trap": "Treating a successful traffic failover as evidence the whole service recovers."
+      }
+     },
+     "quantitativeModel": {
+      "question": "What did the outage actually cost against what the resignations cost?",
+      "formula": "lost sessions = outage hours x sessions per hour; replacement cost = resignations x share of annual salary",
+      "inputs": [
+       {
+        "name": "Outage hours",
+        "unit": "hours"
+       },
+       {
+        "name": "Sessions per hour",
+        "unit": "count"
+       },
+       {
+        "name": "Engineers who resigned",
+        "unit": "count"
+       },
+       {
+        "name": "Overtime hours worked",
+        "unit": "hours"
+       }
+      ],
+      "breakEven": "Six hours at 2,900 sessions an hour is 17,400 lost sessions, against 41 hours of overtime for three engineers and two resignations whose replacement cost is roughly half a year of salary each.",
+      "sensitivity": "At two resignations a quarter, replacement cost passes the annual cost of two additional heads inside a year."
+     },
+     "injects": [
+      {
+       "id": "inj-third-resignation",
+       "stage": "framing",
+       "prompt": "A third engineer asks for a transfer out of the portal team before the board meets.",
+       "implication": "The attrition is accelerating, which makes the retention half of the decision urgent rather than strategic.",
+       "probe": "What do you offer them this week, and what do you tell the board?"
+      },
+      {
+       "id": "inj-identity-cause",
+       "stage": "options",
+       "prompt": "The post-incident review finds the recovery time was dominated by the identity dependency, not by the provider failover.",
+       "implication": "The two additional heads would staff a failure mode that was not the constraint.",
+       "probe": "What does the money buy if the identity path is the real constraint?"
+      },
+      {
+       "id": "inj-board-number",
+       "stage": "commit",
+       "prompt": "The board asks what the outage cost and what the funding prevents next time.",
+       "implication": "The case has to be made in the board's units, which are money and risk rather than engineering effort.",
+       "probe": "What number do you put in front of them, and what does it exclude?"
+      }
+     ],
+     "redFlags": [
+      {
+       "id": "rf-incident-report-only",
+       "signal": "Counts the outage in transactions only",
+       "whyItMatters": "The cost that decides the next year is the people who left, and the report does not count them.",
+       "whatGoodLooksLike": "Puts attrition and on-call load in the same report as lost sessions."
+      },
+      {
+       "id": "rf-heads-as-fix",
+       "signal": "Treats additional headcount as a resilience strategy",
+       "whyItMatters": "More people absorb pages and leave for the same reason.",
+       "whatGoodLooksLike": "Pairs any hiring with a change to the failure mode and the rota."
+      },
+      {
+       "id": "rf-audit-as-delay",
+       "signal": "Commissions an audit instead of committing the funding",
+       "whyItMatters": "The evidence needed is already in two exit interviews.",
+       "whatGoodLooksLike": "Uses the evidence available and spends the funding window."
+      }
+     ],
+     "dissent": [
+      {
+       "id": "ds-cfo-heads",
+       "role": "CFO",
+       "position": "Two heads are a known cost with a known output; a programme is an open-ended commitment.",
+       "strongestArgument": "The board approved headcount because it is measurable, and a programme will return in six months asking for more.",
+       "whatWouldMoveThem": "A programme with a fixed term, a named owner and a published measure of on-call load."
+      },
+      {
+       "id": "ds-clinical",
+       "role": "Chief clinical information officer",
+       "position": "The identity dependency is the constraint, and neither option touches it this year.",
+       "strongestArgument": "Recovery was dominated by a system that cannot change until next year, so the funding should buy mitigation around it rather than more operators.",
+       "whatWouldMoveThem": "A mitigation plan for the identity path that does not require changing the clinical system."
+      }
+     ],
+     "hiddenEvidence": [
+      {
+       "id": "he-oncall-hours",
+       "clue": "Nobody has totalled the on-call hours the team carried in the six months before the outage.",
+       "reveals": "Whether the resignations were caused by the outage or by the months before it.",
+       "howToFind": "Ask the rota owner for six months of pager hours per engineer."
+      },
+      {
+       "id": "he-identity-owner",
+       "clue": "The identity dependency has no named owner in either provider's estate.",
+       "reveals": "Who would have shortened the recovery, and whether the constraint is ownership rather than technology.",
+       "howToFind": "Ask both platform leads who owns the identity integration and when it was last tested."
+      }
+     ]
+    }
+   },
+   {
+    "id": "plt-documentation-decay",
+    "title": "Rewrite the runbooks or prove them under pressure?",
+    "persona": "platform",
+    "orgType": "manufacturer",
+    "origin": "synthetic-case",
+    "reviewStatus": "draft",
+    "tags": [
+     "operating model",
+     "runbooks",
+     "disaster recovery",
+     "audit evidence",
+     "game day"
+    ],
+    "context": "A manufacturer's migration left 31 runbooks covering the AWS estate. The last review was nineteen months ago, four of the 31 reference consoles, roles or resource names that no longer exist, and the last disaster recovery test was 22 months ago. An auditor has asked for evidence that the recovery procedures work, not that they exist. The head of infrastructure has to decide whether to rewrite all 31 this quarter, run a quarterly game day and fix what breaks with the runbooks as an output, hire a technical writer to refresh all 31 with a quarterly review, or assign each runbook an owner with an annual review.",
+    "options": [
+     {
+      "id": "a",
+      "name": "Rewrite all 31 this quarter",
+      "summary": "Put the team on documentation for a quarter and produce a complete, current set of runbooks.",
+      "violates": [
+       "bf-capacity"
+      ],
+      "reversibilityClass": "two-way",
+      "exitCost": "low: the effort is spent whether or not the procedures work",
+      "scores": {
+       "c1": 4,
+       "c2": 2,
+       "c3": 4,
+       "c4": 1
+      }
+     },
+     {
+      "id": "b",
+      "name": "Quarterly game day",
+      "summary": "Run one failure scenario per quarter for real, fix what breaks, and treat the runbooks as the record of what was proven.",
+      "violates": [],
+      "reversibilityClass": "staged",
+      "exitCost": "medium: the cadence has to survive the first busy quarter",
+      "scores": {
+       "c1": 5,
+       "c2": 4,
+       "c3": 5,
+       "c4": 3
+      }
+     },
+     {
+      "id": "c",
+      "name": "Technical writer refresh",
+      "summary": "Hire a technical writer to bring all 31 up to date and put them on a quarterly review cycle.",
+      "violates": [],
+      "reversibilityClass": "two-way",
+      "exitCost": "low: the contract ends and the documents remain",
+      "scores": {
+       "c1": 4,
+       "c2": 3,
+       "c3": 5,
+       "c4": 4
+      }
+     },
+     {
+      "id": "d",
+      "name": "Owner per runbook",
+      "summary": "Assign each runbook to an owner who reviews it annually.",
+      "violates": [],
+      "reversibilityClass": "two-way",
+      "exitCost": "low: ownership can be reassigned",
+      "scores": {
+       "c1": 3,
+       "c2": 4,
+       "c3": 3,
+       "c4": 5
+      }
+     }
+    ],
+    "criteria": [
+     {
+      "id": "c1",
+      "name": "Recoverability under pressure",
+      "weight": 30
+     },
+     {
+      "id": "c2",
+      "name": "Ongoing cost",
+      "weight": 25
+     },
+     {
+      "id": "c3",
+      "name": "Audit evidence",
+      "weight": 25
+     },
+     {
+      "id": "c4",
+      "name": "Effort to reach",
+      "weight": 20
+     }
+    ],
+    "brownfieldConstraints": [
+     {
+      "id": "bf-capacity",
+      "type": "skill-gap",
+      "statement": "The infrastructure team has four engineers and no slack for a quarter of documentation work.",
+      "negotiable": false,
+      "horizonMonths": 3,
+      "owner": "Head of infrastructure"
+     },
+     {
+      "id": "bf-audit",
+      "type": "contractual-lock-in",
+      "statement": "The auditor requires evidence that recovery procedures were exercised, not that they were written.",
+      "negotiable": false,
+      "horizonMonths": 4,
+      "owner": "Head of assurance"
+     },
+     {
+      "id": "bf-plant",
+      "type": "legacy-dependency",
+      "statement": "Two plant systems have recovery steps that require a site visit and cannot be tested remotely.",
+      "negotiable": true,
+      "horizonMonths": 12,
+      "owner": "Plant operations"
+     }
+    ],
+    "modelJustification": "Option B. The auditor is asking a question that documents cannot answer, and four of the 31 runbooks are already provably wrong. Exercising one scenario a quarter produces both the evidence and the corrections, and it costs three engineer-days instead of a quarter of the team's year. Refreshing the documents makes them look right without proving anything, which is the exact failure the audit found. What would change the answer: an auditor who accepts a documented review process as evidence of recoverability, which would make the owner-per-runbook option sufficient.",
+    "preMortem": "The first game day is run, the fixes are made, and the second is cancelled for a release, then the third, and the runbooks return to their previous state. Failure mode: a cadence that depends on finding a quiet quarter.",
+    "revisitTrigger": {
+     "type": "event",
+     "event": {
+      "desc": "A recovery that fails because a runbook step no longer matches the estate"
+     },
+     "suggestion": "If a real recovery fails on a stale step, the exercise cadence is not working and should be scheduled rather than opportunistic."
+    },
+    "rubricNotes": {
+     "brownfieldFit": "A strong answer produces evidence rather than documents, respects four engineers with no slack, and handles the two plant systems that cannot be tested remotely.",
+     "aiWorkload": false,
+     "aiWorkloadNote": "No model workloads are involved; the case is about proving recovery rather than describing it."
+    },
+    "hyperscalerContext": {
+     "primaryCloud": "aws",
+     "secondaryCloud": null,
+     "cloudSpecificHook": "The estate is AWS accounts provisioned by pipeline, so console-based runbook steps broke when the console paths changed and the pipeline became the only route."
+    },
+    "whoLoses": [
+     "The audit team, who wanted a complete corrected document set rather than a tested subset.",
+     "The four infrastructure engineers, who give up three days a quarter to exercises."
+    ],
+    "mitigationForLoser": "Publish which scenarios are proven each quarter and show the auditor the coverage map against the estate, so an incomplete set is a stated position rather than an omission.",
+    "accountableRole": "Head of infrastructure",
+    "consultedRoles": [
+     "Head of assurance",
+     "Plant operations",
+     "Infrastructure lead"
+    ],
+    "evidenceAvailable": [
+     "The 31 runbooks with last-reviewed dates",
+     "The four that reference resources that no longer exist",
+     "The date of the last disaster recovery test"
+    ],
+    "evidenceMissing": [
+     "Which of the 31 are load-bearing in a real recovery",
+     "Whether the plant systems can be exercised without a site visit"
+    ],
+    "timePressurePrompt": "The auditor returns in four months and will sample recovery evidence rather than document existence.",
+    "optionCount": 4,
+    "criteriaCount": 4,
+    "boardroom": {
+     "dialectPacks": {
+      "aws": {
+       "services": [
+        "AWS Systems Manager Automation",
+        "AWS Backup",
+        "CloudFormation",
+        "AWS Resilience Hub"
+       ],
+       "constraint": "Automation documents that run as code are exercised every time they run, while a written runbook is only as current as its last edit.",
+       "defensibleAnswer": "Convert the load-bearing recovery steps into automation that runs in an exercise, and keep the prose as the explanation.",
+       "trap": "Refreshing documentation to satisfy an evidence request when the auditor wants a proven recovery."
+      },
+      "azure": {
+       "services": [
+        "Azure Site Recovery",
+        "Azure Automation",
+        "Azure Backup",
+        "Azure Resource Manager"
+       ],
+       "constraint": "Recovery plans in Site Recovery are testable without a full failover, which changes the cost of exercising regularly.",
+       "defensibleAnswer": "Use a test failover to produce evidence each quarter and correct the plan from what it reveals.",
+       "trap": "Buying a recovery tool and leaving the procedures untested, so the tool documents the intent rather than the practice."
+      }
+     },
+     "quantitativeModel": {
+      "question": "What does proving recovery cost against rewriting the documents?",
+      "formula": "rewrite effort = runbooks x days each; exercise effort = engineer-days per quarter x quarters",
+      "inputs": [
+       {
+        "name": "Runbooks in scope",
+        "unit": "count"
+       },
+       {
+        "name": "Days to rewrite one runbook",
+        "unit": "days"
+       },
+       {
+        "name": "Engineer-days per exercise",
+        "unit": "days"
+       },
+       {
+        "name": "Infrastructure engineers",
+        "unit": "FTE"
+       }
+      ],
+      "breakEven": "Thirty-one runbooks at two days each is 62 engineer-days, about a quarter of one team's year; a quarterly exercise costs three engineer-days and proves the six that matter.",
+      "sensitivity": "If more than six runbooks are load-bearing in a real recovery, a quarterly exercise cannot cover them and the cadence has to be monthly."
+     },
+     "injects": [
+      {
+       "id": "inj-stale-step",
+       "stage": "framing",
+       "prompt": "A routine recovery fails because the runbook's first step references a console path that was retired a year ago.",
+       "implication": "The documentation problem is already causing outages, which changes the urgency.",
+       "probe": "What do you fix first, and how do you stop the next stale step?"
+      },
+      {
+       "id": "inj-release-clash",
+       "stage": "options",
+       "prompt": "The first scheduled game day collides with a plant system release that cannot move.",
+       "implication": "The cadence has to survive the first conflict or it will not exist.",
+       "probe": "What happens to the exercise when the calendar is full?"
+      },
+      {
+       "id": "inj-audit-sample",
+       "stage": "commit",
+       "prompt": "The auditor says it will sample three recoveries and ask for the evidence for each.",
+       "implication": "Coverage of the estate matters as much as depth on one scenario.",
+       "probe": "Which three would you offer, and what would they prove?"
+      }
+     ],
+     "redFlags": [
+      {
+       "id": "rf-docs-as-evidence",
+       "signal": "Treats a current document set as evidence of recovery",
+       "whyItMatters": "A written step that has never run is a hypothesis.",
+       "whatGoodLooksLike": "Shows a dated exercise with the failures it found and fixed."
+      },
+      {
+       "id": "rf-big-bang-rewrite",
+       "signal": "Rewrites everything before proving anything",
+       "whyItMatters": "The rewrite consumes the capacity that would have proven the critical paths.",
+       "whatGoodLooksLike": "Proves the load-bearing scenarios first and rewrites from what breaks."
+      },
+      {
+       "id": "rf-annual-review",
+       "signal": "Relies on an annual review cadence",
+       "whyItMatters": "The estate changes faster than the review, so the document is stale most of the year.",
+       "whatGoodLooksLike": "Ties review to change events and exercises rather than to a calendar."
+      }
+     ],
+     "dissent": [
+      {
+       "id": "ds-audit-completeness",
+       "role": "Head of assurance",
+       "position": "An incomplete set of tested runbooks invites the same finding next year.",
+       "strongestArgument": "The auditor samples, and an untested runbook in the sample fails the report even if others were exercised.",
+       "whatWouldMoveThem": "A coverage map that states which scenarios are proven and why the rest are out of scope."
+      },
+      {
+       "id": "ds-plant-ops",
+       "role": "Plant operations",
+       "position": "Two systems cannot be exercised without a site visit, so a game day is not a complete answer.",
+       "strongestArgument": "A recovery plan that excludes the plant systems is not the recovery plan the business needs.",
+       "whatWouldMoveThem": "A scheduled site exercise with plant operations involved, even if it is annual."
+      }
+     ],
+     "hiddenEvidence": [
+      {
+       "id": "he-load-bearing",
+       "clue": "Nobody has identified which runbooks a real recovery would actually use.",
+       "reveals": "Whether the exercise should cover six scenarios or thirty-one, which decides the whole effort estimate.",
+       "howToFind": "Ask the incident leads which runbooks were opened during the last three real incidents."
+      },
+      {
+       "id": "he-automation-coverage",
+       "clue": "Some recovery steps are already automated but nobody has mapped them to the runbooks.",
+       "reveals": "How much of the documentation problem is already solved in code.",
+       "howToFind": "Ask the platform lead for the automation inventory and match it to the runbook list."
+      }
+     ]
+    }
+   },
+   {
+    "id": "str-insourcing-reversal",
+    "title": "Insource on the contracted date or keep the integrator for a year?",
+    "persona": "strategy",
+    "orgType": "public-sector",
+    "origin": "synthetic-case",
+    "reviewStatus": "draft",
+    "tags": [
+     "operating model",
+     "insourcing",
+     "knowledge transfer",
+     "outsourcing",
+     "service continuity"
+    ],
+    "context": "A government agency is bringing four citizen-facing services back in-house after seven years with a systems integrator. It has hired nine engineers, two of them from the integrator, and negotiated a twelve-week handover ending on a contracted date. The integrator's documentation covers interfaces but not the shared directory, scheduled jobs and manual reconciliations that keep the services running. The permanent secretary has committed publicly to the insourcing date. The CIO has to decide whether to insource on the contracted date, insource with two integrator engineers on twelve-month retainers and a dependency map, extend the contract twelve months and insource after, or insource only the two lowest-risk services first.",
+    "options": [
+     {
+      "id": "a",
+      "name": "Insource on the date",
+      "summary": "Complete the twelve-week handover and take over all four services on the contracted date.",
+      "violates": [
+       "bf-knowledge"
+      ],
+      "reversibilityClass": "one-way",
+      "exitCost": "high: the integrator's knowledge is gone and cannot be bought back at the old price",
+      "scores": {
+       "c1": 2,
+       "c2": 2,
+       "c3": 4,
+       "c4": 5
+      }
+     },
+     {
+      "id": "b",
+      "name": "Retainers plus dependency map",
+      "summary": "Insource on the date with two integrator engineers on twelve-month retainers and a funded dependency map.",
+      "violates": [],
+      "reversibilityClass": "staged",
+      "exitCost": "medium: the retainers end and the dependency map remains",
+      "scores": {
+       "c1": 5,
+       "c2": 5,
+       "c3": 3,
+       "c4": 3
+      }
+     },
+     {
+      "id": "c",
+      "name": "Extend twelve months",
+      "summary": "Extend the contract for a year and insource once the dependency map is complete.",
+      "violates": [
+       "bf-political"
+      ],
+      "reversibilityClass": "two-way",
+      "exitCost": "low: the extension can be shortened but the public commitment breaks",
+      "scores": {
+       "c1": 5,
+       "c2": 4,
+       "c3": 3,
+       "c4": 2
+      }
+     },
+     {
+      "id": "d",
+      "name": "Two services first",
+      "summary": "Insource the two lowest-risk services on the date and keep the other two with the integrator for a further year.",
+      "violates": [],
+      "reversibilityClass": "staged",
+      "exitCost": "medium: a split estate needs two operating models until the second phase completes",
+      "scores": {
+       "c1": 4,
+       "c2": 4,
+       "c3": 4,
+       "c4": 3
+      }
+     }
+    ],
+    "criteria": [
+     {
+      "id": "c1",
+      "name": "Service continuity",
+      "weight": 30
+     },
+     {
+      "id": "c2",
+      "name": "Knowledge transferred",
+      "weight": 25
+     },
+     {
+      "id": "c3",
+      "name": "Cost",
+      "weight": 25
+     },
+     {
+      "id": "c4",
+      "name": "Deliverability against commitments",
+      "weight": 20
+     }
+    ],
+    "brownfieldConstraints": [
+     {
+      "id": "bf-knowledge",
+      "type": "skill-gap",
+      "statement": "The new team has never operated the shared directory, scheduled jobs or manual reconciliations that keep the services running.",
+      "negotiable": false,
+      "horizonMonths": 12,
+      "owner": "CIO"
+     },
+     {
+      "id": "bf-political",
+      "type": "contractual-lock-in",
+      "statement": "The permanent secretary has committed publicly to the insourcing date in a ministerial statement.",
+      "negotiable": false,
+      "horizonMonths": 3,
+      "owner": "Permanent secretary"
+     },
+     {
+      "id": "bf-retainers",
+      "type": "contractual-lock-in",
+      "statement": "The integrator will supply named engineers on twelve-month retainers at a published rate.",
+      "negotiable": true,
+      "horizonMonths": 12,
+      "owner": "Commercial director"
+     }
+    ],
+    "modelJustification": "Option B. The public commitment is a fixed point, so the question is what travels with the service on the date. Two named engineers on retainers plus a funded dependency map buys the undocumented knowledge without moving the date, and the retainers expire into a team that has operated the estate for a year. The phased option is nearly as good but leaves two operating models and two incident processes running at once. What would change the answer: a dependency map that is already complete, which would make insourcing on the date with no retainers the right answer.",
+    "preMortem": "The retainers are used as an escalation path rather than a transfer, so at month twelve the dependency map is still the integrator's. Failure mode: paying for access without requiring the map as a deliverable.",
+    "revisitTrigger": {
+     "type": "date",
+     "date": "2027-06-30",
+     "suggestion": "At six months, check whether the dependency map covers the shared directory and reconciliations, and whether the new team has run an incident unaided."
+    },
+    "rubricNotes": {
+     "brownfieldFit": "A strong answer keeps the public date, buys the undocumented knowledge rather than assuming it transfers, and does not create two operating models it cannot staff.",
+     "aiWorkload": false,
+     "aiWorkloadNote": "No model workloads are involved; the case is about which knowledge has to travel with a service."
+    },
+    "hyperscalerContext": {
+     "primaryCloud": "hybrid",
+     "secondaryCloud": null,
+     "cloudSpecificHook": "Two services run in the agency's private cloud and two in a public provider tenancy the integrator still administers, so the dependency map crosses an administrative boundary."
+    },
+    "whoLoses": [
+     "The nine new engineers, who inherit a service with a dependency map they did not write.",
+     "The integrator, whose margin becomes two retainers instead of four services."
+    ],
+    "mitigationForLoser": "Make the dependency map a contracted deliverable with an acceptance date, and give the new team the incident runbook before the first handover week.",
+    "accountableRole": "CIO",
+    "consultedRoles": [
+     "Permanent secretary",
+     "Commercial director",
+     "Service owners"
+    ],
+    "evidenceAvailable": [
+     "The twelve-week handover plan",
+     "Interface documentation the integrator supplied",
+     "The retainer rate card"
+    ],
+    "evidenceMissing": [
+     "Which manual reconciliations run and who runs them",
+     "Whether the public provider tenancy can be administered in-house"
+    ],
+    "timePressurePrompt": "The ministerial statement names the insourcing date in eleven weeks and the handover plan has six weeks of work left.",
+    "optionCount": 4,
+    "criteriaCount": 4,
+    "boardroom": {
+     "dialectPacks": {
+      "azure": {
+       "services": [
+        "Microsoft Entra ID",
+        "Azure Automation",
+        "Azure Monitor",
+        "Azure RBAC"
+       ],
+       "constraint": "Directory objects and automation accounts the integrator created are the undocumented coupling, and they cross the boundary the new team is inheriting.",
+       "defensibleAnswer": "Buy access to the people who built the directory and automation objects, and require the map as a deliverable.",
+       "trap": "Taking over the subscription while the integrator keeps sole knowledge of the directory and scheduled jobs inside it."
+      },
+      "aws": {
+       "services": [
+        "AWS IAM",
+        "AWS Systems Manager",
+        "EventBridge Scheduler",
+        "CloudTrail"
+       ],
+       "constraint": "Scheduled jobs and IAM trust relationships built by the integrator are invisible in an interface document but visible in production behaviour.",
+       "defensibleAnswer": "Inventory the schedules and trust relationships before the handover date and assign each to a named owner.",
+       "trap": "Treating a subscription transfer as a knowledge transfer."
+      }
+     },
+     "quantitativeModel": {
+      "question": "Does insourcing save money in the first year?",
+      "formula": "annual insourced cost = engineers x loaded cost; saving = integrator cost - insourced cost",
+      "inputs": [
+       {
+        "name": "New engineers",
+        "unit": "FTE"
+       },
+       {
+        "name": "Loaded cost per engineer",
+        "unit": "currency per year"
+       },
+       {
+        "name": "Integrator annual cost",
+        "unit": "currency per year"
+       },
+       {
+        "name": "Retainer engineers",
+        "unit": "FTE"
+       }
+      ],
+      "breakEven": "Nine engineers at 130k loaded is 1.17M a year against the integrator's 1.35M, so the business case rests on 180k of annual saving until the first undocumented dependency is found.",
+      "sensitivity": "One week of outage in a citizen-facing service costs more than the annual saving, so the dependency map is the whole business case."
+     },
+     "injects": [
+      {
+       "id": "inj-integrator-offer",
+       "stage": "framing",
+       "prompt": "The integrator offers the two named engineers at a rate above the published card, conditional on a twelve-month term.",
+       "implication": "The cheapest route to the knowledge is not the contracted one, which changes the cost of every option.",
+       "probe": "What do you pay, and what do you require in return?"
+      },
+      {
+       "id": "inj-reconciliation",
+       "stage": "options",
+       "prompt": "A manual reconciliation fails during handover and nobody in the new team knows it exists.",
+       "implication": "The undocumented dependency is now a live incident rather than a risk.",
+       "probe": "Who fixes it, and how do you find the rest?"
+      },
+      {
+       "id": "inj-minister",
+       "stage": "commit",
+       "prompt": "The minister asks for assurance that the services will not degrade after the insourcing date.",
+       "implication": "The answer has to be a named mechanism, not a confidence statement.",
+       "probe": "What do you put in writing to the minister?"
+      }
+     ],
+     "redFlags": [
+      {
+       "id": "rf-date-as-plan",
+       "signal": "Treats the handover date as the handover",
+       "whyItMatters": "A date transfers accountability and not knowledge.",
+       "whatGoodLooksLike": "Names the undocumented dependencies and who owns each before the date."
+      },
+      {
+       "id": "rf-retainer-drift",
+       "signal": "Uses the retainer as an escalation path",
+       "whyItMatters": "Access without a deliverable leaves the knowledge where it was.",
+       "whatGoodLooksLike": "Contracts the dependency map as an output with an acceptance date."
+      },
+      {
+       "id": "rf-two-models",
+       "signal": "Leaves a split estate with two operating models",
+       "whyItMatters": "Two incident processes and two change paths double the coordination cost.",
+       "whatGoodLooksLike": "States which single operating model applies during any split."
+      }
+     ],
+     "dissent": [
+      {
+       "id": "ds-commercial",
+       "role": "Commercial director",
+       "position": "Extending twelve months is cheaper than two retainers and removes the risk entirely.",
+       "strongestArgument": "The integrator already has the knowledge, the extension is at the existing rate, and the public commitment is a statement rather than a contract.",
+       "whatWouldMoveThem": "Evidence that the ministerial commitment cannot be moved without political cost."
+      },
+      {
+       "id": "ds-service-owner",
+       "role": "Service owner",
+       "position": "Insourcing two services first keeps the citizen-facing risk low while the team learns.",
+       "strongestArgument": "The two lowest-risk services would build operating confidence before the directory dependency is tested.",
+       "whatWouldMoveThem": "A single operating model for the split period that does not require two change processes."
+      }
+     ],
+     "hiddenEvidence": [
+      {
+       "id": "he-reconciliations",
+       "clue": "The handover plan lists interfaces but no scheduled jobs or reconciliations.",
+       "reveals": "How much of the service depends on manual work that no document describes.",
+       "howToFind": "Ask the integrator's service manager for the operations calendar, not the architecture pack."
+      },
+      {
+       "id": "he-tenancy-admin",
+       "clue": "The public provider tenancy is still administered under the integrator's own account.",
+       "reveals": "Whether the agency can even operate the services independently on the date.",
+       "howToFind": "Ask the commercial director which legal entity holds the tenancy and its billing."
+      }
+     ]
+    }
+   },
+   {
+    "id": "plt-cab-throughput",
+    "title": "Keep the weekly change board or tier changes by risk?",
+    "persona": "platform",
+    "orgType": "scale-up",
+    "origin": "synthetic-case",
+    "reviewStatus": "draft",
+    "tags": [
+     "operating model",
+     "change management",
+     "throughput",
+     "risk tiers",
+     "deployment"
+    ],
+    "context": "A scale-up deploys 190 times a week through its pipelines. A change advisory board of six people meets weekly and reviews every production change. Median lead time from merge to production is eleven days, the board's agenda is consistently overrun, and one change-related incident occurred in the last eighteen months. Engineers have started bundling unrelated changes to get one approval. The head of engineering has to decide whether to keep the weekly board for all changes, tier changes by risk so standard changes are approved by pipeline and only high-risk ones reach the board, abolish the board and rely on pipelines with rollback, or move the board to twice weekly.",
+    "options": [
+     {
+      "id": "a",
+      "name": "Keep weekly board",
+      "summary": "Hold the current model and manage the agenda with better papers and prioritisation.",
+      "violates": [
+       "bf-incident"
+      ],
+      "reversibilityClass": "two-way",
+      "exitCost": "low: the model can change but the bundling habit persists",
+      "scores": {
+       "c1": 3,
+       "c2": 1,
+       "c3": 4,
+       "c4": 5
+      }
+     },
+     {
+      "id": "b",
+      "name": "Tier by risk",
+      "summary": "Classify changes: standard ones are approved by pipeline policy, high-risk ones go to the board with evidence.",
+      "violates": [],
+      "reversibilityClass": "staged",
+      "exitCost": "medium: the classification has to be maintained as the estate changes",
+      "scores": {
+       "c1": 5,
+       "c2": 5,
+       "c3": 4,
+       "c4": 3
+      }
+     },
+     {
+      "id": "c",
+      "name": "Abolish the board",
+      "summary": "Remove the board and rely on pipelines, automated checks and rollback for every change.",
+      "violates": [
+       "bf-regulator"
+      ],
+      "reversibilityClass": "one-way",
+      "exitCost": "high: restoring a review body after an incident is slow and visible",
+      "scores": {
+       "c1": 4,
+       "c2": 5,
+       "c3": 4,
+       "c4": 2
+      }
+     },
+     {
+      "id": "d",
+      "name": "Twice-weekly board",
+      "summary": "Double the meeting frequency and keep reviewing every production change.",
+      "violates": [],
+      "reversibilityClass": "two-way",
+      "exitCost": "low: the cadence can revert at any time",
+      "scores": {
+       "c1": 4,
+       "c2": 3,
+       "c3": 4,
+       "c4": 5
+      }
+     }
+    ],
+    "criteria": [
+     {
+      "id": "c1",
+      "name": "Change safety",
+      "weight": 30
+     },
+     {
+      "id": "c2",
+      "name": "Delivery throughput",
+      "weight": 25
+     },
+     {
+      "id": "c3",
+      "name": "Accountability",
+      "weight": 25
+     },
+     {
+      "id": "c4",
+      "name": "Fit with obligations",
+      "weight": 20
+     }
+    ],
+    "brownfieldConstraints": [
+     {
+      "id": "bf-incident",
+      "type": "legacy-dependency",
+      "statement": "One change-related incident in eighteen months came from a bundled change nobody could isolate.",
+      "negotiable": false,
+      "horizonMonths": 6,
+      "owner": "Head of engineering"
+     },
+     {
+      "id": "bf-regulator",
+      "type": "contractual-lock-in",
+      "statement": "A payment scheme rule requires evidenced approval before changes to the settlement path.",
+      "negotiable": false,
+      "horizonMonths": 24,
+      "owner": "Compliance lead"
+     },
+     {
+      "id": "bf-pipeline",
+      "type": "skill-gap",
+      "statement": "The pipelines have automated tests and rollback for eight of the twelve production services.",
+      "negotiable": true,
+      "horizonMonths": 9,
+      "owner": "Platform lead"
+     }
+    ],
+    "modelJustification": "Option B. The board reviews 190 changes a week to catch the handful that carry real risk, and the evidence is that this costs eleven days of lead time while one incident in eighteen months came from bundling that the queue itself encouraged. Tiering by risk keeps the settlement path under evidenced approval, which the scheme rule requires, and moves the rest to pipeline policy with a rollback that already exists for eight of twelve services. Abolishing the board is faster and breaks the settlement obligation. What would change the answer: a second change-related incident in the settlement path, which would justify keeping every change in front of the board.",
+    "preMortem": "The risk classification is written once, most changes are declared standard, and within two quarters the board reviews almost nothing while nobody has checked the classification against incidents. Failure mode: a tiering scheme with no review of whether it classified correctly.",
+    "revisitTrigger": {
+     "type": "metric",
+     "metric": {
+      "name": "high-risk share of changes",
+      "threshold": "below 5 percent"
+     },
+     "suggestion": "If fewer than five percent of changes are classified high-risk for two quarters, the classification is wrong and should be re-derived from incidents."
+    },
+    "rubricNotes": {
+     "brownfieldFit": "A strong answer keeps the settlement-path approval the scheme rule requires, addresses the bundling the queue causes, and accounts for four services without automated rollback.",
+     "aiWorkload": false,
+     "aiWorkloadNote": "No model workloads are involved; the case is about where approval authority adds safety."
+    },
+    "hyperscalerContext": {
+     "primaryCloud": "azure",
+     "secondaryCloud": null,
+     "cloudSpecificHook": "Deployments run through Azure Pipelines into App Service and AKS, so the pipeline is already the control point where evidence and approval can be enforced."
+    },
+    "whoLoses": [
+     "The six board members, whose review role narrows to high-risk changes.",
+     "The settlement-path teams, who keep a slower approval than their peers."
+    ],
+    "mitigationForLoser": "Publish the risk classification and let any team request a reclassification, with the board reviewing its own classification quarterly.",
+    "accountableRole": "Head of engineering",
+    "consultedRoles": [
+     "Compliance lead",
+     "Platform lead",
+     "Service owners"
+    ],
+    "evidenceAvailable": [
+     "190 deployments a week with lead times",
+     "The eighteen-month incident record",
+     "Pipeline test and rollback coverage per service"
+    ],
+    "evidenceMissing": [
+     "How many of the 190 changes are settlement-path changes",
+     "Whether bundling has already hidden a failed change"
+    ],
+    "timePressurePrompt": "The compliance review of the settlement path is in six weeks and the board's own minutes show the agenda overrunning every week.",
+    "optionCount": 4,
+    "criteriaCount": 4,
+    "boardroom": {
+     "dialectPacks": {
+      "azure": {
+       "services": [
+        "Azure Pipelines",
+        "Azure App Service deployment slots",
+        "Azure Kubernetes Service",
+        "Azure Policy"
+       ],
+       "constraint": "Approval gates and checks can be enforced in the pipeline itself, so a manual board is not the only place evidence can be required.",
+       "defensibleAnswer": "Encode the standard-change checks as pipeline gates and keep the board for changes the gates cannot judge.",
+       "trap": "Speeding up the board instead of removing the changes that never needed a board."
+      },
+      "aws": {
+       "services": [
+        "AWS CodePipeline",
+        "AWS CodeDeploy",
+        "Amazon ECS",
+        "AWS CloudFormation"
+       ],
+       "constraint": "Deployment strategies and CloudFormation change sets provide the rollback and preview that the board is being used to obtain.",
+       "defensibleAnswer": "Use change sets and staged deployments as the safety evidence, and review only the changes that alter blast radius.",
+       "trap": "Adding meeting frequency to a queue whose real content is low-risk change."
+      }
+     },
+     "quantitativeModel": {
+      "question": "How much work is actually in the change queue?",
+      "formula": "changes in flight = weekly changes x lead time in weeks; board load = changes in flight / high-risk share",
+      "inputs": [
+       {
+        "name": "Changes per week",
+        "unit": "count"
+       },
+       {
+        "name": "Median lead time",
+        "unit": "days"
+       },
+       {
+        "name": "Board members",
+        "unit": "FTE"
+       },
+       {
+        "name": "Share classified high-risk",
+        "unit": "percent"
+       }
+      ],
+      "breakEven": "A weekly board over 190 changes at eleven days median carries roughly 300 changes in flight; moving standard changes to pipeline approval would leave about 15 a week for the board.",
+      "sensitivity": "If more than a fifth of changes are classified high-risk, the board still reviews 38 a week and the queue returns."
+     },
+     "injects": [
+      {
+       "id": "inj-bundled-change",
+       "stage": "framing",
+       "prompt": "A rolled-back deployment turns out to contain four unrelated changes bundled to share one approval.",
+       "implication": "The board's cost is already producing the risk it is meant to prevent.",
+       "probe": "How do you make single-purpose changes the easy path?"
+      },
+      {
+       "id": "inj-scheme-rule",
+       "stage": "options",
+       "prompt": "Compliance confirms the scheme rule requires evidenced approval for settlement-path changes but says nothing about the rest.",
+       "implication": "The obligation is narrower than the board's current scope, which changes what can be delegated.",
+       "probe": "What does the rule actually require, and what have you been doing beyond it?"
+      },
+      {
+       "id": "inj-audit-sample",
+       "stage": "commit",
+       "prompt": "The scheme's reviewer asks for the approval evidence on the last twenty settlement-path changes.",
+       "implication": "Whatever model is chosen has to produce that evidence without a manual hunt.",
+       "probe": "Where does the evidence live, and who can produce it in an hour?"
+      }
+     ],
+     "redFlags": [
+      {
+       "id": "rf-board-for-all",
+       "signal": "Reviews every change regardless of risk",
+       "whyItMatters": "Review capacity is spent on changes that carry no blast radius.",
+       "whatGoodLooksLike": "Reviews the changes that alter blast radius and automates evidence for the rest."
+      },
+      {
+       "id": "rf-more-meetings",
+       "signal": "Answers a throughput problem with more meetings",
+       "whyItMatters": "Doubling the cadence halves the wait and leaves the bundling intact.",
+       "whatGoodLooksLike": "Removes work from the queue before adding capacity to it."
+      },
+      {
+       "id": "rf-abolish-without-evidence",
+       "signal": "Removes the board without replacing its evidence",
+       "whyItMatters": "A regulated path needs approval evidence, not just confidence in the pipeline.",
+       "whatGoodLooksLike": "Names where the approval evidence will come from after the board narrows."
+      }
+     ],
+     "dissent": [
+      {
+       "id": "ds-compliance",
+       "role": "Compliance lead",
+       "position": "The board is the only place the settlement path's approval is evidenced today.",
+       "strongestArgument": "The scheme reviewer samples approvals, and a pipeline gate has not been tested against that sample.",
+       "whatWouldMoveThem": "A pipeline gate that records who approved, when and against which change set."
+      },
+      {
+       "id": "ds-service-owner",
+       "role": "Service owner",
+       "position": "Twice weekly is the change that removes the wait without touching the risk model.",
+       "strongestArgument": "The four services without rollback still need human review, and doubling the cadence is reversible.",
+       "whatWouldMoveThem": "Rollback coverage for those four services, which would make the tiering safe."
+      }
+     ],
+     "hiddenEvidence": [
+      {
+       "id": "he-settlement-share",
+       "clue": "Nobody has counted how many of the 190 weekly changes touch the settlement path.",
+       "reveals": "How much of the board's agenda the regulation actually requires.",
+       "howToFind": "Ask the platform lead to tag the last month of deployments by service and settlement dependency."
+      },
+      {
+       "id": "he-bundling",
+       "clue": "The pipeline records deployments, not the number of logical changes inside each one.",
+       "reveals": "How far bundling has already gone, which decides whether the queue is the only cause.",
+       "howToFind": "Ask the release managers to compare merge counts with deployment counts for a month."
+      }
+     ]
+    }
+   }
+  ]
+ }
+}
