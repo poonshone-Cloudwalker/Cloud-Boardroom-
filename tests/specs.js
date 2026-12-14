@@ -1017,7 +1017,7 @@ module.exports = {
   async 'scenario packs: every provider mechanic cites that provider\'s own documentation'({ page, url }) {
     await open(page, url);
     const bad = await S(page, () => {
-      const HOSTS = { aws: /^https:\/\/(docs\.)?aws\.amazon\.com\//, gcp: /^https:\/\/(docs\.)?cloud\.google\.com\//, azure: /^https:\/\/learn\.microsoft\.com\//, alibaba: /^https:\/\/www\.alibabacloud\.com\// };
+      const HOSTS = { aws: /^https:\/\/(docs\.)?aws\.amazon\.com\//, gcp: /^https:\/\/(docs\.)?cloud\.google\.com\//, azure: /^https:\/\/learn\.microsoft\.com\//, alibaba: /^https:\/\/(www\.alibabacloud\.com|help\.aliyun\.com)\// };
       const out = [];
       const all = (window.CloudBoardroom.S.bundledPacks || []).flatMap((e) => e.content.decisions).concat(window.CloudBoardroom.S.lib.decisions.filter((d) => !d._src || d._src.packId === 'core'));
       for (const d of all) for (const [p, x] of Object.entries((d.boardroom && d.boardroom.dialects) || {})) for (const m of x.mechanics || []) {

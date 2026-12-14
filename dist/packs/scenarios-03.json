@@ -7,7 +7,7 @@
   "minAppSchema": 3,
   "checksum": {
     "alg": "SHA-256",
-    "value": "242ea832891959dc53a97d530b018bc0f30313a247700fe5bfd72f1a3e7a2995"
+    "value": "2d474bc550fea2bdd76589c6807100eb333dcc6a65491d4759fe9d3452f8734e"
   },
   "content": {
     "decisions": [
@@ -1567,10 +1567,17 @@
             "alibaba": {
               "answerMoves": false,
               "why": "The department's analytics tenant runs on Alibaba Cloud, and the same inheritance argument holds with a different control surface.",
-              "trap": "Assuming a resource directory gives policy inheritance when the controls are applied per account.",
+              "trap": "Assuming a control policy grants access, when it only caps what RAM identities in member accounts may do and a RAM grant is still needed underneath.",
               "services": [
                 "Resource Directory",
                 "Resource Access Management"
+              ],
+              "mechanics": [
+                {
+                  "statement": "Control policies attached to a Resource Directory folder are inherited by its subfolders and the member accounts in them, so a new member is governed when it joins the folder.",
+                  "source": "https://www.alibabacloud.com/help/en/resource-management/resource-directory/use-cases/use-access-control-policies-to-define-services-that-can-be-accessed-by-an-enterprise",
+                  "verifiedAt": null
+                }
               ]
             }
           }
@@ -2330,6 +2337,13 @@
               "services": [
                 "Container Service for Kubernetes",
                 "Cloud Monitor"
+              ],
+              "mechanics": [
+                {
+                  "statement": "ACK cluster upgrades are started by the customer, manually or through an automatic upgrade setting, and run a pre-check for deprecated APIs and component compatibility first.",
+                  "source": "https://www.alibabacloud.com/help/en/ack/ack-managed-and-ack-dedicated/user-guide/update-the-kubernetes-version-of-an-ack-cluster",
+                  "verifiedAt": null
+                }
               ]
             }
           }
@@ -3495,6 +3509,13 @@
               "services": [
                 "Microsoft Entra ID",
                 "Azure RBAC"
+              ],
+              "mechanics": [
+                {
+                  "statement": "Microsoft Entra Connect synchronises on-premises directories through dedicated accounts, including an AD DS connector account and a Microsoft Entra connector account.",
+                  "source": "https://learn.microsoft.com/en-us/entra/identity/hybrid/connect/reference-connect-accounts-permissions",
+                  "verifiedAt": null
+                }
               ]
             }
           }
@@ -5018,6 +5039,13 @@
               "services": [
                 "Model Studio",
                 "Resource Access Management"
+              ],
+              "mechanics": [
+                {
+                  "statement": "A Model Studio API key takes its callable functions and rate limits from its workspace, and console permission settings do not restrict calls made with it.",
+                  "source": "https://www.alibabacloud.com/help/en/model-studio/permission-management-overview",
+                  "verifiedAt": null
+                }
               ]
             }
           }
@@ -5391,6 +5419,13 @@
               "services": [
                 "Amazon Bedrock",
                 "AWS CloudWatch"
+              ],
+              "mechanics": [
+                {
+                  "statement": "Bedrock models move through Active, Legacy and End-of-Life states, and callers must migrate to an Active model before the end-of-life date because migration is not automatic.",
+                  "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle.html",
+                  "verifiedAt": null
+                }
               ]
             }
           }
@@ -6134,6 +6169,13 @@
                 "Application Insights",
                 "Azure Monitor",
                 "Azure Log Analytics"
+              ],
+              "mechanics": [
+                {
+                  "statement": "Every Application Insights telemetry item carries an operation_Id that all items in one distributed trace share, so a step without it falls outside the run.",
+                  "source": "https://learn.microsoft.com/en-us/azure/azure-monitor/app/distributed-trace-data",
+                  "verifiedAt": null
+                }
               ]
             },
             "gcp": {
@@ -6545,6 +6587,13 @@
               "services": [
                 "Model Studio",
                 "Resource Access Management"
+              ],
+              "mechanics": [
+                {
+                  "statement": "A Model Studio API key belongs to one workspace and one user within a region and cannot be transferred to another workspace or user.",
+                  "source": "https://www.alibabacloud.com/help/en/model-studio/permission-management-overview",
+                  "verifiedAt": null
+                }
               ]
             }
           }
@@ -6908,6 +6957,13 @@
               "services": [
                 "Microsoft Entra ID",
                 "Azure RBAC"
+              ],
+              "mechanics": [
+                {
+                  "statement": "A role assignment attaches a role definition to a user, group, service principal or managed identity at a scope, so access belongs to the principal rather than to any secret it presents.",
+                  "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/overview",
+                  "verifiedAt": null
+                }
               ]
             }
           }
@@ -8442,6 +8498,13 @@
               "services": [
                 "Azure Synapse Analytics",
                 "Azure Data Factory"
+              ],
+              "mechanics": [
+                {
+                  "statement": "A Synapse materialized view pre-computes, stores and maintains its data in the dedicated SQL pool like a table, so an aggregate can be served without rescanning the join.",
+                  "source": "https://learn.microsoft.com/en-us/azure/synapse-analytics/sql-data-warehouse/performance-tuning-materialized-views",
+                  "verifiedAt": null
+                }
               ]
             },
             "gcp": {
@@ -9202,6 +9265,13 @@
               "services": [
                 "Virtual Private Cloud",
                 "Resource Access Management"
+              ],
+              "mechanics": [
+                {
+                  "statement": "A PrivateLink service consumer creates an endpoint in its own VPC to reach an endpoint service, so each consumer VPC needs its own endpoint.",
+                  "source": "https://www.alibabacloud.com/help/en/privatelink/working-principle",
+                  "verifiedAt": null
+                }
               ]
             }
           }
@@ -9926,6 +9996,13 @@
                 "Alibaba Cloud CDN",
                 "ApsaraDB for RDS",
                 "Object Storage Service"
+              ],
+              "mechanics": [
+                {
+                  "statement": "On a cache miss an Alibaba Cloud CDN node fetches the resource from the origin server, so uncached requests still travel back to the region.",
+                  "source": "https://www.alibabacloud.com/help/en/cdn/product-overview/what-is-alibaba-cloud-cdn",
+                  "verifiedAt": null
+                }
               ]
             },
             "gcp": {
@@ -10325,6 +10402,13 @@
               "services": [
                 "IoT Platform",
                 "Resource Access Management"
+              ],
+              "mechanics": [
+                {
+                  "statement": "Devices write their latest state to the reported section of a device shadow and applications read that section, so a silent device leaves its last report in place.",
+                  "source": "https://www.alibabacloud.com/help/en/iot/user-guide/json-format-of-device-shadows",
+                  "verifiedAt": null
+                }
               ]
             }
           }
@@ -11069,6 +11153,13 @@
               "services": [
                 "Object Storage Service",
                 "Key Management Service"
+              ],
+              "mechanics": [
+                {
+                  "statement": "An OSS retention policy prevents objects from being deleted or modified, and once locked the policy cannot be deleted or its period shortened.",
+                  "source": "https://www.alibabacloud.com/help/en/oss/configure-retention-policies",
+                  "verifiedAt": null
+                }
               ]
             }
           }
@@ -12574,6 +12665,13 @@
               "services": [
                 "Key Management Service",
                 "Resource Access Management"
+              ],
+              "mechanics": [
+                {
+                  "statement": "KMS usage is granted through RAM policies that allow kms:Decrypt on specific keys, so the systems able to reverse a token are those holding that grant.",
+                  "source": "https://www.alibabacloud.com/help/en/kms/key-management-service/security-and-compliance/authorization-information",
+                  "verifiedAt": null
+                }
               ]
             }
           }
@@ -12948,6 +13046,13 @@
               "services": [
                 "Microsoft Purview",
                 "Microsoft Entra ID"
+              ],
+              "mechanics": [
+                {
+                  "statement": "Microsoft offers its HIPAA BAA for in-scope Azure services, and the customer remains responsible for its own compliance, including other parties in the data flow.",
+                  "source": "https://learn.microsoft.com/en-us/azure/compliance/offerings/offering-hipaa-us",
+                  "verifiedAt": null
+                }
               ]
             }
           }
@@ -14829,6 +14934,13 @@
                 "Resource Directory",
                 "Object Storage Service",
                 "Resource Access Management"
+              ],
+              "mechanics": [
+                {
+                  "statement": "Resource Directory control policies apply to RAM users and roles in member accounts but not to the root users of those accounts.",
+                  "source": "https://help.aliyun.com/en/resource-management/resource-directory/user-guide/control-policy-overview",
+                  "verifiedAt": null
+                }
               ]
             },
             "gcp": {
@@ -15586,6 +15698,13 @@
                 "AWS Savings Plans",
                 "AWS Cost Explorer",
                 "AWS Budgets"
+              ],
+              "mechanics": [
+                {
+                  "statement": "Savings Plans discount usage in exchange for a commitment to a specified amount of compute measured per hour for a one or three year term.",
+                  "source": "https://docs.aws.amazon.com/savingsplans/latest/userguide/what-is-savings-plans.html",
+                  "verifiedAt": null
+                }
               ]
             },
             "azure": {
@@ -16330,6 +16449,13 @@
                 "Object Storage Service",
                 "ApsaraDB for RDS",
                 "DataWorks"
+              ],
+              "mechanics": [
+                {
+                  "statement": "OSS bills storage, outbound data transfer and requests as separate basic items, so transfer cost can be attributed apart from storage.",
+                  "source": "https://www.alibabacloud.com/help/en/oss/product-overview/billing-overview",
+                  "verifiedAt": null
+                }
               ]
             },
             "gcp": {
@@ -16695,6 +16821,13 @@
                 "Compute Engine reservations",
                 "Vertex AI",
                 "Cloud Billing"
+              ],
+              "mechanics": [
+                {
+                  "statement": "A Compute Engine reservation is created for specific VM properties in a specific zone, and you pay for it whether or not its resources are used.",
+                  "source": "https://docs.cloud.google.com/compute/docs/instances/reservations-overview",
+                  "verifiedAt": null
+                }
               ]
             },
             "alibaba": {
@@ -16704,6 +16837,13 @@
               "services": [
                 "Elastic Compute Service",
                 "Resource Access Management"
+              ],
+              "mechanics": [
+                {
+                  "statement": "An ECS reserved instance offsets only pay-as-you-go instances whose region and instance family match it, so a change of family leaves it unmatched.",
+                  "source": "https://www.alibabacloud.com/help/doc-detail/100373.html",
+                  "verifiedAt": null
+                }
               ]
             }
           }
@@ -17051,6 +17191,13 @@
                 "Cloud Scheduler",
                 "Compute Engine",
                 "Cloud Billing"
+              ],
+              "mechanics": [
+                {
+                  "statement": "Carbon Footprint calculates location-based emissions hourly from the carbon intensity of the local grid, falling back to annual country averages where hourly data is missing.",
+                  "source": "https://docs.cloud.google.com/carbon-footprint/docs/methodology",
+                  "verifiedAt": null
+                }
               ]
             },
             "aws": {
@@ -17060,6 +17207,13 @@
               "services": [
                 "AWS Batch",
                 "Amazon EC2"
+              ],
+              "mechanics": [
+                {
+                  "statement": "The Customer Carbon Footprint Tool publishes estimates monthly with about a three-month delay, so it cannot show the hours a batch job ran.",
+                  "source": "https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/ccft-overview.html",
+                  "verifiedAt": null
+                }
               ]
             }
           }
@@ -17421,6 +17575,13 @@
                 "AWS CodeBuild",
                 "Amazon ECR",
                 "AWS IoT Device Management"
+              ],
+              "mechanics": [
+                {
+                  "statement": "AWS IoT Jobs send remote operations such as application installs and firmware updates to devices already in the field.",
+                  "source": "https://docs.aws.amazon.com/iot/latest/developerguide/iot-jobs.html",
+                  "verifiedAt": null
+                }
               ]
             },
             "alibaba": {
@@ -17430,6 +17591,13 @@
               "services": [
                 "Container Registry",
                 "Object Storage Service"
+              ],
+              "mechanics": [
+                {
+                  "statement": "Container Registry hosts and distributes container images, so what reaches production is the image the build pushed, dependencies included.",
+                  "source": "https://www.alibabacloud.com/help/en/acr/product-overview/what-is-container-registry",
+                  "verifiedAt": null
+                }
               ]
             }
           }
@@ -18553,6 +18721,13 @@
                 "Object Storage Service",
                 "Resource Access Management",
                 "ActionTrail"
+              ],
+              "mechanics": [
+                {
+                  "statement": "OSS cross-region replication asynchronously copies objects to a bucket in a different region, within the same or a different account.",
+                  "source": "https://www.alibabacloud.com/help/en/oss/user-guide/crr",
+                  "verifiedAt": null
+                }
               ]
             },
             "aws": {
@@ -18562,6 +18737,13 @@
               "services": [
                 "Amazon S3",
                 "AWS IAM"
+              ],
+              "mechanics": [
+                {
+                  "statement": "S3 replication copies objects to destination buckets that can be in a different AWS Region from the source.",
+                  "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html",
+                  "verifiedAt": null
+                }
               ]
             }
           }
@@ -18920,6 +19102,13 @@
                 "AWS Database Migration Service",
                 "Amazon CloudWatch",
                 "AWS Budgets"
+              ],
+              "mechanics": [
+                {
+                  "statement": "After a major engine version reaches the end of standard support, Amazon RDS charges for Extended Support automatically.",
+                  "source": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/extended-support.html",
+                  "verifiedAt": null
+                }
               ]
             },
             "gcp": {
@@ -18929,6 +19118,13 @@
               "services": [
                 "BigQuery",
                 "Cloud Monitoring"
+              ],
+              "mechanics": [
+                {
+                  "statement": "Cloud Composer environments on a version more than twelve months past release become unsupported, and some versions reach an end of life after which they cannot be used.",
+                  "source": "https://docs.cloud.google.com/composer/docs/composer-versioning-overview",
+                  "verifiedAt": null
+                }
               ]
             }
           }

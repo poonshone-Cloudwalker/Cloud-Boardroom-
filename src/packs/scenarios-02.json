@@ -7,7 +7,7 @@
   "minAppSchema": 3,
   "checksum": {
     "alg": "SHA-256",
-    "value": "5050f1dfc23aa96a83eb446e74b60feef9e4bddeacd84515b6e0b6a4210d1865"
+    "value": "fed163788ed6326a3a08f4726ff69b7909f29de4707aec1429700537262f662a"
   },
   "content": {
     "decisions": [
@@ -720,6 +720,17 @@
                 {
                   "statement": "Replication within the same BigQuery location is not charged, while cross-location replication is billed per GiB; a separation design that copies history across a boundary pays per GiB, so the copy plan is a cost decision before it is a technical one.",
                   "source": "https://cloud.google.com/bigquery/pricing",
+                  "verifiedAt": null
+                }
+              ]
+            },
+            "aws": {
+              "answerMoves": false,
+              "why": "The division's accounts sit inside the seller's AWS organisation, and an account can leave it only once it can operate standalone.",
+              "mechanics": [
+                {
+                  "statement": "A member account can be removed from an AWS organisation only when it has what it needs to run standalone, including a support plan, verified contact information and a current payment method.",
+                  "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_accounts_remove.html",
                   "verifiedAt": null
                 }
               ]
@@ -8293,7 +8304,14 @@
           "dialects": {
             "gcp": {
               "answerMoves": false,
-              "why": "The decision is which two regions to pair and what the write path does between them, and the constraint is distance and residency rather than a provider-specific feature."
+              "why": "The decision is which two regions to pair and what the write path does between them, and the constraint is distance and residency rather than a provider-specific feature.",
+              "mechanics": [
+                {
+                  "statement": "Cloud SQL cross-region read replicas replicate asynchronously, so transactions committed on the primary may not have reached the replica when a region fails.",
+                  "source": "https://docs.cloud.google.com/sql/docs/mysql/replication/cross-region-replicas",
+                  "verifiedAt": null
+                }
+              ]
             },
             "azure": {
               "answerMoves": false,
@@ -10094,7 +10112,14 @@
           "dialects": {
             "gcp": {
               "answerMoves": false,
-              "why": "The behaviour that lost the order is a per-item last-write-wins rule, and that rule is a configuration choice the team made rather than a property of the provider."
+              "why": "The behaviour that lost the order is a per-item last-write-wins rule, and that rule is a configuration choice the team made rather than a property of the provider.",
+              "mechanics": [
+                {
+                  "statement": "In a Spanner multi-region configuration the read-write replicas span more than one region, so every write needs cross-region communication to reach quorum, which adds latency.",
+                  "source": "https://docs.cloud.google.com/spanner/docs/instance-configurations",
+                  "verifiedAt": null
+                }
+              ]
             },
             "aws": {
               "answerMoves": false,
