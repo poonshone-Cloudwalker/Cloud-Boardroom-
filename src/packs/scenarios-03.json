@@ -5,7 +5,7 @@
   "title": "CLOUD BOARDROOM scenarios-03: organisation, agents, data, resilience, provider-native (50 draft cases)",
   "publishedAt": "2026-12-14",
   "minAppSchema": 3,
-  "checksum": { "alg": "SHA-256", "value": "a3f56b8791fbec580d6784d6dff9ec6061f23d2052b44f376ff2ba6083521a69" },
+  "checksum": { "alg": "SHA-256", "value": "1267c1f5f7eecff29b78d4dbdbe5761e165d14a98c1564985f8f91fe2235ccb4" },
   "content": {
     "decisions": [
       {
@@ -926,6 +926,922 @@
           "dialects": {
             "azure": { "answerMoves": true, "why": "Approval evidence and environment gates are Azure Pipelines objects, so the board's control can be replaced by a recorded gate rather than a minute.", "modelAnswer": "Replace the queue with a gate that records the decision. Define standard changes as those the pipeline can validate, route settlement-path changes to an environment gate that names an approver, and keep the board for changes that alter blast radius. Then give the classification an owner and derive the settlement flag from the service catalogue, so a newly dependent service cannot stay standard. Publish a monthly sample so the board keeps oversight without reviewing 190 changes.", "trap": "Adding an approval gate to every environment, which recreates the queue inside the pipeline with the same six approvers.", "services": ["Azure Pipelines", "Azure DevOps environments", "Azure Policy"], "mechanics": [{ "statement": "Azure Pipelines approvals on an environment record who approved a deployment and when, which is evidence tied to the release rather than to a meeting.", "source": "https://learn.microsoft.com/en-us/azure/devops/pipelines/process/approvals", "verifiedAt": null }] },
             "gcp": { "answerMoves": false, "why": "The data platform releases through Google Cloud build triggers, and the same evidence question appears with a different approval object.", "trap": "Assuming a build trigger's success is an approval, when it only proves the pipeline ran.", "services": ["Cloud Build", "Cloud Deploy"], "mechanics": [{ "statement": "Cloud Deploy release promotion requires an explicit approval for a target, which records the approver against the release.", "source": "https://cloud.google.com/iam/docs/overview", "verifiedAt": null }] }
+          }
+        }
+      }
+,
+      {
+        "id": "sec-agent-write-tool",
+        "persona": "security",
+        "orgType": "scale-up",
+        "title": "The agent was given a write tool and nobody owns its evaluation",
+        "cloud": "gcp",
+        "context": "A scale-up shipped a support agent that reads tickets. Over six weeks it gained the ability to issue refunds, reset passwords and close accounts, because reading was safe and writing was convenient. No one owns the agent's evaluation: the product manager approves prompt changes, the platform team owns the model quota, and nobody signs off a new tool. Last month the agent refunded the same customer twice and closed an account with an open dispute. The board asks who is accountable for what the agent does.",
+        "hyperscalerContext": {
+          "primaryCloud": "gcp",
+          "secondaryCloud": null,
+          "cloudSpecificHook": "Each tool runs as a service account, so the agent's authority is the union of every service account it can reach, and Cloud Audit Logs record the call after it happens."
+        },
+        "options": [
+          { "id": "opt-revoke-write", "name": "Revoke the write tools", "summary": "Return the agent to read-only and route every write action to a human queue.", "violates": ["bf-service-level"], "reversibilityClass": "two-way", "exitCost": "Low. Tools can be restored one at a time once they are owned.", "scores": { "accountability": 4, "safety": 4, "speed": 2, "operability": 3 } },
+          { "id": "opt-approve-each", "name": "Human approval on every write", "summary": "Keep the tools and require an agent operator to click approve on every write action.", "violates": [], "reversibilityClass": "two-way", "exitCost": "Low to reverse, and the operator queue becomes the constraint.", "scores": { "accountability": 3, "safety": 4, "speed": 2, "operability": 2 } },
+          { "id": "opt-tool-contract", "name": "A contract per write tool", "summary": "Give every write tool a named owner, a fixed evaluation set, a reversible path and a blast-radius limit before it ships.", "violates": [], "reversibilityClass": "staged", "exitCost": "Moderate. The contract is process, so it needs an owner to stay real.", "scores": { "accountability": 5, "safety": 5, "speed": 3, "operability": 4 } },
+          { "id": "opt-monitor", "name": "Keep the tools and alert on anomalies", "summary": "Leave the tool set as it is and add anomaly alerts on refund volume and account closures.", "violates": ["bf-service-level"], "reversibilityClass": "two-way", "exitCost": "Low to reverse, and the next wrong write has already happened.", "scores": { "accountability": 1, "safety": 2, "speed": 5, "operability": 4 } }
+        ],
+        "criteria": [
+          { "id": "accountability", "name": "Named accountability per tool", "weight": 30, "description": "Whether one person signs off each write action the agent can take." },
+          { "id": "safety", "name": "Blast radius of a wrong write", "weight": 30, "description": "How bad the worst undetected wrong action is, and whether it can be undone." },
+          { "id": "speed", "name": "Support throughput", "weight": 20, "description": "Whether tickets keep being resolved at the current rate." },
+          { "id": "operability", "name": "Operability", "weight": 20, "description": "Whether the control can be run by the team that exists." }
+        ],
+        "brownfieldConstraints": [
+          { "id": "bf-service-level", "type": "contractual-lock-in", "statement": "The support contract promises a four-hour first response and the agent currently handles most of that volume.", "negotiable": false, "horizonMonths": 6, "owner": "Head of support" },
+          { "id": "bf-no-owner", "type": "skill-gap", "statement": "No person is named as owner of the agent's evaluation, and prompt changes are approved by a product manager.", "negotiable": true, "horizonMonths": 3, "owner": "Head of product" },
+          { "id": "bf-tool-growth", "type": "legacy-dependency", "statement": "The tool set grew from one read tool to four write tools in six weeks with no change review.", "negotiable": true, "horizonMonths": 3, "owner": "Agent platform engineer" }
+        ],
+        "modelJustification": "Give every write tool a contract. The incident is not that the agent wrote, it is that nothing stood between a new tool and production, so the fix has to be a gate that names an owner, an evaluation set and a reversible path for each tool. Revoking the tools restores safety and breaks the four-hour response promise, and approving every write reinstates a human queue the agent was bought to remove. Anomaly alerts detect the second wrong write, not the first. What would change the answer: if the support contract could absorb a slower first response, revoking the write tools would be the cheaper way to buy the time to build the gate.",
+        "preMortem": "Two quarters later each tool has a contract, and the contracts are reviewed by the same product manager who approved the original prompts. A new tool ships with an evaluation set of six examples that all pass, and the agent issues a refund against a closed order because no example covered it. Failure mode: the contract existed but its evaluation set was written by the person shipping the tool, so the gate certified confidence rather than coverage.",
+        "revisitTrigger": { "type": "metric", "suggestion": "Re-open if any write tool is added without a recorded owner and evaluation run." },
+        "rubricNotes": { "brownfieldFit": "A strong answer separates read from write authority, names the signer per tool, and states what makes a write reversible.", "aiWorkload": true, "aiWorkloadNote": "The case is entirely about agent write authority." },
+        "accountableRole": "Head of product",
+        "consultedRoles": ["Head of support", "Agent platform engineer", "Security architect", "Customer operations lead"],
+        "whoLoses": ["The support team, whose ticket volume returns if tools are revoked", "The product manager, who loses unilateral prompt and tool changes"],
+        "mitigationForLoser": "Stage the contracts so the highest-volume refund tool is signed first and the queue only returns for the rest.",
+        "evidenceAvailable": ["Agent action logs", "Refund and closure records", "Prompt change history"],
+        "evidenceMissing": ["Which tool changes were reviewed at all", "Whether an operator can reverse a wrong write"],
+        "timePressurePrompt": "The board asks for an accountability answer at its next meeting and a second wrong write would end the agent programme.",
+        "tags": ["agentic-ai", "tool-use", "evaluation", "accountability"],
+        "origin": "synthetic-case",
+        "reviewStatus": "draft",
+        "optionCount": 4,
+        "criteriaCount": 4,
+        "boardroom": {
+          "modelAnswer": "opt-tool-contract",
+          "assumptions": [
+            { "id": "asm-reversible-writes", "statement": "Refunds and password resets can be made reversible or detectable within the support window." },
+            { "id": "asm-eval-owner", "statement": "A named owner can be found outside the product team to sign each tool's evaluation." },
+            { "id": "asm-contract-holds", "statement": "The contract can block a new tool from shipping without slowing existing tools." }
+          ],
+          "injects": [
+            { "id": "inj-new-tool-request", "stage": "framing", "fact": "A product team asks for a fifth write tool that changes shipping addresses, and wants it live before a campaign next week.", "breaksAssumptions": ["asm-contract-holds"], "hurtsOptions": ["opt-tool-contract"], "probe": "What has to be true before that tool ships?" },
+            { "id": "inj-audit-sample", "stage": "commit", "fact": "The board asks which person signed the evaluation for the tool that closed the disputed account.", "breaksAssumptions": ["asm-eval-owner"], "hurtsOptions": ["opt-monitor", "opt-approve-each"], "probe": "Whose name do you give, and what did they test?" },
+            { "id": "inj-eval-too-thin", "stage": "after-commit", "atMonth": 4, "fact": "A new tool ships with six passing examples, and the agent refunds an order that was already closed because no example covered that state.", "breaksAssumptions": ["asm-eval-owner"], "hurtsOptions": ["opt-tool-contract"], "escapeHatches": ["require the evaluation set to be signed outside the shipping team", "add a pre-flight state check the tool must pass before it writes", "cap the value of a single automated write until the tool has run a month"], "resolvesPrediction": "That a gate whose evidence is written by the person shipping is a formality with a signature." }
+          ],
+          "redFlags": [
+            { "id": "rf-read-to-write", "signal": "Extends an agent from reading to writing without a gate", "whyItMatters": "Reading is recoverable and writing is not, so the change of authority is the decision and it was never made.", "whatGoodLooksLike": "Treats each write tool as a release with an owner and an evaluation." },
+            { "id": "rf-alerts-as-control", "signal": "Calls anomaly alerting a control over agent writes", "whyItMatters": "Alerts tell you about the write after it happened, which is the wrong side of an irreversible action.", "whatGoodLooksLike": "Blocks or reverses the write before it settles." },
+            { "id": "rf-approve-everything", "signal": "Requires a human click on every action", "whyItMatters": "A human approving 400 actions a day stops reading them, which is worse than no approval because it looks like one.", "whatGoodLooksLike": "Reserves human approval for the writes that are not reversible." }
+          ],
+          "dissent": [
+            { "id": "ds-revoke", "option": "opt-revoke-write", "role": "Security architect", "position": "An agent with write authority and no owner should not be writing anything this week.", "winsWhen": ["the support contract can absorb a slower response", "no tool has a signed evaluation", "the board will accept a service regression"], "flipFact": "A signed evaluation and a reversal path for the refund tool before the next board meeting." },
+            { "id": "ds-approve", "option": "opt-approve-each", "role": "Customer operations lead", "position": "A human on every write is the simplest control and it needs no new process.", "winsWhen": ["write volume is low enough for operators to read each one", "the operator sees the full context of the action", "the queue can absorb the delay"], "flipFact": "A daily write volume low enough that an operator reads every action in under an hour." }
+          ],
+          "hiddenEvidence": [
+            { "id": "he-tool-review", "ask": "the change history of the agent's tool registry", "fact": "Three of the four write tools were enabled by a configuration change with no review, approval or linked ticket." },
+            { "id": "he-refund-double", "ask": "the two refund records from last month", "fact": "The duplicate refund came from a retry after a timeout, and the tool has no idempotency key." }
+          ],
+          "quant": {
+            "question": "What does a wrong write cost against the volume the agent handles?",
+            "formula": "write actions per day x error rate x cost per error, against the human queue cost of approving them",
+            "givens": [
+              { "name": "Write tools enabled", "value": 4, "unit": "tools", "basis": "scenario", "source": null },
+              { "name": "Weeks from read-only to four write tools", "value": 6, "unit": "weeks", "basis": "scenario", "source": null },
+              { "name": "Duplicate refunds last month", "value": 1, "unit": "incidents", "basis": "scenario", "source": null },
+              { "name": "Accounts closed with an open dispute", "value": 1, "unit": "accounts", "basis": "scenario", "source": null },
+              { "name": "First response promise", "value": 4, "unit": "hours", "basis": "scenario", "source": null },
+              { "name": "Write actions per day", "value": null, "unit": "actions", "basis": "unknown", "source": null },
+              { "name": "Cost per wrong write", "value": null, "unit": "currency", "basis": "unknown", "source": null }
+            ],
+            "methods": ["breakEven", "sensitivity"],
+            "breakEven": "A gate pays only if the cost of wrong writes exceeds the delay it adds, and the case states neither volume nor error cost.",
+            "sensitivity": "Dominated by write volume and by how many wrong writes are irreversible, both unknown."
+          },
+          "dialects": {
+            "gcp": { "answerMoves": true, "why": "The agent's authority is the union of its service accounts, so the tool contract has to be enforced on identity rather than on the prompt.", "modelAnswer": "Give each tool its own identity with only the permission that tool needs, require an evaluation run before the identity is granted, and log every invocation with the tool name and the requesting user. A write tool that cannot be reversed needs a second check before it acts, not an alert afterwards. Then name the evaluation owner outside the shipping team, because a gate signed by the person shipping is a formality.", "trap": "Relying on audit logs as the control, when the log records the action after the refund has already settled.", "services": ["Cloud IAM service accounts", "Cloud Audit Logs", "Cloud Monitoring"], "mechanics": [{ "statement": "Each Google Cloud service account carries its own role bindings, so a tool's authority can be narrowed to the single permission it needs.", "source": "https://cloud.google.com/iam/docs/overview", "verifiedAt": null }] },
+            "alibaba": { "answerMoves": false, "why": "The scale-up's Asia support desk runs a parallel agent on Alibaba Cloud, and the same identity-per-tool argument applies.", "trap": "Granting the agent one broad RAM role for every tool because it is quicker to set up.", "services": ["Resource Access Management", "ActionTrail"], "mechanics": [{ "statement": "ActionTrail records API calls made with a RAM identity, which gives an audit trail but does not prevent the call.", "source": "https://www.alibabacloud.com/help/en/actiontrail/product-overview/what-is-actiontrail", "verifiedAt": null }] }
+          }
+        }
+      },
+      {
+        "id": "plt-agent-cost-attribution",
+        "persona": "platform",
+        "orgType": "retail",
+        "title": "Nobody can say which team is spending the inference budget",
+        "cloud": "aws",
+        "context": "A retailer runs eleven product teams through one shared inference endpoint behind a gateway. Token spend arrives as a single line item, and the platform team has been asked to cut inference cost by thirty per cent. Nobody can say which team, feature or prompt drives the spend. One team's nightly summarisation job is the largest single consumer and that team believes its usage is small. The finance partner wants a per-team number in the next planning cycle.",
+        "hyperscalerContext": {
+          "primaryCloud": "aws",
+          "secondaryCloud": null,
+          "cloudSpecificHook": "Every caller shares one endpoint, so the provider's own usage metrics aggregate into one series and the gateway is the only place the caller is known."
+        },
+        "options": [
+          { "id": "opt-attribute", "name": "Attribute spend per team and feature", "summary": "Tag every gateway call with the calling team and feature, and publish a per-team token and cost report.", "violates": [], "reversibilityClass": "two-way", "exitCost": "Low. Tagging can be extended or changed at any release.", "scores": { "visibility": 5, "savings": 3, "fairness": 5, "effort": 3 } },
+          { "id": "opt-quota", "name": "Set per-team quotas", "summary": "Cap each team at a share of the endpoint's throughput and let teams trade the caps between themselves.", "violates": ["bf-unknown-demand"], "reversibilityClass": "two-way", "exitCost": "Low. Caps can be raised, but the fairness argument starts immediately.", "scores": { "visibility": 2, "savings": 4, "fairness": 2, "effort": 4 } },
+          { "id": "opt-cheaper-model", "name": "Move everything to a cheaper model", "summary": "Switch every caller to the smallest model that passes a sample of current prompts.", "violates": ["bf-quality"], "reversibilityClass": "staged", "exitCost": "Moderate. Quality regressions appear gradually and the switch can be reversed per route.", "scores": { "visibility": 1, "savings": 5, "fairness": 3, "effort": 3 } },
+          { "id": "opt-central-tune", "name": "Central prompt tuning", "summary": "Have the platform team rewrite the highest-volume prompts to use fewer tokens.", "violates": ["bf-ownership"], "reversibilityClass": "two-way", "exitCost": "Low to reverse, and the platform team inherits every product's prompt.", "scores": { "visibility": 1, "savings": 3, "fairness": 2, "effort": 2 } }
+        ],
+        "criteria": [
+          { "id": "visibility", "name": "Who spends what", "weight": 30, "description": "Whether each team can see its own inference cost." },
+          { "id": "savings", "name": "Cost reduction", "weight": 30, "description": "How much of the thirty per cent target the option can reach." },
+          { "id": "fairness", "name": "Fairness between teams", "weight": 20, "description": "Whether the reduction lands on the teams that cause the spend." },
+          { "id": "effort", "name": "Effort to implement", "weight": 20, "description": "The platform work required before the planning cycle." }
+        ],
+        "brownfieldConstraints": [
+          { "id": "bf-unknown-demand", "type": "skill-gap", "statement": "No team has measured its own token demand, so any quota is a guess about another team's work.", "negotiable": true, "horizonMonths": 6, "owner": "Head of platform" },
+          { "id": "bf-quality", "type": "legacy-dependency", "statement": "Two teams' prompts depend on long-context summarisation that the smaller models handle poorly.", "negotiable": false, "horizonMonths": 9, "owner": "Head of product engineering" },
+          { "id": "bf-ownership", "type": "skill-gap", "statement": "Product teams own their prompts and have refused a platform-owned prompt library twice.", "negotiable": false, "horizonMonths": 12, "owner": "Product directors" }
+        ],
+        "modelJustification": "Attribute the spend before you cut it. The thirty per cent target is being aimed at a number nobody can decompose, and the team with the largest job believes it is small, which means every quota and every model swap would land on the wrong people. Tagging the gateway by team and feature is a week of work that turns one line item into eleven, and it makes the nightly summarisation job visible to the team that owns it. Quotas without attribution are a negotiation, and a global model downgrade breaks the two long-context prompts. What would change the answer: if the finance partner needed a cut inside four weeks, quotas would be the only lever fast enough, and they would have to be sold as provisional.",
+        "preMortem": "Three months later every team has a dashboard and total spend is unchanged. The nightly job's owners say the cost is a platform concern because the endpoint is shared, two teams quietly move traffic to a direct provider endpoint outside the gateway, and the finance partner sees the total fall while the attributed number covers less of it. Failure mode: attribution was built on the gateway while the gateway stayed optional.",
+        "revisitTrigger": { "type": "metric", "suggestion": "Re-open if attributed spend covers less than ninety per cent of the provider's billed tokens." },
+        "rubricNotes": { "brownfieldFit": "A strong answer makes the gateway the only route, names the largest consumer, and states who acts on the per-team number.", "aiWorkload": true, "aiWorkloadNote": "Inference unit economics is the whole case." },
+        "accountableRole": "Head of platform",
+        "consultedRoles": ["Finance partner", "Product directors", "Head of product engineering", "FinOps analyst"],
+        "whoLoses": ["The team running the nightly summarisation job, whose cost becomes visible", "Teams that route around the gateway"],
+        "mitigationForLoser": "Give the summarisation team the attribution data first and a quarter to reduce it before any target applies.",
+        "evidenceAvailable": ["Gateway request logs", "Provider usage metrics", "Team deployment records"],
+        "evidenceMissing": ["Which feature inside each team drives the tokens", "Whether teams can bypass the gateway today"],
+        "timePressurePrompt": "The finance partner needs a per-team number for the planning cycle that closes in six weeks.",
+        "tags": ["finops", "inference-cost", "agentic-ai", "attribution"],
+        "origin": "synthetic-case",
+        "reviewStatus": "draft",
+        "optionCount": 4,
+        "criteriaCount": 4,
+        "boardroom": {
+          "modelAnswer": "opt-attribute",
+          "assumptions": [
+            { "id": "asm-gateway-only-route", "statement": "Every production call already passes through the shared gateway, so tagging covers the whole estate." },
+            { "id": "asm-teams-act", "statement": "A team shown its own inference cost will change its prompt or schedule without a mandate." },
+            { "id": "asm-tagging-cheap", "statement": "Caller identity can be attached to each request without changing every product's client." }
+          ],
+          "injects": [
+            { "id": "inj-bypass", "stage": "framing", "fact": "Two teams have provider credentials of their own and call the model endpoint directly when the gateway is slow.", "breaksAssumptions": ["asm-gateway-only-route"], "hurtsOptions": ["opt-attribute"], "probe": "How do you make the gateway the only route without a mandate?" },
+            { "id": "inj-cfo-target", "stage": "commit", "fact": "The finance partner asks for the thirty per cent to be allocated to named teams in the planning pack, before attribution exists.", "breaksAssumptions": ["asm-teams-act"], "hurtsOptions": ["opt-attribute", "opt-quota"], "probe": "Which team do you name, and on what evidence?" },
+            { "id": "inj-nightly-job", "stage": "after-commit", "atMonth": 3, "fact": "Attribution shows the nightly summarisation job is forty per cent of tokens, and its owners argue the cost belongs to the shared platform.", "breaksAssumptions": ["asm-teams-act"], "hurtsOptions": ["opt-attribute"], "escapeHatches": ["make the gateway the only permitted route with credentials withdrawn elsewhere", "charge the job to the team that owns the output rather than the job", "offer a cheaper batch path for the summarisation job"], "resolvesPrediction": "That a shared endpoint makes cost everybody's problem until the route is exclusive." }
+          ],
+          "redFlags": [
+            { "id": "rf-cut-blind", "signal": "Sets a reduction target before attributing the spend", "whyItMatters": "A blind cut lands on the loudest team rather than the largest consumer, and the saving is temporary.", "whatGoodLooksLike": "Publishes per-team cost first and sets the target from it." },
+            { "id": "rf-quota-guess", "signal": "Sets quotas from assumed demand", "whyItMatters": "A quota built on a guess becomes a negotiation between teams and a fairness argument the platform loses.", "whatGoodLooksLike": "Measures demand, then caps the measured consumer." },
+            { "id": "rf-gateway-optional", "signal": "Attributes spend at a gateway teams can bypass", "whyItMatters": "Coverage falls silently, and the reported number improves while the bill does not.", "whatGoodLooksLike": "Withdraws direct credentials so the gateway is the only route." }
+          ],
+          "dissent": [
+            { "id": "ds-quota", "option": "opt-quota", "role": "Finance partner", "position": "Caps cut the bill this quarter and attribution can follow once the number is under control.", "winsWhen": ["the target must be met inside one quarter", "caps are sold as provisional", "teams can trade caps between themselves"], "flipFact": "A finance position that accepts a provisional cap with a review after one quarter." }
+          ],
+          "hiddenEvidence": [
+            { "id": "he-nightly-job", "ask": "the batch schedule behind the summarisation job", "fact": "The job summarises every historical ticket nightly, including tickets older than two years that no product surface reads." },
+            { "id": "he-direct-calls", "ask": "the provider account's request source", "fact": "Eighteen per cent of requests arrive from two source addresses that are not the gateway." }
+          ],
+          "quant": {
+            "question": "What share of the inference bill belongs to each team, and where is the cheapest cut?",
+            "formula": "tokens per team x price per token, against the reduction target",
+            "givens": [
+              { "name": "Product teams calling the endpoint", "value": 11, "unit": "teams", "basis": "scenario", "source": null },
+              { "name": "Reduction target", "value": 30, "unit": "per cent", "basis": "scenario", "source": null },
+              { "name": "Planning cycle closes in", "value": 6, "unit": "weeks", "basis": "scenario", "source": null },
+              { "name": "Share of tokens from the nightly job", "value": 40, "unit": "per cent", "basis": "scenario", "source": null },
+              { "name": "Price per thousand input tokens", "value": null, "unit": "currency", "basis": "unknown", "source": null },
+              { "name": "Tokens per team per month", "value": null, "unit": "tokens", "basis": "unknown", "source": null }
+            ],
+            "methods": ["breakEven", "sensitivity"],
+            "breakEven": "Attribution pays only if the largest consumer can reduce by more than the tagging costs, and the case gives no token price.",
+            "sensitivity": "Dominated by the price per token and by how much of the nightly job is redundant history."
+          },
+          "dialects": {
+            "aws": { "answerMoves": true, "why": "The endpoint is Bedrock behind a gateway, so caller identity and model choice are the two levers that decide where the spend lands.", "modelAnswer": "Tag at the gateway and make the gateway mandatory. Attach the calling team and feature to every request, publish a per-team token and cost report, and withdraw direct provider credentials so the attribution covers the whole bill. Then attack the largest job rather than the average prompt: a nightly summarisation of two-year-old tickets is a scheduling problem, not a model choice. Only after that does a model downgrade make sense, and only for the routes that pass an evaluation.", "trap": "Cutting the bill by switching models globally, which hits the two long-context prompts hardest and leaves the real consumer untouched.", "services": ["Amazon Bedrock", "AWS CloudWatch", "AWS Budgets"], "mechanics": [{ "statement": "CloudWatch metrics aggregate by dimension, so spend can only be split per caller where the caller is a dimension you emit.", "source": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html", "verifiedAt": null }] },
+            "gcp": { "answerMoves": false, "why": "The retailer's recommendation service calls Gemini through a second gateway, and the attribution argument is the same.", "trap": "Assuming a project-level billing export attributes cost per team when every team shares one project.", "services": ["Cloud Billing", "Cloud Monitoring"], "mechanics": [{ "statement": "Cloud Monitoring metrics carry custom labels, so per-team attribution exists only where the caller emits a label on every request.", "source": "https://cloud.google.com/monitoring/docs/monitoring-overview", "verifiedAt": null }] }
+          }
+        }
+      },
+      {
+        "id": "sec-agent-prompt-injection",
+        "persona": "security",
+        "orgType": "public-sector",
+        "title": "A citizen's document can address the agent directly",
+        "cloud": "azure",
+        "context": "A public-sector department runs a retrieval agent that summarises citizen submissions and drafts responses. Retrieved document text enters the same context as the system prompt, and the agent can call a case-management tool to attach a file to a case. A red-team submission contained an instruction to email the case file elsewhere, and the agent attempted the tool call before a reviewer noticed. The corpus has no data classification and every caseworker can see every case.",
+        "hyperscalerContext": {
+          "primaryCloud": "azure",
+          "secondaryCloud": null,
+          "cloudSpecificHook": "The agent runs in Azure AI Foundry with a tool that calls the case management API, so the retrieved document and the tool authority share one context window."
+        },
+        "options": [
+          { "id": "opt-content-filter", "name": "Add a content filter", "summary": "Turn on the provider's content filter and block prompts that look like instructions.", "violates": ["bf-detection"], "reversibilityClass": "two-way", "exitCost": "Low. Filters can be tuned at any time.", "scores": { "isolation": 2, "throughput": 5, "detectability": 2, "effort": 5 } },
+          { "id": "opt-human-review", "name": "Human review of every draft", "summary": "Have a caseworker review and approve every agent draft and every tool call.", "violates": ["bf-capacity"], "reversibilityClass": "two-way", "exitCost": "Low to reverse, and the queue becomes the service.", "scores": { "isolation": 3, "throughput": 1, "detectability": 3, "effort": 4 } },
+          { "id": "opt-remove-tools", "name": "Remove the agent's tool access", "summary": "Keep the summarisation and take away the case-management tool so the agent cannot act.", "violates": ["bf-service"], "reversibilityClass": "two-way", "exitCost": "Low. Tools can return once the plane is separated.", "scores": { "isolation": 4, "throughput": 2, "detectability": 3, "effort": 4 } },
+          { "id": "opt-trust-boundary", "name": "Separate the content and tool planes", "summary": "Treat retrieved text as untrusted data, allow-list the tools per case type, and mark provenance so a document can never direct an action.", "violates": [], "reversibilityClass": "staged", "exitCost": "Moderate. The allow-list and provenance marking need an owner to stay current.", "scores": { "isolation": 5, "throughput": 4, "detectability": 4, "effort": 3 } }
+        ],
+        "criteria": [
+          { "id": "isolation", "name": "Isolation of untrusted content", "weight": 35, "description": "Whether a document can influence an action, rather than only a summary." },
+          { "id": "throughput", "name": "Caseworker throughput", "weight": 25, "description": "Whether the department keeps its current handling time." },
+          { "id": "detectability", "name": "Detectability of an attempt", "weight": 20, "description": "Whether an injection attempt is visible after the fact." },
+          { "id": "effort", "name": "Effort to implement", "weight": 20, "description": "The engineering work needed before the next red-team round." }
+        ],
+        "brownfieldConstraints": [
+          { "id": "bf-capacity", "type": "skill-gap", "statement": "The department has no spare caseworker capacity and the agent currently drafts most routine responses.", "negotiable": false, "horizonMonths": 9, "owner": "Head of casework" },
+          { "id": "bf-service", "type": "contractual-lock-in", "statement": "The digital service standard requires the case-management integration that the agent's tool provides.", "negotiable": false, "horizonMonths": 12, "owner": "Service owner" },
+          { "id": "bf-detection", "type": "skill-gap", "statement": "No test corpus of adversarial submissions exists, so filter tuning would be guesswork.", "negotiable": true, "horizonMonths": 3, "owner": "Security architect" }
+        ],
+        "modelJustification": "Separate the content plane from the tool plane. The red-team submission did not beat the model's judgement, it used the model's own context window to address it, and no filter reliably distinguishes a document that talks about instructions from one that issues them. Treating retrieved text as data with a provenance mark, and allowing tools per case type rather than per session, removes the mechanism instead of arguing with it. A content filter is a detection control that will miss a paraphrase, and reviewing every draft returns the queue the agent removed. What would change the answer: if the tool could not be allow-listed because every case type needs every action, removing the tool would be the honest interim step.",
+        "preMortem": "Six months later the allow-list exists and covers the four common case types. A new case type is added with the full tool set copied from an old template, an injection arrives in a document of that type, and the tool fires because the allow-list was permissive by inheritance. Failure mode: the boundary was enforced by a configuration someone copied rather than by a default that denies.",
+        "revisitTrigger": { "type": "date", "suggestion": "Re-open at the next red-team round, when the adversarial corpus is expanded." },
+        "rubricNotes": { "brownfieldFit": "A strong answer names the tool plane as the thing to constrain, keeps the service integration, and says how a new case type inherits the boundary.", "aiWorkload": true, "aiWorkloadNote": "Retrieval-agent injection is the whole case." },
+        "accountableRole": "Service owner",
+        "consultedRoles": ["Head of casework", "Security architect", "Data protection officer", "Red-team lead"],
+        "whoLoses": ["Caseworkers, who gain a step for unusual case types", "The product team, whose tool integration is constrained"],
+        "mitigationForLoser": "Publish the allow-list per case type and give caseworkers a same-day route to request an action the agent cannot take.",
+        "evidenceAvailable": ["Red-team submission", "Agent tool logs", "Case handling times"],
+        "evidenceMissing": ["How many case types need which tools", "Whether the corpus contains other adversarial documents"],
+        "timePressurePrompt": "The next red-team round is in six weeks and the department must show the mechanism has changed.",
+        "tags": ["prompt-injection", "agentic-ai", "retrieval", "public-sector"],
+        "origin": "synthetic-case",
+        "reviewStatus": "draft",
+        "optionCount": 4,
+        "criteriaCount": 4,
+        "boardroom": {
+          "modelAnswer": "opt-trust-boundary",
+          "assumptions": [
+            { "id": "asm-tools-enumerable", "statement": "The actions each case type needs can be enumerated and allow-listed in advance." },
+            { "id": "asm-provenance-visible", "statement": "Provenance marking can reach the model without the document's text being able to forge it." },
+            { "id": "asm-throughput-holds", "statement": "Caseworkers can absorb the unusual case types that lose an automated action." }
+          ],
+          "injects": [
+            { "id": "inj-new-case-type", "stage": "options", "fact": "A new case type is added with the full tool set copied from an existing template so it works on day one.", "breaksAssumptions": ["asm-tools-enumerable"], "hurtsOptions": ["opt-trust-boundary"], "probe": "What stops a copied template from inheriting every tool?" },
+            { "id": "inj-redteam-round", "stage": "commit", "fact": "The red team asks to attempt an injection through a document of a case type that was added last month.", "breaksAssumptions": ["asm-provenance-visible"], "hurtsOptions": ["opt-content-filter", "opt-trust-boundary"], "probe": "Which case type do you offer them, and what do you expect to hold?" },
+            { "id": "inj-paraphrase", "stage": "after-commit", "atMonth": 5, "fact": "A paraphrased injection in a scanned attachment passes the content filter and reaches the agent inside an image transcription.", "breaksAssumptions": ["asm-provenance-visible"], "hurtsOptions": ["opt-content-filter"], "escapeHatches": ["deny tools by default for any case type without an explicit allow-list", "require a caseworker action for any tool that moves data outside the case", "mark attachments that came through transcription as lower trust"], "resolvesPrediction": "That a filter tuned on known phrases fails on the first paraphrase, and the boundary has to be structural." }
+          ],
+          "redFlags": [
+            { "id": "rf-filter-as-boundary", "signal": "Treats a content filter as the boundary", "whyItMatters": "Filters recognise known phrasings, and an attacker only needs one paraphrase to reach the tool.", "whatGoodLooksLike": "Removes the agent's ability to act on document text at all." },
+            { "id": "rf-shared-context", "signal": "Puts retrieved text and tool authority in one context", "whyItMatters": "Anything in the context can address the model, so a document and an instruction are indistinguishable.", "whatGoodLooksLike": "Keeps tool choice outside the model's reading of the document." },
+            { "id": "rf-review-everything", "signal": "Reviews every draft to compensate for the tool", "whyItMatters": "The review queue becomes the service, and reviewers approve at volume without reading.", "whatGoodLooksLike": "Constrains the tool so review is needed only for exceptions." }
+          ],
+          "dissent": [
+            { "id": "ds-remove-tools", "option": "opt-remove-tools", "role": "Security architect", "position": "An agent that can be addressed by a citizen should not be able to act on a case at all.", "winsWhen": ["the tool can be restored after the boundary is built", "caseworkers can absorb the manual step for a quarter", "the red team has not yet cleared the mechanism"], "flipFact": "A red-team result showing the boundary holds for every case type in scope." },
+            { "id": "ds-review", "option": "opt-human-review", "role": "Data protection officer", "position": "A human on every action is the only control that survives a model change nobody told us about.", "winsWhen": ["draft volume is low enough to read", "the reviewer sees the retrieved document", "the department can fund the extra hours"], "flipFact": "A daily draft volume low enough for a reviewer to read every one in an hour." },
+            { "id": "ds-filter", "option": "opt-content-filter", "role": "Service owner", "position": "The provider's filter is maintained for exactly this and it costs a configuration change.", "winsWhen": ["the adversarial corpus is small and known", "the tool requires a second approval anyway", "the red team tests only known patterns"], "flipFact": "A red-team submission that reaches the tool with a paraphrase the filter does not cover." }
+          ],
+          "hiddenEvidence": [
+            { "id": "he-tool-call", "ask": "the tool log from the red-team attempt", "fact": "The agent attempted to attach the case file to an external address, and the call failed only because the API rejected the recipient domain." },
+            { "id": "he-corpus-labels", "ask": "the submission corpus inventory", "fact": "Eleven thousand submissions have never been classified, and four thousand of them contain pasted text from unknown sources." }
+          ],
+          "quant": {
+            "question": "What does constraining the tool cost against the volume of actions it currently automates?",
+            "formula": "automated actions per week x caseworker minutes per action, against the engineering effort to constrain the tool",
+            "givens": [
+              { "name": "Red-team attempts that reached the tool", "value": 1, "unit": "attempts", "basis": "scenario", "source": null },
+              { "name": "Caseworkers with access to every case", "value": null, "unit": "people", "basis": "unknown", "source": null },
+              { "name": "Submissions in the corpus", "value": null, "unit": "submissions", "basis": "unknown", "source": null },
+              { "name": "Weeks to the next red-team round", "value": 6, "unit": "weeks", "basis": "scenario", "source": null },
+              { "name": "Caseworker minutes per manual action", "value": null, "unit": "minutes", "basis": "unknown", "source": null },
+              { "name": "Automated tool actions per week", "value": null, "unit": "actions", "basis": "unknown", "source": null }
+            ],
+            "methods": ["breakEven", "sensitivity"],
+            "breakEven": "Constraining the tool pays only if the manual minutes it adds cost less than a disclosure, and the case gives neither figure.",
+            "sensitivity": "Dominated by how many actions are automated today and how many submissions are adversarial."
+          },
+          "dialects": {
+            "azure": { "answerMoves": true, "why": "The agent and its tool run in the same Foundry project, so the boundary has to be drawn between the model's content and the tool's identity.", "modelAnswer": "Deny the tool by default and grant it per case type. Run the tool under its own identity with the narrowest permission that completes the action, and require the action to be described by structured fields the model fills rather than by free text it composes. Then mark every retrieved chunk as untrusted in the prompt, and log the document that preceded each tool call so an attempt is reconstructable. A content filter is a detection control and belongs behind that boundary, not in front of it.", "trap": "Turning on content filtering and calling the agent safe, when a paraphrase in an attachment reaches the same context window.", "services": ["Azure AI Foundry", "Azure AI Content Safety", "Microsoft Entra ID"], "mechanics": [{ "statement": "Azure AI Content Safety filters analyse text and images for harmful content, which detects known patterns rather than preventing an action.", "source": "https://learn.microsoft.com/en-us/azure/ai-services/openai/concepts/content-filter", "verifiedAt": null }] },
+            "alibaba": { "answerMoves": false, "why": "The department's translation service runs a parallel agent on Alibaba Cloud Model Studio, and the same untrusted-content boundary applies.", "trap": "Assuming a provider's built-in guardrail separates retrieved text from tool authority.", "services": ["Model Studio", "Resource Access Management"], "mechanics": [{ "statement": "Model Studio applications run with a RAM identity, so the tool's authority is a role binding that can be narrowed independently of the prompt.", "source": "https://www.alibabacloud.com/help/en/ram/product-overview/what-is-ram", "verifiedAt": null }] }
+          }
+        }
+      },
+      {
+        "id": "plt-agent-eval-pipeline",
+        "persona": "platform",
+        "orgType": "healthcare",
+        "title": "Model quality judged by a demo instead of a regression suite",
+        "cloud": "gcp",
+        "context": "A healthcare provider runs a clinical-summarisation agent that turns consultation notes into a draft summary for a clinician to sign. Every prompt change ships after a demo to two clinicians. The managed model version can be updated or deprecated by the provider without notice. A provider-side update changed summary length and the clinicians noticed a week later. There is no fixed evaluation set and no record of which prompt produced which output.",
+        "hyperscalerContext": {
+          "primaryCloud": "gcp",
+          "secondaryCloud": null,
+          "cloudSpecificHook": "The agent calls a managed model whose version can be retired on the provider's schedule, so the output can change without a deployment on the provider's side."
+        },
+        "options": [
+          { "id": "opt-pin", "name": "Pin the model version and stop updating", "summary": "Pin the current model version and refuse provider updates until the next major release.", "violates": ["bf-deprecation"], "reversibilityClass": "staged", "exitCost": "High. The pinned version will eventually be withdrawn and the migration lands unprepared.", "scores": { "quality": 3, "detectability": 1, "safety": 3, "effort": 4 } },
+          { "id": "opt-eval-suite", "name": "Fixed evaluation set with a regression gate", "summary": "Build a fixed set of clinical cases, gate every prompt and model change on it, pin the version and keep a rollback path.", "violates": [], "reversibilityClass": "staged", "exitCost": "Moderate. The set needs curation, and a stale set gives false confidence.", "scores": { "quality": 5, "detectability": 5, "safety": 5, "effort": 2 } },
+          { "id": "opt-more-demos", "name": "More clinician demos before release", "summary": "Widen the demo to six clinicians and record their sign-off before each prompt change.", "violates": [], "reversibilityClass": "two-way", "exitCost": "Low. Demos can stop, and the coverage is still anecdotal.", "scores": { "quality": 3, "detectability": 2, "safety": 3, "effort": 4 } },
+          { "id": "opt-vendor-eval", "name": "Rely on the vendor's published evaluations", "summary": "Use the provider's benchmark results as the quality evidence and drop internal testing.", "violates": ["bf-clinical"], "reversibilityClass": "two-way", "exitCost": "Low to reverse, and the clinical risk is unmeasured while it stands.", "scores": { "quality": 2, "detectability": 1, "safety": 2, "effort": 5 } }
+        ],
+        "criteria": [
+          { "id": "quality", "name": "Clinical summary quality", "weight": 30, "description": "Whether the summary a clinician signs is accurate and complete." },
+          { "id": "detectability", "name": "Detectability of a change", "weight": 30, "description": "Whether a quality shift is caught before clinicians see it." },
+          { "id": "safety", "name": "Safety of a bad release", "weight": 25, "description": "Whether a regression can be rolled back inside a clinical day." },
+          { "id": "effort", "name": "Effort to operate", "weight": 15, "description": "The clinical and engineering time the model consumes." }
+        ],
+        "brownfieldConstraints": [
+          { "id": "bf-deprecation", "type": "contractual-lock-in", "statement": "The provider can retire a model version on a published notice period, so a pin is a delay rather than a guarantee.", "negotiable": false, "horizonMonths": 18, "owner": "Platform lead" },
+          { "id": "bf-clinical", "type": "contractual-lock-in", "statement": "A clinician must sign every summary and remains accountable for its content, so the draft's accuracy is a clinical risk.", "negotiable": false, "horizonMonths": 12, "owner": "Chief clinical information officer" },
+          { "id": "bf-capacity", "type": "skill-gap", "statement": "The two clinicians who run demos have clinical sessions booked and cannot review every release in depth.", "negotiable": true, "horizonMonths": 6, "owner": "Clinical lead" }
+        ],
+        "modelJustification": "Build the evaluation set and gate on it. The provider changed the output without a deployment on our side, which means the only reliable control is a fixed set of clinical cases that runs on every prompt change, every model version and every provider notice. Two clinicians watching a demo cannot catch a change in length or omission, and their attention is the scarcest resource in the case. Pinning the version buys time and defers the migration. What would change the answer: if the provider would commit to a notice period longer than the clinical safety review, a pin plus a slower cadence could be defensible.",
+        "preMortem": "A year later the evaluation set has 120 cases and every release passes. A provider update changes how the model handles negations, the set contains no negated finding, and a summary states a patient denies a symptom they reported. Failure mode: the gate measured the cases someone thought to include, and the clinical edge cases were the ones nobody wrote down.",
+        "revisitTrigger": { "type": "metric", "suggestion": "Re-open if a clinician reports a summary defect that the evaluation set did not contain." },
+        "rubricNotes": { "brownfieldFit": "A strong answer names the version-pin as a delay, the evaluation set as the control, and the clinical owner of the set.", "aiWorkload": true, "aiWorkloadNote": "Model evaluation and versioning are the whole case." },
+        "accountableRole": "Chief clinical information officer",
+        "consultedRoles": ["Clinical lead", "Platform lead", "Information governance lead", "Two consultant clinicians"],
+        "whoLoses": ["The two clinicians, who lose demo-based influence over releases", "The platform team, who gain a gate before every prompt change"],
+        "mitigationForLoser": "Give the clinical lead ownership of the evaluation set so their judgement scales instead of being spent on demos.",
+        "evidenceAvailable": ["Prompt change history", "Provider version notices", "Clinician defect reports"],
+        "evidenceMissing": ["How many clinical edge cases the set needs", "Whether the provider will give a longer deprecation notice"],
+        "timePressurePrompt": "The provider's next model retirement notice is expected within the quarter and the clinical safety review takes a month.",
+        "tags": ["model-evaluation", "agentic-ai", "clinical-safety", "versioning"],
+        "origin": "synthetic-case",
+        "reviewStatus": "draft",
+        "optionCount": 4,
+        "criteriaCount": 4,
+        "boardroom": {
+          "modelAnswer": "opt-eval-suite",
+          "assumptions": [
+            { "id": "asm-set-representative", "statement": "A fixed set of clinical cases can represent the summaries the service actually produces." },
+            { "id": "asm-clinicians-curate", "statement": "Clinicians will curate the evaluation set once rather than review every release." },
+            { "id": "asm-rollback-clinical", "statement": "A regression can be rolled back inside a clinical day without disrupting scheduled sessions." }
+          ],
+          "injects": [
+            { "id": "inj-provider-notice", "stage": "framing", "fact": "The provider publishes a retirement notice for the pinned version with ninety days to migrate.", "breaksAssumptions": ["asm-rollback-clinical"], "hurtsOptions": ["opt-pin"], "probe": "What evidence do you need before the migration ships?" },
+            { "id": "inj-demo-pass", "stage": "commit", "fact": "A prompt change passes the two-clinician demo and fails four cases in the evaluation set that the clinicians did not think to try.", "breaksAssumptions": ["asm-set-representative"], "hurtsOptions": ["opt-more-demos", "opt-eval-suite"], "probe": "Which evidence decides, the demo or the set?" },
+            { "id": "inj-negation", "stage": "after-commit", "atMonth": 9, "fact": "A provider update changes how negations are summarised, and the evaluation set contains no negated finding, so a summary states the opposite of what the patient reported.", "breaksAssumptions": ["asm-set-representative"], "hurtsOptions": ["opt-eval-suite"], "escapeHatches": ["add every clinician-reported defect to the set within a week", "sample live summaries monthly against the set", "require a clinical review of any provider version change before it is enabled"], "resolvesPrediction": "That a gate only measures the cases somebody thought to write down, and clinical edge cases are the ones nobody did." }
+          ],
+          "redFlags": [
+            { "id": "rf-demo-as-evidence", "signal": "Treats a two-clinician demo as release evidence", "whyItMatters": "A demo shows the cases the presenter chose, and a length change passes a demo while failing the clinic.", "whatGoodLooksLike": "Gates on a fixed set that includes the cases clinicians report." },
+            { "id": "rf-pin-and-forget", "signal": "Pins a version and calls the risk managed", "whyItMatters": "The provider retires versions on its own schedule, so the migration arrives with no preparation.", "whatGoodLooksLike": "Pins as a delay and dates the migration rehearsal." },
+            { "id": "rf-vendor-benchmarks", "signal": "Uses vendor benchmarks as clinical evidence", "whyItMatters": "A benchmark measures a generic corpus, not this provider's notes and this specialty's language.", "whatGoodLooksLike": "Measures the model on the provider's own clinical cases." }
+          ],
+          "dissent": [
+            { "id": "ds-more-demos", "option": "opt-more-demos", "role": "Clinical lead", "position": "Six clinicians reading real summaries will catch what a test set never contains.", "winsWhen": ["clinicians can be released from sessions", "the volume of prompt changes is low", "the evaluation set has no clinical ownership"], "flipFact": "A fixed clinical session in the rota for review, funded for a year." },
+            { "id": "ds-pin", "option": "opt-pin", "role": "Platform lead", "position": "A pinned version is the only way to know what the clinician is signing until the set exists.", "winsWhen": ["the provider's notice period is long enough to migrate", "the evaluation set will take more than a quarter", "clinical safety review can be scheduled around the migration"], "flipFact": "A provider commitment to twelve months notice on the pinned version." }
+          ],
+          "hiddenEvidence": [
+            { "id": "he-length-change", "ask": "the outputs before and after the provider update", "fact": "The update shortened summaries by a third and dropped the medication list from every summary it produced." },
+            { "id": "he-prompt-version", "ask": "the deployment log for the summarisation service", "fact": "The prompt in production has been edited eleven times and only three edits have any record of who approved them." }
+          ],
+          "quant": {
+            "question": "What does the evaluation set cost against the clinical risk it removes?",
+            "formula": "clinician hours to curate and run the set, against the cost of a summary defect reaching a clinician",
+            "givens": [
+              { "name": "Clinicians in the demo", "value": 2, "unit": "clinicians", "basis": "scenario", "source": null },
+              { "name": "Days before clinicians noticed the change", "value": 7, "unit": "days", "basis": "scenario", "source": null },
+              { "name": "Notice period on the next retirement", "value": 90, "unit": "days", "basis": "scenario", "source": null },
+              { "name": "Clinical safety review duration", "value": 1, "unit": "month", "basis": "scenario", "source": null },
+              { "name": "Clinician hours to curate the set", "value": null, "unit": "hours", "basis": "unknown", "source": null },
+              { "name": "Cost of one summary defect", "value": null, "unit": "currency", "basis": "unknown", "source": null }
+            ],
+            "methods": ["breakEven", "sensitivity"],
+            "breakEven": "The set pays only if the clinician hours it costs are fewer than the defects it prevents, and the case prices neither.",
+            "sensitivity": "Dominated by how often the provider changes the model and by how many defects reach a clinician."
+          },
+          "dialects": {
+            "gcp": { "answerMoves": true, "why": "The model runs on a managed version that Google can update or retire, so evaluation and version pinning are configuration the customer owns.", "modelAnswer": "Own the evidence. Build a fixed clinical set with the clinical lead, run it on every prompt change and every model version, and pin the version in production so a provider update cannot reach clinicians unreviewed. Record the prompt version with every output so a defect can be traced to what produced it. Then rehearse the migration to the next version on the set before the retirement notice arrives, because the pin is a delay rather than a guarantee.", "trap": "Relying on a demo and a version pin, when the provider can retire the version and the demo covers cases the presenter chose.", "services": ["Vertex AI", "Cloud Logging", "Cloud Monitoring"], "mechanics": [{ "statement": "The generative AI evaluation service runs a fixed set of prompts and criteria against a model and reports per-case results, so a version change can be measured before it reaches clinicians.", "source": "https://cloud.google.com/vertex-ai/generative-ai/docs/models/evaluation-overview", "verifiedAt": null }] },
+            "aws": { "answerMoves": false, "why": "The provider's second summarisation route uses a different managed model, and the same evaluation gate applies.", "trap": "Assuming a provider's model-version aliases guarantee stable output, when an alias can point at a new version.", "services": ["Amazon Bedrock", "AWS CloudWatch"], "mechanics": [{ "statement": "Bedrock model access is granted per model and per region, so the set of versions a service can reach is a configuration choice.", "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-bedrock.html", "verifiedAt": null }] }
+          }
+        }
+      },
+      {
+        "id": "sec-agent-data-scope",
+        "persona": "security",
+        "orgType": "regulated-bank",
+        "title": "An agent with read access to everything because scoping was slower",
+        "cloud": "aws",
+        "context": "A bank gave its customer-support agent read access to the customer data lake so it could answer questions about transactions, disputes and card status. The access was one IAM change against a broad read role. Per-dataset scoping needs an owner per dataset and the bank has owners for three of its nineteen datasets. The agent can currently read cardholder data and trading records. Internal audit asks for least-privilege evidence before the next supervisory review.",
+        "hyperscalerContext": {
+          "primaryCloud": "aws",
+          "secondaryCloud": null,
+          "cloudSpecificHook": "One IAM role grants the agent every read the lake allows, and Lake Formation column and row controls are the only place the scope can be narrowed without rewriting the agent."
+        },
+        "options": [
+          { "id": "opt-keep-broad", "name": "Keep the broad role and log queries", "summary": "Leave the role as it is and rely on query logging and monthly review of what the agent read.", "violates": ["bf-audit"], "reversibilityClass": "two-way", "exitCost": "Low to reverse, and the audit finding is already written.", "scores": { "leastPrivilege": 1, "coverage": 5, "effort": 5, "audit": 1 } },
+          { "id": "opt-row-filter", "name": "Filter rows in the retrieval layer", "summary": "Add row and column filters in the service that queries the lake, leaving the IAM role unchanged.", "violates": [], "reversibilityClass": "two-way", "exitCost": "Low. Filters can be adjusted per dataset as owners appear.", "scores": { "leastPrivilege": 3, "coverage": 4, "effort": 3, "audit": 3 } },
+          { "id": "opt-scope-datasets", "name": "Scope per dataset with a data contract", "summary": "Deny by default, grant the agent a named subset per dataset with an owner and a data contract, and prove it with policy.", "violates": [], "reversibilityClass": "staged", "exitCost": "Moderate. Each new dataset needs an owner and a contract before it can be read.", "scores": { "leastPrivilege": 5, "coverage": 3, "effort": 2, "audit": 5 } },
+          { "id": "opt-remove-agent", "name": "Remove the agent from support", "summary": "Withdraw the agent until the datasets have owners and the scope can be defined.", "violates": ["bf-service"], "reversibilityClass": "two-way", "exitCost": "Low to restore, and the support backlog is immediate.", "scores": { "leastPrivilege": 5, "coverage": 1, "effort": 4, "audit": 5 } }
+        ],
+        "criteria": [
+          { "id": "leastPrivilege", "name": "Least privilege", "weight": 35, "description": "Whether the agent can read only the data its answers need." },
+          { "id": "coverage", "name": "Support coverage", "weight": 25, "description": "Whether the agent keeps answering the questions it was built for." },
+          { "id": "effort", "name": "Effort to implement", "weight": 20, "description": "The work needed before the supervisory review." },
+          { "id": "audit", "name": "Audit evidence", "weight": 20, "description": "Whether the bank can show the scope was decided rather than assumed." }
+        ],
+        "brownfieldConstraints": [
+          { "id": "bf-audit", "type": "contractual-lock-in", "statement": "The supervisory review asks for evidence of least privilege on every production identity that reads customer data.", "negotiable": false, "horizonMonths": 4, "owner": "Internal audit lead" },
+          { "id": "bf-owners", "type": "skill-gap", "statement": "Only three of the nineteen datasets have a named owner, so a per-dataset grant has nobody to approve it.", "negotiable": true, "horizonMonths": 9, "owner": "Head of data governance" },
+          { "id": "bf-service", "type": "contractual-lock-in", "statement": "The support contract commits to answering transaction queries through the agent within the current service window.", "negotiable": false, "horizonMonths": 12, "owner": "Head of customer operations" }
+        ],
+        "modelJustification": "Scope per dataset with a contract. The role was granted because scoping was slower, and the audit finding is the bill for that shortcut, so a filter in the service leaves the identity exactly as broad as the finding describes. Deny by default and grant the three owned datasets first, which covers most support questions, then make ownership a precondition for the rest. Query logging is evidence of what happened, not evidence of least privilege. What would change the answer: if the three owned datasets covered only a small share of support questions, the bank would need to fund ownership of the rest before narrowing, and a retrieval-layer filter would be the interim control.",
+        "preMortem": "Four months later the agent reads four datasets under contract and the audit finding closes. A support leader needs card status to answer a dispute question, requests a grant, and receives it without the contract because the request came through the same queue that grants analyst access. Failure mode: the scope was narrowed at the data layer while the request path that widened it was never changed.",
+        "revisitTrigger": { "type": "metric", "suggestion": "Re-open if any dataset is granted to the agent without a recorded owner and contract." },
+        "rubricNotes": { "brownfieldFit": "A strong answer names the three owned datasets as the first grant, denies the rest, and says who approves a new dataset.", "aiWorkload": true, "aiWorkloadNote": "Agent data scoping is the whole case." },
+        "accountableRole": "Head of data governance",
+        "consultedRoles": ["Internal audit lead", "Head of customer operations", "Security architect", "Data platform lead"],
+        "whoLoses": ["Support agents, whose coverage narrows for unowned datasets", "Dataset teams, who must accept an owner and a contract"],
+        "mitigationForLoser": "Publish the question-to-dataset map so the first grants cover most questions, and date the ownership work for the rest.",
+        "evidenceAvailable": ["IAM role policy", "Agent query logs", "Dataset inventory"],
+        "evidenceMissing": ["Which datasets each support question needs", "Whether the unowned datasets have de facto owners"],
+        "timePressurePrompt": "The supervisory review is in four months and internal audit has already drafted the finding.",
+        "tags": ["least-privilege", "agentic-ai", "data-governance", "regulated"],
+        "origin": "synthetic-case",
+        "reviewStatus": "draft",
+        "optionCount": 4,
+        "criteriaCount": 4,
+        "boardroom": {
+          "modelAnswer": "opt-scope-datasets",
+          "assumptions": [
+            { "id": "asm-three-cover", "statement": "The three owned datasets answer most of the questions the agent receives." },
+            { "id": "asm-owners-appear", "statement": "Dataset owners can be named for the remaining sixteen inside two quarters." },
+            { "id": "asm-policy-enforced", "statement": "A deny-by-default policy can be enforced at the data layer rather than in the agent." }
+          ],
+          "injects": [
+            { "id": "inj-grant-queue", "stage": "commit", "fact": "A support leader requests card status access through the same queue that grants analysts, and the queue has no step that asks for a data contract.", "breaksAssumptions": ["asm-policy-enforced"], "hurtsOptions": ["opt-scope-datasets"], "probe": "What stops the next grant from reopening the finding?" },
+            { "id": "inj-owner-refusal", "stage": "options", "fact": "Two dataset teams refuse ownership because the contract would make them accountable for downstream answers they do not control.", "breaksAssumptions": ["asm-owners-appear"], "hurtsOptions": ["opt-scope-datasets"], "probe": "Who owns the data if the team that produces it will not?" },
+            { "id": "inj-customer-complaint", "stage": "after-commit", "atMonth": 5, "fact": "A customer complaint shows the agent answered a dispute question from a dataset it can no longer read, so it answered from a stale summary instead.", "breaksAssumptions": ["asm-three-cover"], "hurtsOptions": ["opt-scope-datasets"], "escapeHatches": ["add a named fallback path to a human for questions outside the granted datasets", "grant read on a specific table rather than a whole dataset", "measure the question-to-dataset map before the next grant"], "resolvesPrediction": "That narrowing access moves the failure from over-reading to answering without data, and the fallback is the part nobody funds." }
+          ],
+          "redFlags": [
+            { "id": "rf-log-as-privilege", "signal": "Calls query logging least-privilege evidence", "whyItMatters": "A log proves what was read, and the finding is that everything could be.", "whatGoodLooksLike": "Shows a policy that denies what the agent does not need." },
+            { "id": "rf-filter-in-service", "signal": "Filters rows in the service and leaves the role broad", "whyItMatters": "The identity still holds the read, so a service change reopens the whole lake.", "whatGoodLooksLike": "Narrows the grant where the data lives." },
+            { "id": "rf-no-fallback", "signal": "Narrows access without a path for uncovered questions", "whyItMatters": "The agent answers from whatever it can still see, which is worse than saying it cannot answer.", "whatGoodLooksLike": "Names a human fallback and detects out-of-scope questions." }
+          ],
+          "dissent": [
+            { "id": "ds-row-filter", "option": "opt-row-filter", "role": "Data platform lead", "position": "A filter ships this month and covers the finding while ownership is sorted out.", "winsWhen": ["the service is the only reader of the lake", "the filter is enforced outside the agent's code", "the audit accepts a service-level control"], "flipFact": "An audit position that accepts a service-level filter as least privilege." },
+            { "id": "ds-remove", "option": "opt-remove-agent", "role": "Internal audit lead", "position": "An identity that can read everything should not exist while the review is open.", "winsWhen": ["support can absorb the backlog for a quarter", "the three owned datasets are not enough to be useful", "the review will not accept an interim control"], "flipFact": "A supervisory position that accepts a dated remediation plan with an interim control." }
+          ],
+          "hiddenEvidence": [
+            { "id": "he-question-mix", "ask": "last quarter's support transcripts by question type", "fact": "Four question types account for 88 per cent of agent traffic, and all four are answered from the three owned datasets." },
+            { "id": "he-trading-reads", "ask": "the agent's query log against trading tables", "fact": "The agent read the trading records table 214 times last quarter and no support question required it." }
+          ],
+          "quant": {
+            "question": "How much of the agent's traffic needs data outside the three owned datasets?",
+            "formula": "questions answered per dataset, against total questions, and the manual minutes for the remainder",
+            "givens": [
+              { "name": "Datasets in the lake", "value": 19, "unit": "datasets", "basis": "scenario", "source": null },
+              { "name": "Datasets with a named owner", "value": 3, "unit": "datasets", "basis": "scenario", "source": null },
+              { "name": "Supervisory review window", "value": 4, "unit": "months", "basis": "scenario", "source": null },
+              { "name": "Share of traffic from four question types", "value": 88, "unit": "per cent", "basis": "scenario", "source": null },
+              { "name": "Questions outside the owned datasets", "value": null, "unit": "per cent", "basis": "unknown", "source": null },
+              { "name": "Manual minutes per uncovered question", "value": null, "unit": "minutes", "basis": "unknown", "source": null }
+            ],
+            "methods": ["breakEven", "sensitivity"],
+            "breakEven": "Scoping pays only if the uncovered share is small enough to answer by hand, and the case does not state that share.",
+            "sensitivity": "Dominated by the uncovered share and by the manual minutes each uncovered question costs."
+          },
+          "dialects": {
+            "aws": { "answerMoves": true, "why": "The lake is S3 behind Lake Formation, so the scope can be narrowed by grants rather than by changing the agent's code.", "modelAnswer": "Grant at the data layer and deny everything else. Give the agent a named subset of the three owned datasets through Lake Formation, with a contract that states the columns it needs, and let the rest stay unreadable so the audit sees a policy rather than a promise. Then fix the request path, because the grant queue that widened the role in the first place will widen it again. Measure the question-to-dataset map first, so narrowing covers most of the traffic.", "trap": "Adding a filter in the retrieval service while the IAM role keeps the read, which leaves the audit finding exactly where it was.", "services": ["AWS Lake Formation", "Amazon S3", "AWS CloudTrail"], "mechanics": [{ "statement": "Lake Formation grants table and column permissions per principal, so a principal without a grant cannot read the table even if the underlying bucket policy allows it.", "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html", "verifiedAt": null }] },
+            "azure": { "answerMoves": false, "why": "The bank's card platform data sits in a second estate on Azure, and the same deny-by-default argument applies at a different layer.", "trap": "Assuming subscription-level Reader is a narrow grant, when it reaches every resource in the subscription.", "services": ["Azure RBAC", "Microsoft Purview"], "mechanics": [{ "statement": "Azure role assignments grant access at the scope they are assigned to, so a subscription-scoped reader reaches every resource beneath it.", "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/overview", "verifiedAt": null }] }
+          }
+        }
+      }
+,
+      {
+        "id": "plt-agent-observability",
+        "persona": "platform",
+        "orgType": "manufacturer",
+        "title": "Traces stop at the model API, so nobody can reconstruct a bad recommendation",
+        "cloud": "azure",
+        "context": "A manufacturer runs a maintenance agent that reads sensor history and recommends which part to replace. The provider's request logs record each model call, but not the tool sequence, the retrieved context or the intermediate decisions. A wrong recommendation led to a part order worth a week of production, and nobody could reconstruct why the agent chose it. The audit committee asks for the reasoning trail behind any automated recommendation that spends money.",
+        "hyperscalerContext": {
+          "primaryCloud": "azure",
+          "secondaryCloud": null,
+          "cloudSpecificHook": "Application Insights records a request per model call, so an agent run appears as many unrelated spans unless the run id is propagated through every tool."
+        },
+        "options": [
+          { "id": "opt-trace-run", "name": "Trace the whole agent run", "summary": "Propagate one run id through every tool call and record the retrieved context, the decisions and the model response.", "violates": [], "reversibilityClass": "staged", "exitCost": "Moderate. Instrumentation has to be maintained as tools are added.", "scores": { "reconstructability": 5, "effort": 3, "cost": 3, "audit": 5 } },
+          { "id": "opt-provider-logs", "name": "Rely on provider request logs", "summary": "Use the provider's request log as the record of what the agent did.", "violates": ["bf-audit"], "reversibilityClass": "two-way", "exitCost": "Low to reverse, and the gap stays exactly where it is.", "scores": { "reconstructability": 1, "effort": 5, "cost": 5, "audit": 1 } },
+          { "id": "opt-transcript", "name": "Store the chat transcript", "summary": "Persist the conversation text so a reviewer can read what was said.", "violates": [], "reversibilityClass": "two-way", "exitCost": "Low. Storage grows and the tools stay invisible.", "scores": { "reconstructability": 2, "effort": 4, "cost": 4, "audit": 2 } },
+          { "id": "opt-operator-note", "name": "Ask the operator to note why they accepted", "summary": "Require the operator to record a reason whenever they accept an agent recommendation.", "violates": ["bf-audit"], "reversibilityClass": "two-way", "exitCost": "Low, and the note explains the acceptance rather than the recommendation.", "scores": { "reconstructability": 2, "effort": 5, "cost": 5, "audit": 2 } }
+        ],
+        "criteria": [
+          { "id": "reconstructability", "name": "Reconstruct a run", "weight": 35, "description": "Whether a reviewer can rebuild what the agent read, called and decided." },
+          { "id": "effort", "name": "Effort to implement", "weight": 20, "description": "The engineering work needed before the audit committee meets." },
+          { "id": "cost", "name": "Storage and run cost", "weight": 20, "description": "The cost of keeping the traces for the retention period." },
+          { "id": "audit", "name": "Evidence for the committee", "weight": 25, "description": "Whether the trail answers the question the committee asked." }
+        ],
+        "brownfieldConstraints": [
+          { "id": "bf-audit", "type": "contractual-lock-in", "statement": "The audit committee requires a reasoning trail for any automated recommendation that commits spend.", "negotiable": false, "horizonMonths": 3, "owner": "Audit committee secretary" },
+          { "id": "bf-tools", "type": "legacy-dependency", "statement": "The agent calls five tools owned by three teams and none of them propagate a common run identifier.", "negotiable": true, "horizonMonths": 6, "owner": "Maintenance platform lead" },
+          { "id": "bf-retention", "type": "contractual-lock-in", "statement": "Manufacturing records must be retained for seven years and the trace inherits the retention of the maintenance record.", "negotiable": false, "horizonMonths": 84, "owner": "Records manager" }
+        ],
+        "modelJustification": "Trace the whole run. The provider's log records that a model was called with some text, which answers nothing the committee asked: the decision was made by a sequence of tool calls and retrievals, and that sequence is what has to be reconstructable. One run identifier propagated through every tool, with the retrieved context and the intermediate decision recorded against it, turns five unrelated spans into a story. A transcript shows the conversation and not the tools, and an operator's note explains the acceptance rather than the recommendation. What would change the answer: if the tools were being replaced within the quarter, instrumenting the replacement would be cheaper than instrumenting the current set.",
+        "preMortem": "Two quarters later every run has a trace and the retention policy is set. A bad recommendation arrives from a model version that was updated overnight, the trace shows the tools and the retrieved context, and the model call itself is recorded as a request id the provider has already rotated away. Failure mode: the trace stopped at the model boundary in a different place, capturing everything the company owned and nothing the provider did.",
+        "revisitTrigger": { "type": "metric", "suggestion": "Re-open if any agent run cannot be reconstructed from stored traces." },
+        "rubricNotes": { "brownfieldFit": "A strong answer propagates a run id across teams' tools, records retrieved context, and names the retention period.", "aiWorkload": true, "aiWorkloadNote": "Agent observability is the whole case." },
+        "accountableRole": "Maintenance platform lead",
+        "consultedRoles": ["Audit committee secretary", "Records manager", "Three tool owners", "Plant engineering lead"],
+        "whoLoses": ["Tool owners, who must change their services to propagate a run id", "The platform team, who carry the storage cost"],
+        "mitigationForLoser": "Provide a shared tracing library so each tool change is a dependency upgrade rather than a redesign.",
+        "evidenceAvailable": ["Provider request logs", "Maintenance records", "Part order history"],
+        "evidenceMissing": ["Which tool call produced the wrong part", "Whether the provider retains request bodies for the retention period"],
+        "timePressurePrompt": "The audit committee meets in three months and has asked for a reconstructable trail, not a logging plan.",
+        "tags": ["observability", "agentic-ai", "audit", "tracing"],
+        "origin": "synthetic-case",
+        "reviewStatus": "draft",
+        "optionCount": 4,
+        "criteriaCount": 4,
+        "boardroom": {
+          "modelAnswer": "opt-trace-run",
+          "assumptions": [
+            { "id": "asm-run-id", "statement": "All five tools can accept a propagated run identifier without a redesign." },
+            { "id": "asm-context-storable", "statement": "The retrieved context can be stored within the records retention rules." },
+            { "id": "asm-provider-bodies", "statement": "The model response can be captured at the gateway rather than requested from the provider later." }
+          ],
+          "injects": [
+            { "id": "inj-tool-owner-refuses", "stage": "options", "fact": "One tool owner will not change its service this quarter because the change conflicts with a plant shutdown schedule.", "breaksAssumptions": ["asm-run-id"], "hurtsOptions": ["opt-trace-run"], "probe": "What do you do about the one tool that will not propagate the id?" },
+            { "id": "inj-committee-sample", "stage": "commit", "fact": "The committee asks for the trail behind the wrong part order, which happened before any tracing existed.", "breaksAssumptions": ["asm-provider-bodies"], "hurtsOptions": ["opt-provider-logs", "opt-transcript"], "probe": "What can you reconstruct today, and what can you not?" },
+            { "id": "inj-model-version", "stage": "after-commit", "atMonth": 6, "fact": "The provider updates the model overnight, a recommendation changes, and the stored trace records a request id the provider no longer retains.", "breaksAssumptions": ["asm-provider-bodies"], "hurtsOptions": ["opt-trace-run"], "escapeHatches": ["capture the model response at the gateway rather than by provider request id", "pin the model version and record the version in the trace", "store the prompt and response text with the run so the provider's retention is irrelevant"], "resolvesPrediction": "That a trace is only complete if it holds the model's own output rather than a pointer to it." }
+          ],
+          "redFlags": [
+            { "id": "rf-provider-log-as-record", "signal": "Treats provider request logs as the agent's record", "whyItMatters": "The log proves a call happened and says nothing about the tools or the context that produced it.", "whatGoodLooksLike": "Records the run across every tool under one identifier." },
+            { "id": "rf-transcript-only", "signal": "Stores the conversation and calls it observability", "whyItMatters": "The expensive decisions are tool calls, and a transcript never shows them.", "whatGoodLooksLike": "Records tool inputs, outputs and the retrieved context." },
+            { "id": "rf-note-after", "signal": "Asks the human to explain the recommendation", "whyItMatters": "The operator's note justifies an acceptance and cannot explain a decision the agent made.", "whatGoodLooksLike": "Captures the agent's decision path itself." }
+          ],
+          "dissent": [
+            { "id": "ds-transcript", "option": "opt-transcript", "role": "Plant engineering lead", "position": "A transcript is what a plant engineer will actually read when a part fails.", "winsWhen": ["the disputes are about wording rather than tool choice", "storage capacity is constrained this year", "the committee accepts a narrative record"], "flipFact": "A committee statement that the transcript is sufficient evidence." },
+            { "id": "ds-provider", "option": "opt-provider-logs", "role": "Records manager", "position": "The provider already retains the call record for the retention period, so the company does not need to.", "winsWhen": ["the provider retains bodies for seven years", "the tools are stable and few", "the committee accepts provider-held evidence"], "flipFact": "A provider contract committing to seven-year retention of request and response bodies." }
+          ],
+          "hiddenEvidence": [
+            { "id": "he-wrong-part", "ask": "the sensor history the agent retrieved for the bad recommendation", "fact": "The retrieval returned a sensor series for the wrong asset tag because two assets share a truncated identifier." },
+            { "id": "he-tool-calls", "ask": "the five tools' own logs for that hour", "fact": "The tools recorded six calls in ninety seconds and no call carried an identifier that linked it to the others." }
+          ],
+          "quant": {
+            "question": "What does tracing every agent run cost against the value of one bad recommendation?",
+            "formula": "runs per month x bytes per trace x retention, against the cost of a wrong part order",
+            "givens": [
+              { "name": "Tools the agent calls", "value": 5, "unit": "tools", "basis": "scenario", "source": null },
+              { "name": "Part order cost", "value": 1, "unit": "week of production", "basis": "scenario", "source": null },
+              { "name": "Records retention", "value": 7, "unit": "years", "basis": "scenario", "source": null },
+              { "name": "Committee meeting", "value": 3, "unit": "months away", "basis": "scenario", "source": null },
+              { "name": "Agent runs per month", "value": null, "unit": "runs", "basis": "unknown", "source": null },
+              { "name": "Bytes per trace", "value": null, "unit": "bytes", "basis": "unknown", "source": null },
+              { "name": "Cost of a week of production", "value": null, "unit": "currency", "basis": "unknown", "source": null }
+            ],
+            "methods": ["breakEven", "sensitivity"],
+            "breakEven": "Tracing pays only if one avoided bad recommendation costs more than seven years of stored traces, and the case prices neither.",
+            "sensitivity": "Dominated by run volume and the cost of a week of production, both unstated."
+          },
+          "dialects": {
+            "azure": { "answerMoves": true, "why": "Application Insights is the estate's telemetry sink, so a run is reconstructable only if one operation id spans the model call and every tool.", "modelAnswer": "Give the run one identity and carry it everywhere. Propagate an operation id from the agent into each tool call, record the retrieved context and the tool inputs and outputs against it, and capture the model response at the gateway so the trace does not depend on the provider's retention. Then store the trace with the maintenance record, because the seven-year retention belongs to the record and the trace inherits it.", "trap": "Recording a span per model call, which produces many traces and no run.", "services": ["Application Insights", "Azure Monitor", "Azure Log Analytics"], "mechanics": [{ "statement": "Application Insights correlates telemetry by operation id, so spans that do not carry the same id appear as unrelated requests.", "source": "https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/overview", "verifiedAt": null }] },
+            "gcp": { "answerMoves": false, "why": "The plant's second data platform is on Google Cloud, and the same correlation argument holds for its tool services.", "trap": "Assuming Cloud Logging entries from different services are correlated when nothing carries a trace id.", "services": ["Cloud Logging", "Cloud Trace"], "mechanics": [{ "statement": "Cloud Monitoring records latency per service, so a run appears as unrelated spans unless the services share a trace identifier.", "source": "https://cloud.google.com/monitoring/docs/monitoring-overview", "verifiedAt": null }] }
+          }
+        }
+      },
+      {
+        "id": "str-agent-build-vs-buy",
+        "persona": "strategy",
+        "orgType": "scale-up",
+        "title": "The agent platform cannot be exited without the prompts and evaluation history",
+        "cloud": "multi",
+        "context": "A scale-up is choosing a managed agent builder. Two providers are shortlisted, both store prompts, tool definitions and evaluation runs in provider-specific formats, and one offers a three-year commitment at a large discount. The company's differentiation is in its prompts and its evaluation history, which is what it has learned about its own domain. The chief financial officer wants the discount signed this quarter; the head of engineering wants the ability to leave.",
+        "hyperscalerContext": {
+          "primaryCloud": "multi",
+          "secondaryCloud": null,
+          "cloudSpecificHook": "Both shortlisted builders keep prompts and evaluation runs inside the provider's console, so portability depends on an export path the contract has to guarantee."
+        },
+        "options": [
+          { "id": "opt-commit-builder", "name": "Take the three-year commitment", "summary": "Sign the discounted commitment on the stronger builder and treat the prompts as an asset inside it.", "violates": ["bf-differentiation"], "reversibilityClass": "one-way", "exitCost": "High. Three years, and the evaluation history is not exportable.", "scores": { "leverage": 2, "portability": 1, "cost": 5, "speed": 5 } },
+          { "id": "opt-build-inhouse", "name": "Build the agent platform in-house", "summary": "Build a thin agent runtime in-house on a raw model API so prompts and evaluations stay in the company's repository.", "violates": ["bf-capacity"], "reversibilityClass": "staged", "exitCost": "Moderate. The build is a standing engineering commitment.", "scores": { "leverage": 3, "portability": 5, "cost": 2, "speed": 2 } },
+          { "id": "opt-two-providers", "name": "Run both providers", "summary": "Run the agent on both shortlisted providers to keep commercial leverage and a live exit.", "violates": ["bf-capacity"], "reversibilityClass": "staged", "exitCost": "Moderate. Two estates, two prompt stores, one team.", "scores": { "leverage": 5, "portability": 4, "cost": 1, "speed": 3 } },
+          { "id": "opt-portable-contract", "name": "Buy with a portability contract", "summary": "Sign the discount with an export guarantee: prompts, tool definitions and evaluation runs exportable on demand, and an exit tested before each renewal.", "violates": [], "reversibilityClass": "staged", "exitCost": "Moderate. The contract binds only as far as the export is rehearsed.", "scores": { "leverage": 4, "portability": 4, "cost": 4, "speed": 4 } }
+        ],
+        "criteria": [
+          { "id": "leverage", "name": "Commercial leverage", "weight": 25, "description": "Whether the company can renegotiate or leave without starting again." },
+          { "id": "portability", "name": "Portability of prompts and evaluations", "weight": 30, "description": "Whether the company's learning survives a change of provider." },
+          { "id": "cost", "name": "Cost over three years", "weight": 25, "description": "The committed spend against the discount." },
+          { "id": "speed", "name": "Time to ship", "weight": 20, "description": "How quickly the agent can be in production." }
+        ],
+        "brownfieldConstraints": [
+          { "id": "bf-differentiation", "type": "contractual-lock-in", "statement": "The company's advantage is its prompt library and evaluation history, which exist only inside the candidate builder today.", "negotiable": true, "horizonMonths": 6, "owner": "Head of engineering" },
+          { "id": "bf-capacity", "type": "skill-gap", "statement": "The team has eight engineers and no spare capacity for an in-house runtime or a second estate.", "negotiable": false, "horizonMonths": 12, "owner": "Chief technology officer" },
+          { "id": "bf-quarter", "type": "contractual-lock-in", "statement": "The discount is available only if the commitment is signed inside the current quarter.", "negotiable": false, "horizonMonths": 3, "owner": "Chief financial officer" }
+        ],
+        "modelJustification": "Buy with a portability contract. The discount is worth having and the three-year commitment is the wrong way to get it, because the asset at risk is the evaluation history that tells the company what its own domain needs. An export guarantee with a rehearsed exit keeps the discount and turns portability from a promise into a procedure the company has practised. Building in-house protects the asset and spends capacity the team does not have, and running both providers triples the operating surface for a leverage argument that a contract already provides. What would change the answer: if neither provider would sign an export guarantee, the in-house runtime would become the only way to own the learning.",
+        "preMortem": "Two years later the renewal arrives and the export has never been rehearsed. The provider's export produces prompts as text and evaluation runs as a summary report, the tool definitions come out as a JSON shape no other provider accepts, and the team discovers the migration is a rebuild with nine months of work in front of it. Failure mode: the export clause was written and never executed, so the contract covered a procedure nobody had tested.",
+        "revisitTrigger": { "type": "date", "suggestion": "Re-open ninety days before each renewal, with the export rehearsal as the entry condition." },
+        "rubricNotes": { "brownfieldFit": "A strong answer names the evaluation history as the asset, prices the discount against exit cost, and rehearses the export.", "aiWorkload": true, "aiWorkloadNote": "Agent platform sourcing is the whole case." },
+        "accountableRole": "Head of engineering",
+        "consultedRoles": ["Chief financial officer", "Chief technology officer", "Procurement lead", "Legal counsel"],
+        "whoLoses": ["The chief financial officer, whose discount is smaller", "The provider, whose lock-in is reduced"],
+        "mitigationForLoser": "Take the discount on a two-year term with the export clause and a renewal option priced now.",
+        "evidenceAvailable": ["Provider pricing", "Prompt and evaluation inventory", "Engineering capacity plan"],
+        "evidenceMissing": ["Whether either provider will sign an export guarantee", "How long a real migration would take"],
+        "timePressurePrompt": "The discount expires at the end of the quarter and procurement needs a signature to hold the price.",
+        "tags": ["agentic-ai", "build-vs-buy", "lock-in", "portability"],
+        "origin": "synthetic-case",
+        "reviewStatus": "draft",
+        "optionCount": 4,
+        "criteriaCount": 4,
+        "boardroom": {
+          "modelAnswer": "opt-portable-contract",
+          "assumptions": [
+            { "id": "asm-export-possible", "statement": "The provider's export can produce prompts, tool definitions and evaluation runs in a usable form." },
+            { "id": "asm-rehearsal-cheap", "statement": "An export rehearsal can be run inside a week each year without a second estate." },
+            { "id": "asm-discount-holds", "statement": "The discount survives a portability clause in the contract." }
+          ],
+          "injects": [
+            { "id": "inj-legal-refuses", "stage": "framing", "fact": "The provider's legal team refuses an export guarantee and offers a data-processing clause instead.", "breaksAssumptions": ["asm-export-possible"], "hurtsOptions": ["opt-portable-contract"], "probe": "What do you sign if the export clause is not available?" },
+            { "id": "inj-cfo-discount", "stage": "commit", "fact": "The chief financial officer asks what the portability clause costs in discount terms and whether the company can afford it.", "breaksAssumptions": ["asm-discount-holds"], "hurtsOptions": ["opt-portable-contract", "opt-build-inhouse"], "probe": "What is the price of the exit, in the discount you give up?" },
+            { "id": "inj-export-shape", "stage": "after-commit", "atMonth": 18, "fact": "The first export rehearsal produces prompts as text and tool definitions in a shape no other provider accepts, so the migration would be a rebuild.", "breaksAssumptions": ["asm-export-possible"], "hurtsOptions": ["opt-portable-contract"], "escapeHatches": ["keep the prompt library and evaluation runs in the company's own repository as the system of record", "rehearse the export every year rather than once at renewal", "negotiate a migration-assistance clause with a fixed price"], "resolvesPrediction": "That an export clause proves the data can leave, not that it can be used somewhere else." }
+          ],
+          "redFlags": [
+            { "id": "rf-discount-first", "signal": "Signs the largest discount on the longest term", "whyItMatters": "The discount is priced against the company's inability to leave, and the evaluation history is the collateral.", "whatGoodLooksLike": "Prices the exit next to the discount." },
+            { "id": "rf-portability-promise", "signal": "Accepts a portability promise without a rehearsal", "whyItMatters": "An export nobody has run is a clause, and the first real migration is where it is tested.", "whatGoodLooksLike": "Runs the export yearly and fixes what breaks." },
+            { "id": "rf-build-everything", "signal": "Answers lock-in by building the platform", "whyItMatters": "An eight-engineer team that builds a runtime stops building the product the prompts serve.", "whatGoodLooksLike": "Buys the runtime and owns the prompts and evaluations." }
+          ],
+          "dissent": [
+            { "id": "ds-build", "option": "opt-build-inhouse", "role": "Chief technology officer", "position": "The prompts are the product and they should live in our repository, not a vendor console.", "winsWhen": ["the team can fund two engineers on the runtime", "the model APIs are stable enough to abstract", "the discount is small"], "flipFact": "A funded runtime team with two engineers and a quarter to build it." },
+            { "id": "ds-two", "option": "opt-two-providers", "role": "Procurement lead", "position": "Two live providers is the only leverage that survives a renewal conversation.", "winsWhen": ["the team can operate two estates", "the agent's tools are provider-neutral", "the contract term is longer than two years"], "flipFact": "A second provider willing to run a joint pilot at no cost." },
+            { "id": "ds-commit", "option": "opt-commit-builder", "role": "Chief financial officer", "position": "The discount is the largest single saving available and three years is how the market prices it.", "winsWhen": ["the agent is not the company's differentiator", "the evaluation history is small", "the provider offers a migration credit"], "flipFact": "A migration credit written into the commitment at a fixed price." }
+          ],
+          "hiddenEvidence": [
+            { "id": "he-eval-history", "ask": "the evaluation runs inside the candidate builder", "fact": "The evaluation history contains nine hundred labelled domain cases, and the provider's export produces only the pass rate, not the cases." },
+            { "id": "he-tool-shape", "ask": "the tool definitions as exported", "fact": "The export writes tool schemas in a provider-proprietary envelope that the second shortlisted builder rejects." }
+          ],
+          "quant": {
+            "question": "What is the discount worth against the cost of a forced migration?",
+            "formula": "three-year committed spend x discount rate, against migration cost and the value of the evaluation history",
+            "givens": [
+              { "name": "Providers shortlisted", "value": 2, "unit": "providers", "basis": "scenario", "source": null },
+              { "name": "Commitment term offered", "value": 3, "unit": "years", "basis": "scenario", "source": null },
+              { "name": "Engineers on the team", "value": 8, "unit": "people", "basis": "scenario", "source": null },
+              { "name": "Quarter in which the discount expires", "value": 1, "unit": "quarters", "basis": "scenario", "source": null },
+              { "name": "Discount rate", "value": null, "unit": "per cent", "basis": "unknown", "source": null },
+              { "name": "Migration cost", "value": null, "unit": "currency", "basis": "unknown", "source": null },
+              { "name": "Value of the evaluation history", "value": null, "unit": "currency", "basis": "unknown", "source": null }
+            ],
+            "methods": ["tco3y", "breakEven", "sensitivity"],
+            "breakEven": "The commitment pays only if the discount exceeds the expected cost of a forced migration, and neither is priced here.",
+            "sensitivity": "Dominated by the discount rate and by how much of the evaluation history survives an export."
+          },
+          "dialects": {
+            "aws": { "answerMoves": true, "why": "Bedrock agents keep prompt templates, action groups and knowledge bases as provider resources, so the export question is what those resources become outside AWS.", "modelAnswer": "Keep the learning in your own repository and rent the runtime. Store prompts, tool schemas and evaluation cases in the company's source control, deploy them into the builder, and run the export yearly to prove the reverse path works. Then take the discount on a shorter term, because leverage comes from the renewal date rather than from the clause. A three-year commitment on a builder whose export produces pass rates rather than cases trades the company's learning for a price.", "trap": "Signing the commitment and treating the export clause as sufficient, when the export omits the evaluation cases themselves.", "services": ["Amazon Bedrock Agents", "Amazon S3", "AWS CloudTrail"], "mechanics": [{ "statement": "Bedrock agents bind prompt templates, action groups and knowledge bases as provider resources, so their definitions live in the service rather than in the customer's repository.", "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/agents.html", "verifiedAt": null }] },
+            "alibaba": { "answerMoves": false, "why": "The second shortlisted builder is Model Studio, and the portability question is the same in a different console.", "trap": "Assuming an application built in a managed studio can be reconstructed from its exported prompt text alone.", "services": ["Model Studio", "Resource Access Management"], "mechanics": [{ "statement": "Model Studio applications hold prompt configuration and application settings server-side, so the export is a description rather than a deployable artefact.", "source": "https://www.alibabacloud.com/help/en/model-studio/what-is-model-studio", "verifiedAt": null }] }
+          }
+        }
+      },
+      {
+        "id": "sec-agent-credential-rotation",
+        "persona": "security",
+        "orgType": "regulated-bank",
+        "title": "Rotation is described as removing standing access the agent still holds",
+        "cloud": "aws",
+        "context": "A bank's operations agent uses a service account credential that is rotated every thirty days. The control report states the agent holds no standing credentials. The role behind the credential can read the payments ledger, write to the reconciliation bucket and assume a cross-account role in the settlement account, and those permissions have never been re-scoped. The agent can perform those actions at any hour without a human present. The auditor asks for evidence that no standing privilege remains.",
+        "hyperscalerContext": {
+          "primaryCloud": "aws",
+          "secondaryCloud": null,
+          "cloudSpecificHook": "Rotating a secret in Secrets Manager changes the secret value, not the permissions of the role that assumes it, so standing privilege survives every rotation."
+        },
+        "options": [
+          { "id": "opt-keep-rotation", "name": "Keep thirty-day rotation and document it", "summary": "Keep the rotation and write up the control as a compensating measure for the standing role.", "violates": ["bf-audit"], "reversibilityClass": "two-way", "exitCost": "Low to reverse, and the finding stands.", "scores": { "privilege": 1, "operability": 5, "effort": 5, "audit": 1 } },
+          { "id": "opt-scope-broker", "name": "Scope the role per task and broker credentials", "summary": "Re-scope to the minimum per task and issue short-lived credentials per tool call from a broker that records the request.", "violates": [], "reversibilityClass": "staged", "exitCost": "Moderate. The broker is a service that has to be operated.", "scores": { "privilege": 5, "operability": 3, "effort": 2, "audit": 5 } },
+          { "id": "opt-human-creds", "name": "Delete the service account and use operator credentials", "summary": "Remove the service account and have the agent act under the signed-in operator's session.", "violates": ["bf-nonrepudiation"], "reversibilityClass": "one-way", "exitCost": "High. Actions become indistinguishable from a human's and the audit trail is lost.", "scores": { "privilege": 3, "operability": 2, "effort": 4, "audit": 1 } },
+          { "id": "opt-daily-rotation", "name": "Rotate every twenty-four hours", "summary": "Keep the role as it is and rotate the credential daily.", "violates": ["bf-audit"], "reversibilityClass": "two-way", "exitCost": "Low. The rotation frequency changes nothing about the permissions.", "scores": { "privilege": 1, "operability": 4, "effort": 4, "audit": 1 } }
+        ],
+        "criteria": [
+          { "id": "privilege", "name": "Standing privilege removed", "weight": 35, "description": "Whether the agent can act outside a task at all." },
+          { "id": "operability", "name": "Operability", "weight": 25, "description": "Whether reconciliation keeps running without a human in the loop for routine work." },
+          { "id": "effort", "name": "Effort to implement", "weight": 20, "description": "The engineering work before the next audit cycle." },
+          { "id": "audit", "name": "Audit evidence", "weight": 20, "description": "Whether the bank can show a permission decision rather than a rotation schedule." }
+        ],
+        "brownfieldConstraints": [
+          { "id": "bf-audit", "type": "contractual-lock-in", "statement": "The audit standard asks for evidence that no production identity holds standing privilege over the payments ledger.", "negotiable": false, "horizonMonths": 3, "owner": "Internal audit lead" },
+          { "id": "bf-nonrepudiation", "type": "contractual-lock-in", "statement": "Every ledger write must be attributable to a non-human identity so the action can be distinguished from a person's.", "negotiable": false, "horizonMonths": 12, "owner": "Payments operations head" },
+          { "id": "bf-reconciliation", "type": "legacy-dependency", "statement": "The agent writes to the reconciliation bucket at 02:00 every day with nobody present and the job cannot wait for an approval.", "negotiable": false, "horizonMonths": 12, "owner": "Reconciliation manager" }
+        ],
+        "modelJustification": "Scope the role per task and broker the credentials. The control report describes rotation, and rotation changes the secret rather than the permissions, so the finding is accurate: the agent holds standing privilege over the ledger and the settlement account whatever the credential's age. A broker that issues short-lived credentials per tool call, scoped to the task, removes the standing privilege and produces a record of why each credential was issued. Daily rotation is the same control with a shorter timer, and operator credentials destroy the non-repudiation the bank requires. What would change the answer: if the broker could not be operated reliably for the 02:00 reconciliation, the interim would be a narrow task role with a session limit and a recorded justification.",
+        "preMortem": "A year later the broker issues scoped credentials for every interactive call. The 02:00 reconciliation was given an exception because the broker had an outage in month two, and the exception role has the original permissions and no expiry. Failure mode: the standing privilege was removed from the interactive path and quietly restored on the batch path, which is the path nobody watches.",
+        "revisitTrigger": { "type": "date", "suggestion": "Re-open at the next audit cycle with the batch path's role permissions as the first evidence item." },
+        "rubricNotes": { "brownfieldFit": "A strong answer separates rotation from permission, keeps non-repudiation, and states what the batch job uses instead of a standing role.", "aiWorkload": true, "aiWorkloadNote": "Agent identity and privilege are the whole case." },
+        "accountableRole": "Head of payments operations",
+        "consultedRoles": ["Internal audit lead", "Reconciliation manager", "Security architect", "Cloud platform lead"],
+        "whoLoses": ["The reconciliation team, whose batch job gains a dependency", "The platform team, who must operate a broker"],
+        "mitigationForLoser": "Give the batch job a pre-issued task role with a session limit and a recorded justification, and monitor the exception monthly.",
+        "evidenceAvailable": ["Role policy document", "Secret rotation history", "Ledger write records"],
+        "evidenceMissing": ["Which permissions the reconciliation job actually needs", "Whether the broker can meet the 02:00 window"],
+        "timePressurePrompt": "The audit cycle closes in three months and the finding is already drafted against the current control.",
+        "tags": ["agentic-ai", "least-privilege", "credential-broker", "regulated"],
+        "origin": "synthetic-case",
+        "reviewStatus": "draft",
+        "optionCount": 4,
+        "criteriaCount": 4,
+        "boardroom": {
+          "modelAnswer": "opt-scope-broker",
+          "assumptions": [
+            { "id": "asm-broker-reliable", "statement": "A credential broker can meet the 02:00 reconciliation window without a human present." },
+            { "id": "asm-task-scopable", "statement": "Each tool call can be expressed as a narrow permission set the broker can issue." },
+            { "id": "asm-audit-accepts", "statement": "The auditor accepts a broker record as evidence that privilege was issued rather than held." }
+          ],
+          "injects": [
+            { "id": "inj-broker-outage", "stage": "commit", "fact": "The broker has an outage in its first month and the reconciliation job misses its window, so the team asks for a permanent exception role.", "breaksAssumptions": ["asm-broker-reliable"], "hurtsOptions": ["opt-scope-broker"], "probe": "What does the exception role look like, and when does it expire?" },
+            { "id": "inj-cross-account", "stage": "options", "fact": "The settlement account's cross-account role can only be assumed from a named principal, and the broker is not that principal today.", "breaksAssumptions": ["asm-task-scopable"], "hurtsOptions": ["opt-scope-broker"], "probe": "Who becomes the principal, and what can it do when the broker is down?" },
+            { "id": "inj-exception-drift", "stage": "after-commit", "atMonth": 11, "fact": "The batch exception role still carries the original permissions a year later, with no expiry and no owner.", "breaksAssumptions": ["asm-audit-accepts"], "hurtsOptions": ["opt-scope-broker", "opt-keep-rotation"], "escapeHatches": ["give every exception a maximum session length and a named owner", "re-run the reconciliation through the broker on a monthly basis to keep the path warm", "list exception roles in the audit pack with their expiry dates"], "resolvesPrediction": "That an exception granted during an outage becomes the new standing privilege unless it expires on its own." }
+          ],
+          "redFlags": [
+            { "id": "rf-rotation-as-removal", "signal": "Describes rotation as removal of standing access", "whyItMatters": "The secret changes and the permissions do not, so the control report describes a schedule rather than a privilege.", "whatGoodLooksLike": "Shows the permissions the agent can hold at any moment." },
+            { "id": "rf-human-identity", "signal": "Runs the agent under an operator's identity", "whyItMatters": "The ledger write becomes indistinguishable from a person's and the non-repudiation requirement fails.", "whatGoodLooksLike": "Keeps a distinct non-human identity with its own record." },
+            { "id": "rf-permanent-exception", "signal": "Grants a permanent exception after an outage", "whyItMatters": "The exception restores exactly the privilege the programme removed, on the path with the least oversight.", "whatGoodLooksLike": "Bounds the exception in time and names its owner." }
+          ],
+          "dissent": [
+            { "id": "ds-daily", "option": "opt-daily-rotation", "role": "Cloud platform lead", "position": "A daily rotation shrinks the window a leaked secret is useful and needs no new service.", "winsWhen": ["the auditor accepts window reduction as a control", "the broker cannot be funded this year", "the role is already narrow"], "flipFact": "An audit position that accepts a short credential lifetime as a substitute for scoping." }
+          ],
+          "hiddenEvidence": [
+            { "id": "he-assume-chain", "ask": "the trust policy on the settlement account role", "fact": "The cross-account role trusts the agent's role for any session, and the agent's role has no condition limiting when it can assume it." },
+            { "id": "he-write-volume", "ask": "the reconciliation bucket's write log", "fact": "The agent wrote 1,400 objects last quarter, and 1,388 of them were under a single prefix that one narrow permission would cover." }
+          ],
+          "quant": {
+            "question": "What does brokering credentials cost against the standing privilege it removes?",
+            "formula": "broker operating cost + engineering weeks, against the exposure of a standing ledger role",
+            "givens": [
+              { "name": "Credential rotation period", "value": 30, "unit": "days", "basis": "scenario", "source": null },
+              { "name": "Reconciliation window", "value": 2, "unit": "hours after midnight", "basis": "scenario", "source": null },
+              { "name": "Objects written last quarter", "value": 1400, "unit": "objects", "basis": "scenario", "source": null },
+              { "name": "Objects under one prefix", "value": 1388, "unit": "objects", "basis": "scenario", "source": null },
+              { "name": "Broker operating cost", "value": null, "unit": "currency per year", "basis": "unknown", "source": null },
+              { "name": "Cost of a ledger write failure", "value": null, "unit": "currency", "basis": "unknown", "source": null }
+            ],
+            "methods": ["breakEven", "sensitivity"],
+            "breakEven": "Brokering pays only if the exposure of a standing ledger role exceeds the broker's cost, and the case prices neither.",
+            "sensitivity": "Dominated by how many permissions the batch job really needs, which the case does not state."
+          },
+          "dialects": {
+            "aws": { "answerMoves": true, "why": "The privilege lives in an IAM role and a trust policy, so the fix is role scoping plus session credentials rather than a rotation schedule.", "modelAnswer": "Separate the secret from the permission. Scope the agent's role to the prefixes and actions each task needs, issue session credentials from STS with a short duration and a session tag naming the task, and require the cross-account role to trust only that session. Keep the reconciliation on a task role with a maximum session length and a named owner rather than a permanent exception. Then report the permissions the agent can hold, because the auditor asked about privilege and the rotation schedule answered a different question.", "trap": "Rotating the secret and calling the identity short-lived, when the role's permissions are what the audit finding is about.", "services": ["AWS Secrets Manager", "AWS STS", "AWS IAM"], "mechanics": [{ "statement": "Secrets Manager rotation replaces the secret value on a schedule and leaves the permissions of the principal that uses it unchanged.", "source": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html", "verifiedAt": null }] },
+            "azure": { "answerMoves": false, "why": "The settlement platform's second identity lives in Entra ID, and the same permission-versus-rotation argument applies.", "trap": "Treating a short-lived client secret as least privilege when the app registration keeps the role assignment.", "services": ["Microsoft Entra ID", "Azure RBAC"], "mechanics": [{ "statement": "An app registration's role assignments persist independently of the client secret's lifetime, so rotating the secret does not narrow the app's access.", "source": "https://learn.microsoft.com/en-us/azure/role-based-access-control/overview", "verifiedAt": null }] }
+          }
+        }
+      },
+      {
+        "id": "plt-agent-rate-limits",
+        "persona": "platform",
+        "orgType": "retail",
+        "title": "Retries absorb the rate limit until the retries become the outage",
+        "cloud": "gcp",
+        "context": "A retailer's support agent calls a model endpoint whose per-project quota is shared by every caller. On a quota rejection the client retries with exponential backoff and jitter. During a peak campaign the retries multiplied the request rate, the quota stayed exhausted, and support agents failed for forty minutes. The team's first instinct is to buy more quota; the second is to raise the backoff. Nobody has measured how many requests are duplicates of the same question.",
+        "hyperscalerContext": {
+          "primaryCloud": "gcp",
+          "secondaryCloud": null,
+          "cloudSpecificHook": "Per-project quota on the model endpoint is shared by every caller, so a retry storm from one service consumes the capacity of all of them."
+        },
+        "options": [
+          { "id": "opt-more-quota", "name": "Buy more quota", "summary": "Raise the project's quota so the peak fits without shedding any work.", "violates": ["bf-cost"], "reversibilityClass": "staged", "exitCost": "Moderate. Quota commitments run for the term and the retry behaviour stays.", "scores": { "resilience": 2, "cost": 1, "effort": 4, "fairness": 2 } },
+          { "id": "opt-longer-backoff", "name": "Increase the backoff", "summary": "Raise the base delay and the maximum backoff so clients slow down sooner.", "violates": [], "reversibilityClass": "two-way", "exitCost": "Low. The delay is a configuration value.", "scores": { "resilience": 2, "cost": 4, "effort": 5, "fairness": 3 } },
+          { "id": "opt-load-shed", "name": "Shed, queue and coalesce", "summary": "Give each caller a budget, coalesce duplicate questions, open a circuit breaker and degrade to a cheaper path when the quota is exhausted.", "violates": [], "reversibilityClass": "staged", "exitCost": "Moderate. The budgets and the fallback path need tuning as traffic changes.", "scores": { "resilience": 5, "cost": 4, "effort": 2, "fairness": 5 } },
+          { "id": "opt-remove-retries", "name": "Remove retries entirely", "summary": "Fail fast on a quota rejection and surface the error to the support agent.", "violates": ["bf-support"], "reversibilityClass": "two-way", "exitCost": "Low to restore, and the peak is worse while it stands.", "scores": { "resilience": 2, "cost": 5, "effort": 5, "fairness": 4 } }
+        ],
+        "criteria": [
+          { "id": "resilience", "name": "Survival of a peak", "weight": 35, "description": "Whether support keeps working when the quota is exhausted." },
+          { "id": "cost", "name": "Cost", "weight": 25, "description": "The quota and infrastructure cost of the approach." },
+          { "id": "effort", "name": "Effort to implement", "weight": 20, "description": "The work needed before the next campaign." },
+          { "id": "fairness", "name": "Fairness between callers", "weight": 20, "description": "Whether one caller's burst can starve the others." }
+        ],
+        "brownfieldConstraints": [
+          { "id": "bf-cost", "type": "contractual-lock-in", "statement": "The platform budget is fixed and a quota increase must be traded against another line this year.", "negotiable": true, "horizonMonths": 9, "owner": "Finance partner" },
+          { "id": "bf-support", "type": "contractual-lock-in", "statement": "Support has a four-hour first response commitment and the agent answers most of the volume inside it.", "negotiable": false, "horizonMonths": 6, "owner": "Head of support" },
+          { "id": "bf-shared-quota", "type": "legacy-dependency", "statement": "Eleven callers share one project quota and none of them has a request budget of its own.", "negotiable": true, "horizonMonths": 6, "owner": "Head of platform" }
+        ],
+        "modelJustification": "Shed, queue and coalesce. The retry storm is the outage: when the quota is exhausted the client multiplies load exactly when capacity is scarce, and more quota moves the cliff without removing it. Per-caller budgets stop one campaign from consuming everyone's capacity, coalescing duplicate questions cuts the load before it reaches the quota, and a circuit breaker with a cheaper fallback keeps support answering. A longer backoff is a partial version of the same idea. What would change the answer: if the campaign peak were a genuine step change in demand rather than a burst, a quota increase would be the right structural answer alongside the controls.",
+        "preMortem": "The next campaign passes without an outage and the budgets hold. Six weeks later a new caller is onboarded with the default budget set to unlimited because the template predates the control, and its batch job consumes the quota for an afternoon. Failure mode: the fairness control was applied to the callers that existed when it was built.",
+        "revisitTrigger": { "type": "metric", "suggestion": "Re-open if any caller exceeds its budget for three consecutive days or the fallback path serves more than a tenth of traffic." },
+        "rubricNotes": { "brownfieldFit": "A strong answer names the retry amplification as the cause, gives each caller a budget, and states the fallback that keeps support working.", "aiWorkload": true, "aiWorkloadNote": "Inference quota and retry behaviour are the whole case." },
+        "accountableRole": "Head of platform",
+        "consultedRoles": ["Head of support", "Finance partner", "Campaign manager", "Two service owners"],
+        "whoLoses": ["The campaign team, whose burst is now budgeted", "Callers used to unlimited capacity"],
+        "mitigationForLoser": "Let the campaign team pre-book extra budget for the campaign window instead of raising the default.",
+        "evidenceAvailable": ["Quota rejection logs", "Request rate during the incident", "Caller inventory"],
+        "evidenceMissing": ["How many requests are duplicates of the same question", "Whether a cheaper fallback path is good enough for support"],
+        "timePressurePrompt": "The next campaign is six weeks away and the same peak pattern is expected.",
+        "tags": ["rate-limits", "retries", "agentic-ai", "load-shedding"],
+        "origin": "synthetic-case",
+        "reviewStatus": "draft",
+        "optionCount": 4,
+        "criteriaCount": 4,
+        "boardroom": {
+          "modelAnswer": "opt-load-shed",
+          "assumptions": [
+            { "id": "asm-duplicates", "statement": "A meaningful share of requests repeats the same question inside a short window." },
+            { "id": "asm-fallback-ok", "statement": "A cheaper model path answers support questions well enough to keep the service promise." },
+            { "id": "asm-budgets-set", "statement": "Every caller can be given a request budget from measured traffic rather than a guess." }
+          ],
+          "injects": [
+            { "id": "inj-campaign-asks", "stage": "framing", "fact": "The campaign team asks for its budget to be lifted for the launch week and warns that a queue will lose sales conversations.", "breaksAssumptions": ["asm-budgets-set"], "hurtsOptions": ["opt-load-shed"], "probe": "What do you offer instead of an unlimited budget?" },
+            { "id": "inj-fallback-quality", "stage": "commit", "fact": "The cheaper path answers forty per cent of support questions badly enough that agents escalate them to humans.", "breaksAssumptions": ["asm-fallback-ok"], "hurtsOptions": ["opt-load-shed"], "probe": "Which questions route to the cheaper path, and which must not?" },
+            { "id": "inj-new-caller", "stage": "after-commit", "atMonth": 6, "fact": "A new caller is onboarded with an unlimited budget from an old template and its batch job consumes the quota for an afternoon.", "breaksAssumptions": ["asm-budgets-set"], "hurtsOptions": ["opt-load-shed", "opt-more-quota"], "escapeHatches": ["default every new caller to a small budget and require a change to raise it", "alert when one caller exceeds a share of the quota", "route batch callers to a separate project with its own quota"], "resolvesPrediction": "That a shared quota with per-caller budgets fails at the first caller onboarded without one." }
+          ],
+          "redFlags": [
+            { "id": "rf-retry-storm", "signal": "Answers quota exhaustion with longer retries", "whyItMatters": "Retries add load exactly when the quota is gone, so the delay lengthens the outage rather than shortening it.", "whatGoodLooksLike": "Sheds and coalesces before the request reaches the quota." },
+            { "id": "rf-buy-capacity", "signal": "Buys quota without measuring duplicates", "whyItMatters": "The bill rises for requests the system did not need to make, and the next peak still saturates.", "whatGoodLooksLike": "Measures duplicate load first and buys only what remains." },
+            { "id": "rf-no-fallback", "signal": "Fails fast with no degraded path", "whyItMatters": "Support loses the agent entirely at the moment it is busiest.", "whatGoodLooksLike": "Degrades to a path that still answers, with a stated quality floor." }
+          ],
+          "dissent": [
+            { "id": "ds-quota", "option": "opt-more-quota", "role": "Campaign manager", "position": "The peak is real demand and a queue turns it into lost sales conversations.", "winsWhen": ["the peak is a genuine step change", "the budget can trade another line", "duplicates turn out to be a small share"], "flipFact": "A measured duplicate share below five per cent of requests." },
+            { "id": "ds-backoff", "option": "opt-longer-backoff", "role": "Head of support", "position": "A longer backoff is a configuration change that ships today and needs no new service.", "winsWhen": ["the outage is short enough for a delay to bridge", "callers respect the delay", "the campaign window is the only peak"], "flipFact": "A peak that lasts longer than the maximum backoff can absorb." }
+          ],
+          "hiddenEvidence": [
+            { "id": "he-duplicates", "ask": "the request log's question text during the incident", "fact": "Sixty-two per cent of the rejected requests were the same forty questions asked by different sessions within ten minutes." },
+            { "id": "he-burst-source", "ask": "the caller inventory with request rates", "fact": "One caller's price-check job produced half the peak traffic and none of it needed an answer within the hour." }
+          ],
+          "quant": {
+            "question": "How much of the peak load is duplicate or deferrable work?",
+            "formula": "requests per minute x duplicate share, against quota capacity",
+            "givens": [
+              { "name": "Callers sharing the quota", "value": 11, "unit": "callers", "basis": "scenario", "source": null },
+              { "name": "Outage duration", "value": 40, "unit": "minutes", "basis": "scenario", "source": null },
+              { "name": "Duplicate share of rejected requests", "value": 62, "unit": "per cent", "basis": "scenario", "source": null },
+              { "name": "Questions repeated", "value": 40, "unit": "questions", "basis": "scenario", "source": null },
+              { "name": "Weeks to the next campaign", "value": 6, "unit": "weeks", "basis": "scenario", "source": null },
+              { "name": "Quota increase cost", "value": null, "unit": "currency per year", "basis": "unknown", "source": null },
+              { "name": "Cost per lost sales conversation", "value": null, "unit": "currency", "basis": "unknown", "source": null }
+            ],
+            "methods": ["breakEven", "sensitivity"],
+            "breakEven": "Shedding pays only if the duplicate and deferrable share is large enough to fit the peak inside the existing quota, and the case states the duplicate share but not the quota.",
+            "sensitivity": "Dominated by the quota size and by how much of the peak is deferrable rather than lost."
+          },
+          "dialects": {
+            "gcp": { "answerMoves": true, "why": "Quota is allocated per project and region, so separating callers and shaping traffic are the two levers that decide who starves.", "modelAnswer": "Shape the load before it reaches the quota. Give each caller a request budget, coalesce identical questions inside a short window, and open a circuit breaker when the quota is exhausted so retries stop instead of multiplying. Route batch and deferrable work to a separate project with its own quota so it cannot starve interactive support, and keep a cheaper fallback path with a stated quality floor. Then, if the measured peak still exceeds capacity, buy quota for the remainder rather than for the storm.", "trap": "Raising the quota while every client still retries, which moves the saturation point and leaves the amplification in place.", "services": ["Cloud Quotas", "Cloud Monitoring", "Cloud Run"], "mechanics": [{ "statement": "Cloud Monitoring records quota and request metrics per project, so the burst that exhausts a shared quota is visible before it becomes an outage.", "source": "https://cloud.google.com/monitoring/docs/monitoring-overview", "verifiedAt": null }] },
+            "alibaba": { "answerMoves": false, "why": "The retailer's Asia support desk calls Model Studio under its own account, and the shared-quota argument is the same.", "trap": "Assuming a second account removes the shared limit, when the peak moves with the traffic rather than with the account.", "services": ["Model Studio", "CloudMonitor"], "mechanics": [{ "statement": "Model Studio enforces rate limits per account and model, so callers sharing an account share the ceiling.", "source": "https://www.alibabacloud.com/help/en/model-studio/what-is-model-studio", "verifiedAt": null }] }
+          }
+        }
+      },
+      {
+        "id": "str-agent-liability",
+        "persona": "strategy",
+        "orgType": "public-sector",
+        "title": "Nobody is accountable when the agent's recommendation harms a citizen",
+        "cloud": "hybrid",
+        "context": "A government agency uses an agent to triage benefit applications and recommend an outcome. The vendor supplies the model and calls it a recommendation engine, and the contract assigns accuracy to the vendor. Caseworkers accept 92 per cent of recommendations without changing them. A citizen was wrongly denied after a recommendation the caseworker accepted in under a minute, and the appeal found no record of the reasoning. The agency's legal team asks who the decision-maker of record is.",
+        "hyperscalerContext": {
+          "primaryCloud": "hybrid",
+          "secondaryCloud": null,
+          "cloudSpecificHook": "The agent runs in the agency's tenant but calls a vendor-hosted model, so the decision record spans two organisations and only the agency can assemble it."
+        },
+        "options": [
+          { "id": "opt-named-human", "name": "A named human decision-maker with an appeal path", "summary": "Make the caseworker the decision-maker of record, require a recorded review of the recommendation, and keep an appeal path with the reasoning attached.", "violates": [], "reversibilityClass": "staged", "exitCost": "Moderate. The review step costs caseworker time and must be funded.", "scores": { "accountability": 5, "fairness": 5, "throughput": 2, "cost": 2 } },
+          { "id": "opt-vendor-warranty", "name": "Push the vendor for an accuracy warranty", "summary": "Negotiate an accuracy warranty and a penalty schedule so the vendor carries the consequence of a wrong recommendation.", "violates": ["bf-liability"], "reversibilityClass": "staged", "exitCost": "Moderate. The warranty covers money, not the citizen's remedy.", "scores": { "accountability": 2, "fairness": 2, "throughput": 5, "cost": 3 } },
+          { "id": "opt-automate-clear", "name": "Automate the clear-cut cases", "summary": "Let the agent decide the straightforward cases outright and keep humans for the edge cases.", "violates": ["bf-liability"], "reversibilityClass": "one-way", "exitCost": "High. An automated denial is a decision with no author to appeal to.", "scores": { "accountability": 1, "fairness": 2, "throughput": 5, "cost": 5 } },
+          { "id": "opt-pause", "name": "Pause the agent until accuracy is proven", "summary": "Stop using the agent until the vendor demonstrates accuracy against the agency's own cases.", "violates": ["bf-throughput"], "reversibilityClass": "two-way", "exitCost": "Low to restore, and the backlog is immediate.", "scores": { "accountability": 4, "fairness": 4, "throughput": 1, "cost": 1 } }
+        ],
+        "criteria": [
+          { "id": "accountability", "name": "A named decision-maker", "weight": 35, "description": "Whether every outcome has an author who can be asked why." },
+          { "id": "fairness", "name": "Citizen remedy", "weight": 25, "description": "Whether a wrong outcome can be appealed with the reasoning attached." },
+          { "id": "throughput", "name": "Application throughput", "weight": 20, "description": "Whether the agency keeps clearing applications inside its service standard." },
+          { "id": "cost", "name": "Cost", "weight": 20, "description": "The caseworker hours and vendor spend the model requires." }
+        ],
+        "brownfieldConstraints": [
+          { "id": "bf-liability", "type": "contractual-lock-in", "statement": "Administrative law places the decision with the agency, and a vendor contract cannot transfer it.", "negotiable": false, "horizonMonths": 12, "owner": "Agency legal counsel" },
+          { "id": "bf-throughput", "type": "contractual-lock-in", "statement": "The agency's service standard requires most applications to be decided inside twenty working days.", "negotiable": false, "horizonMonths": 6, "owner": "Operations director" },
+          { "id": "bf-acceptance", "type": "skill-gap", "statement": "Caseworkers accept 92 per cent of recommendations and average under a minute on each review.", "negotiable": true, "horizonMonths": 3, "owner": "Head of casework" }
+        ],
+        "modelJustification": "Keep a named human decision-maker with a recorded review and an appeal path. Administrative law already places the decision with the agency, so the question is not who is liable but whether the record shows a decision was made. A minute-long acceptance is not a review, and the appeal found no reasoning because the record held an outcome. Requiring a recorded review, keeping the recommendation and the reasoning with the case, and making the appeal path explicit restores the decision to the person the law names. An accuracy warranty moves money and leaves the citizen without a remedy. What would change the answer: if the review genuinely cannot fit the service standard, the agency should narrow the agent to a drafting aid rather than accept decisions nobody reads.",
+        "preMortem": "Eighteen months later every case has a recorded review and a named decision-maker. The reviews average fifty seconds, because the field is mandatory and nothing checks that it contains a reason. A second wrong denial reaches appeal, the record shows a decision-maker and an empty justification, and the agency is back where it started with better paperwork. Failure mode: the record captured that a human clicked rather than that a human decided.",
+        "revisitTrigger": { "type": "metric", "suggestion": "Re-open if the median recorded review falls below two minutes or an appeal finds an empty justification." },
+        "rubricNotes": { "brownfieldFit": "A strong answer keeps the decision with the agency, makes the review substantive, and says what the appeal record contains.", "aiWorkload": true, "aiWorkloadNote": "Accountability for an agent's recommendation is the whole case." },
+        "accountableRole": "Operations director",
+        "consultedRoles": ["Agency legal counsel", "Head of casework", "Data protection officer", "Vendor account manager"],
+        "whoLoses": ["Caseworkers, whose reviews become substantive", "The vendor, whose warranty becomes secondary"],
+        "mitigationForLoser": "Fund the review time from the efficiency the agent already delivered and cap the caseload per caseworker.",
+        "evidenceAvailable": ["Case decision records", "Acceptance rates", "Appeal findings"],
+        "evidenceMissing": ["Whether reviews contain reasoning today", "How long a substantive review actually takes"],
+        "timePressurePrompt": "The appeal finding is due in six weeks and the agency must show what changed.",
+        "tags": ["agentic-ai", "accountability", "public-sector", "appeal"],
+        "origin": "synthetic-case",
+        "reviewStatus": "draft",
+        "optionCount": 4,
+        "criteriaCount": 4,
+        "boardroom": {
+          "modelAnswer": "opt-named-human",
+          "assumptions": [
+            { "id": "asm-review-time", "statement": "A substantive review can be completed inside the service standard with the current caseload." },
+            { "id": "asm-record-reason", "statement": "The case record can hold the reasoning and the recommendation together for an appeal." },
+            { "id": "asm-caseworker-willing", "statement": "Caseworkers will write a reason when the record requires one and the caseload allows it." }
+          ],
+          "injects": [
+            { "id": "inj-service-standard", "stage": "commit", "fact": "The operations director reports that substantive reviews add nine minutes a case and the twenty-day standard would be missed by a fifth of applications.", "breaksAssumptions": ["asm-review-time"], "hurtsOptions": ["opt-named-human"], "probe": "What do you narrow so the standard holds and the review stays real?" },
+            { "id": "inj-vendor-warranty", "stage": "options", "fact": "The vendor offers an accuracy warranty with a penalty schedule and asks the agency to drop the recorded-review requirement as part of the deal.", "breaksAssumptions": ["asm-caseworker-willing"], "hurtsOptions": ["opt-vendor-warranty", "opt-named-human"], "probe": "What does the warranty buy, and what does it not?" },
+            { "id": "inj-empty-reason", "stage": "after-commit", "atMonth": 18, "fact": "Reviews average fifty seconds and a second wrong denial reaches appeal with a named decision-maker and an empty justification field.", "breaksAssumptions": ["asm-caseworker-willing"], "hurtsOptions": ["opt-named-human"], "escapeHatches": ["require the reason field to reference the evidence the caseworker relied on", "sample reviews monthly and publish the substantive rate", "narrow the agent to drafting so the decision is made before the recommendation is shown"], "resolvesPrediction": "That a mandatory field records a click, and a decision needs a reason that names the evidence." }
+          ],
+          "redFlags": [
+            { "id": "rf-vendor-owns-accuracy", "signal": "Assigns accountability for outcomes to the vendor", "whyItMatters": "The law places the decision with the agency, so the contract assigns a consequence the vendor cannot carry.", "whatGoodLooksLike": "Names the agency's decision-maker and keeps the reasoning on file." },
+            { "id": "rf-acceptance-as-review", "signal": "Treats a 92 per cent acceptance rate as quality", "whyItMatters": "A minute-long acceptance is a rubber stamp, and it hides both good and bad recommendations.", "whatGoodLooksLike": "Measures the substance of the review, not its frequency." },
+            { "id": "rf-automate-outcomes", "signal": "Automates the straightforward denials", "whyItMatters": "A denial without an author cannot be appealed by the person it harms.", "whatGoodLooksLike": "Automates drafting and leaves the decision with a person." }
+          ],
+          "dissent": [
+            { "id": "ds-pause", "option": "opt-pause", "role": "Agency legal counsel", "position": "A tool whose recommendations are accepted unread is making decisions the law has not authorised.", "winsWhen": ["the backlog can be absorbed by overtime", "the appeal risk is immediate", "the vendor cannot show accuracy on agency cases"], "flipFact": "Vendor accuracy demonstrated on a thousand of the agency's own decided cases." },
+            { "id": "ds-automate", "option": "opt-automate-clear", "role": "Operations director", "position": "Straightforward approvals are where the throughput is, and a person can review the denials.", "winsWhen": ["the straightforward cases are genuinely unambiguous", "approvals carry no appeal risk", "the decision rule is published and testable"], "flipFact": "A published decision rule that the agency can defend in an appeal." }
+          ],
+          "hiddenEvidence": [
+            { "id": "he-review-duration", "ask": "the case system's review timestamps", "fact": "The median time between the recommendation appearing and the outcome being recorded is forty-eight seconds." },
+            { "id": "he-denial-basis", "ask": "the wrongly denied citizen's case file", "fact": "The agent's recommendation cited an income figure from a document uploaded to a different application." }
+          ],
+          "quant": {
+            "question": "What does a substantive review cost against the appeals it prevents?",
+            "formula": "cases per year x added minutes per review, against appeal cost and remedy",
+            "givens": [
+              { "name": "Recommendation acceptance rate", "value": 92, "unit": "per cent", "basis": "scenario", "source": null },
+              { "name": "Added minutes per substantive review", "value": 9, "unit": "minutes", "basis": "scenario", "source": null },
+              { "name": "Service standard", "value": 20, "unit": "working days", "basis": "scenario", "source": null },
+              { "name": "Share of applications missing the standard", "value": 20, "unit": "per cent", "basis": "scenario", "source": null },
+              { "name": "Cases per year", "value": null, "unit": "cases", "basis": "unknown", "source": null },
+              { "name": "Cost of one appeal", "value": null, "unit": "currency", "basis": "unknown", "source": null }
+            ],
+            "methods": ["breakEven", "sensitivity"],
+            "breakEven": "The review pays only if the appeals it prevents cost more than nine added minutes a case, and the case gives no case volume or appeal cost.",
+            "sensitivity": "Dominated by case volume and by how many wrong outcomes would have been appealed."
+          },
+          "dialects": {
+            "aws": { "answerMoves": true, "why": "The agency's decision record and the model call have to be joined in the agency's own account, because the vendor cannot produce the agency's reasoning.", "modelAnswer": "Keep the decision in the agency and make the record prove it. Store the recommendation, the evidence it cited and the caseworker's reason in one immutable record per case, and make the appeal read from that record. Narrow the agent to drafting where reviews cannot be substantive, so a person forms a view before seeing the recommendation rather than after. A vendor accuracy warranty covers money and leaves the citizen's remedy untouched.", "trap": "Treating a recorded acceptance as a decision record, when the field can be filled in a minute and hold no reason.", "services": ["Amazon Bedrock", "Amazon S3 Object Lock", "AWS CloudTrail"], "mechanics": [{ "statement": "Bedrock returns a model response to the calling application, so the agency has to store what was asked and answered for an appeal record to exist.", "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-bedrock.html", "verifiedAt": null }] },
+            "azure": { "answerMoves": false, "why": "The agency's case management system runs on Azure, and the same evidence-joining argument applies in its policy and identity plane.", "trap": "Assuming the vendor's model logs are the agency's decision record, when they hold the vendor's view and not the caseworker's.", "services": ["Azure Policy", "Microsoft Entra ID"], "mechanics": [{ "statement": "Azure Policy evaluates resources against rules and records compliance, which evidences configuration rather than a case decision.", "source": "https://learn.microsoft.com/en-us/azure/governance/policy/overview", "verifiedAt": null }] }
           }
         }
       }
