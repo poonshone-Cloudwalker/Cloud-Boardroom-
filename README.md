@@ -74,15 +74,18 @@ A decision enters the **Re-decision Queue** when its trigger fires, an assumptio
 
 All core content ships as `draft`. Items become **reviewed** only when a named person signs off on the exact current content.
 
-1. In **Data → Content review**, enter your reviewer name. Open each item (case, architecture, objection card, comms prompt, guardrail, control-map row), read it in full, and choose **Sign off as reviewed**. You must confirm you read it; a note is optional.
-2. Sign-offs are stored on your device and show as "signed off by … · not yet published".
-3. **Export sign-offs as a review pack.** Import that pack on another device, or publish it for everyone:
+1. **Check provider facts first.** In **Data → Content review**, enter your reviewer name and set Type to **Provider facts**. Each fact shows its case, provider, statement and a link to its source page. Open the source, confirm it says what the fact claims, and choose **I checked the source: it says this**. **Undo my check** takes it back. A case with unchecked facts shows "N provider facts to check first" in place of the sign-off button, with a link to just its facts.
+   A check is tied to the exact statement and source. If either is reworded later, that fact needs checking again. Dating a fact never makes a case sign-off stale: `verifiedAt` is left out of the case fingerprint.
+2. Open each item (case, architecture, objection card, comms prompt, guardrail, control-map row), read it in full, and choose **Sign off as reviewed**. You must confirm you read it; a note is optional.
+3. Sign-offs and fact checks are stored on your device and show as "… · not yet published".
+4. **Export sign-offs as a review pack.** Checked facts go in it as `verifiedAt` dates. Import that pack on another device, or publish it for everyone:
    ```bash
    node tools/apply-reviews.js cloud-boardroom-reviews-YYYY-MM-DD.json   # add --dry-run to preview
    node build.js && node tests/run.js
-   git add src/content dist cloud-boardroom.html && git commit -m "Content review sign-offs" && git push
+   git add src/content src/packs dist cloud-boardroom.html && git commit -m "Content review sign-offs" && git push
    ```
-4. Each sign-off stores a fingerprint (`reviewedHash`) of the item's content, excluding the review fields. If the content changes later, the sign-off goes **stale**, the item shows as draft with a "stale" badge, and it drops out of "Reviewed only" until someone reviews it again. `apply-reviews.js` refuses stale sign-offs and checks the pack's checksum. Import rejects items marked reviewed without `reviewedBy`, `reviewedAt` and `reviewedHash`.
+   `apply-reviews.js` updates core content and the bundled packs. A bundled pack is edited in place, keeping its layout; it gets a new checksum and a patch-version bump. A fact reworded since it was checked is skipped, and so is a case sign-off while any of its facts is undated.
+5. Each sign-off stores a fingerprint (`reviewedHash`) of the item's content, excluding the review fields. If the content changes later, the sign-off goes **stale**, the item shows as draft with a "stale" badge, and it drops out of "Reviewed only" until someone reviews it again. `apply-reviews.js` refuses stale sign-offs and checks the pack's checksum. Import rejects items marked reviewed without `reviewedBy`, `reviewedAt` and `reviewedHash`.
 
 ## Build and test
 
