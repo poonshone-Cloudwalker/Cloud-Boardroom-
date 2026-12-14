@@ -1,15 +1,17 @@
 {
   "name": "CLOUD BOARDROOM",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "shell": "shell.html",
   "corePack": {
     "packId": "core",
-    "packVersion": "2.0.0",
-    "title": "CLOUD BOARDROOM core pack (v1, schema 2)",
-    "publishedAt": "2026-12-02",
-    "minAppSchema": 2
+    "packVersion": "3.0.0",
+    "title": "CLOUD BOARDROOM core pack (v1, schema 3)",
+    "publishedAt": "2026-12-13",
+    "minAppSchema": 3
   },
-  "bundledPacks": [],
+  "bundledPacks": [
+    "packs/scenarios-02.json"
+  ],
   "css": [
     "css/tokens.css",
     "css/app.css"
