@@ -109,8 +109,9 @@ sourced mechanics, or when hidden evidence may already be given away.
 | `core` 3.0.0 | 18 (3 with a boardroom block: `str-multicloud-default`, `str-dc-exit-pace`, `str-genai-platform`) | draft |
 | `scenarios-02` 1.0.0, bundled | 33: sovereignty and regulated placement (10), money and commitments (10), failure modes and exit plans (10), three strategy cases from Batch A | draft |
 
-Every provider mechanic ships with `verifiedAt: null`. Content becomes `reviewed` only through the
-existing human sign-off in Content review.
+Every provider mechanic ships with `verifiedAt: null`. A named reviewer dates it in Content review →
+Provider facts after checking its source; `tools/apply-reviews.js` publishes the date. `verifiedAt` is not
+part of a case's `reviewedHash`. A case can be signed off as `reviewed` only once all its mechanics are dated.
 
 ## 5. Coverage target
 

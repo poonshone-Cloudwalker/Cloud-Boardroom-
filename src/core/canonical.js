@@ -56,11 +56,24 @@ const sha256 = (function () {
 /* Review fingerprint: SHA-256 of an item's content without its review fields, so promoting an item to
  * "reviewed" does not change the fingerprint, but any change to the content itself does. */
 const REVIEW_FIELDS = ['_src', 'reviewStatus', 'reviewedBy', 'reviewedAt', 'reviewNote', 'reviewedHash'];
+/* The fingerprint a case sign-off records. Provider-fact dates (boardroom mechanics' verifiedAt) are left out:
+ * dating a fact is its own sign-off, so checking a source after signing off a case does not make that case stale. */
 function reviewHash(item) {
   const o = {};
   for (const k of Object.keys(item || {})) if (!REVIEW_FIELDS.includes(k)) o[k] = item[k];
+  const dl = o.boardroom && o.boardroom.dialects;
+  if (dl && typeof dl === 'object') {
+    const b = JSON.parse(JSON.stringify(o.boardroom));
+    for (const d of Object.values(b.dialects || {})) if (d && Array.isArray(d.mechanics)) d.mechanics.forEach((m) => { if (m && typeof m === 'object' && 'verifiedAt' in m) m.verifiedAt = null; });
+    o.boardroom = b;
+  }
   return sha256(canonical(o));
+}
+/* A provider fact's identity: the case, the provider and the exact statement and source it makes. A check
+ * recorded against one wording lapses if either changes. */
+function factKey(caseId, provider, m) {
+  return caseId + '/' + provider + '/' + sha256(String((m && m.statement) || '') + '\n' + String((m && m.source) || '')).slice(0, 16);
 }
 
 /* Node (build.js, tests, tools) loads this file with require(); in the browser bundle this is a no-op. */
-if (typeof module === 'object' && module && module.exports) module.exports = { canonical, sha256, reviewHash, REVIEW_FIELDS };
+if (typeof module === 'object' && module && module.exports) module.exports = { canonical, sha256, reviewHash, factKey, REVIEW_FIELDS };

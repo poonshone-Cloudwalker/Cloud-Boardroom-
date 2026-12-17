@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 
 const DAY = 86400000;
-const { canonical, sha256: appSha256, reviewHash } = require('../src/core/canonical.js');
+const { canonical, sha256: appSha256, sha256, reviewHash } = require('../src/core/canonical.js');
 function makePack(content, over) {
   const env = Object.assign({ format: 'cloud-boardroom-pack', packId: 'test-pack', packVersion: '1.0.0', title: 'Test pack', publishedAt: '2027-01-15', minAppSchema: 3 }, over || {});
   env.content = content;
@@ -16,6 +16,16 @@ function makePack(content, over) {
   return env;
 }
 function tmpFile(name, obj) { const p = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cb-')), name); fs.writeFileSync(p, typeof obj === 'string' ? obj : JSON.stringify(obj)); return p; }
+/* Content review: check every provider fact of a case, the way a reviewer does, so it can be signed off. */
+async function checkFacts(page, id, name) {
+  await go(page, '#/case?id=' + id);
+  if (!(await page.locator('[data-action="factsFor"]').count())) return 0;
+  await page.click('[data-action="factsFor"]'); await page.waitForSelector('[data-testid="fact-counts"]');
+  if (!(await page.inputValue('#rv-name'))) { await page.fill('#rv-name', name || 'Pat Reviewer'); await page.press('#rv-name', 'Tab'); }
+  let n = 0;
+  while (await page.locator('[data-action="factCheck"]').count()) { await page.locator('[data-action="factCheck"]').first().click(); n++; }
+  return n;
+}
 function isoDay(ms) { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
 async function open(page, url, hash) {
@@ -1089,6 +1099,11 @@ module.exports = {
   async 'review: sign-off is named, gated, shown, filterable and exports a pack that imports as reviewed'({ page, url, context }) {
     await open(page, url, '#/case?id=str-multicloud-default');
     assert.match(await page.textContent('[data-testid="signoff"]'), /draft/);
+    assert.match(await page.textContent('[data-testid="signoff"]'), /4 provider facts to check first/);
+    assert.strictEqual(await page.locator('button:has-text("Sign off as reviewed")').count(), 0, 'no sign-off while facts are unchecked');
+    assert.strictEqual(await checkFacts(page, 'str-multicloud-default', 'Pat Reviewer'), 4);
+    await page.fill('#rv-name', ''); await page.press('#rv-name', 'Tab'); // the sign-off form asks for the name again
+    await go(page, '#/case?id=str-multicloud-default');
     await page.click('button:has-text("Sign off as reviewed")');
     await page.click('[data-action="signConfirm"]');
     assert.match(await page.textContent('.flash.error'), /enter your reviewer name, confirm you have read the item in full/);
@@ -1101,10 +1116,12 @@ module.exports = {
     assert.match(await page.textContent('[data-testid="case-count"]'), /^1 case/);
     await go(page, '#/review');
     assert.match(await page.textContent('[data-testid="review-counts"]'), /1 signed off/);
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Export 1 sign-off")')]);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Export 1 sign-off and 4 fact checks")')]);
     const pack = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
     assert.strictEqual(appSha256(canonical(pack.content)), pack.checksum.value);
     const it = pack.content.decisions[0];
+    const dates = Object.values(it.boardroom.dialects).flatMap((d) => (d.mechanics || []).map((m) => m.verifiedAt));
+    assert.strictEqual(dates.length, 4); assert.ok(dates.every((x) => /^\d{4}-\d{2}-\d{2}$/.test(x)), 'every checked fact is dated in the export');
     assert.deepStrictEqual([it.id, it.reviewStatus, it.reviewedBy, it.reviewNote], ['str-multicloud-default', 'reviewed', 'Pat Reviewer', 'Checked the exit-plan reasoning and the regulatory framing.']);
     assert.strictEqual(it.reviewedHash, reviewHash(it), 'fingerprint covers the content, not the review fields');
     // Another device: import the review pack, the case shows as reviewed by the named person.
@@ -1121,9 +1138,10 @@ module.exports = {
   },
 
   async 'review: changed content makes a sign-off stale; reviewed needs a name, date and fingerprint'({ page, url }) {
-    await open(page, url, '#/case?id=str-dc-exit-pace');
+    await open(page, url);
+    await checkFacts(page, 'str-dc-exit-pace'); await go(page, '#/case?id=str-dc-exit-pace');
     await page.click('button:has-text("Sign off as reviewed")');
-    await page.fill('#rv-name-inline', 'Pat Reviewer'); await page.check('#rv-ack'); await page.click('[data-action="signConfirm"]');
+    await page.check('#rv-ack'); await page.click('[data-action="signConfirm"]');
     const core = await S(page, () => { const d = JSON.parse(JSON.stringify(window.CloudBoardroom.S.lib.decisions.find((x) => x.id === 'str-dc-exit-pace'))); delete d._src; return d; });
     const changed = Object.assign({}, core, { preMortem: core.preMortem + ' Revised after a second lease review.' });
     await go(page, '#/settings');
@@ -1158,7 +1176,9 @@ module.exports = {
     const file = path.join(tmp, 'content', 'decisions-strategy.json');
     const data = JSON.parse(fs.readFileSync(file, 'utf8'));
     const [a, b] = data.decisions;
-    const ok = Object.assign({}, a, { reviewStatus: 'reviewed', reviewedBy: 'Pat Reviewer', reviewedAt: '2027-01-10', reviewNote: 'Fine.', reviewedHash: reviewHash(a) });
+    const dated = JSON.parse(JSON.stringify(a));
+    for (const d of Object.values(dated.boardroom.dialects)) for (const m of d.mechanics || []) m.verifiedAt = '2027-01-09';
+    const ok = Object.assign({}, dated, { reviewStatus: 'reviewed', reviewedBy: 'Pat Reviewer', reviewedAt: '2027-01-10', reviewNote: 'Fine.', reviewedHash: reviewHash(a) });
     const staleRv = Object.assign({}, b, { reviewStatus: 'reviewed', reviewedBy: 'Pat Reviewer', reviewedAt: '2027-01-10', reviewedHash: reviewHash(Object.assign({}, b, { title: 'older wording' })) });
     const pack = makePack({ decisions: [ok, staleRv] }, { packId: 'core-reviews' });
     const run = (extra) => spawnSync(process.execPath, [path.join(root, 'tools', 'apply-reviews.js'), tmpFile('rv.json', pack), '--src', tmp].concat(extra || []), { encoding: 'utf8' });
@@ -1167,11 +1187,90 @@ module.exports = {
     assert.match(r.stdout, /Applied 1 review/); assert.match(r.stdout, /Skipped 1 stale sign-off/);
     const after = JSON.parse(fs.readFileSync(file, 'utf8')).decisions;
     assert.deepStrictEqual([after[0].reviewStatus, after[0].reviewedBy, after[0].reviewedHash], ['reviewed', 'Pat Reviewer', reviewHash(a)]);
+    assert.match(r.stdout, /Applied 4 provider-fact check/);
+    assert.ok(Object.values(after[0].boardroom.dialects).every((d) => (d.mechanics || []).every((m) => m.verifiedAt === '2027-01-09')));
     assert.strictEqual(after[1].reviewStatus, 'draft');
     assert.strictEqual(spawnSync(process.execPath, [path.join(root, 'build.js'), '--src', tmp, '--check'], { encoding: 'utf8' }).status, 0);
     const tampered = JSON.parse(JSON.stringify(pack)); tampered.content.decisions[0].reviewedBy = 'Mallory';
     const t = spawnSync(process.execPath, [path.join(root, 'tools', 'apply-reviews.js'), tmpFile('t.json', tampered), '--src', tmp], { encoding: 'utf8' });
     assert.strictEqual(t.status, 1); assert.match(t.stderr, /checksum mismatch/);
+  },
+
+  async 'provider facts: listed with sources, checked by name, undoable, lapse on rewording, dates never stale a sign-off'({ page, url }) {
+    await open(page, url, '#/review');
+    await page.selectOption('#rf-col', 'facts');
+    const counts = await page.textContent('[data-testid="fact-counts"]');
+    const total = await S(page, () => window.CloudBoardroom.S.lib.decisions.reduce((n, d) => n + Object.values((d.boardroom || {}).dialects || {}).reduce((k, x) => k + (x.mechanics || []).length, 0), 0));
+    assert.ok(total > 150, 'all bundled and core facts are listed: ' + total);
+    assert.match(counts, new RegExp('^' + total + ' provider facts · ' + total + ' not checked'));
+    const src = await page.locator('[data-testid="fact-source"]').first().getAttribute('href');
+    assert.match(src, /^https:\/\//);
+    // Checking needs a name.
+    await page.locator('[data-action="factCheck"]').first().click();
+    assert.match(await page.textContent('.flash.error'), /Enter your reviewer name/);
+    assert.strictEqual(await checkFacts(page, 'str-genai-platform', 'Sam Checker'), 4);
+    assert.match(await page.textContent('[data-testid="fact-item"]'), /checked by Sam Checker · \d{4}-\d{2}-\d{2} · not yet published/);
+    await page.locator('[data-action="factUncheck"]').first().click();
+    assert.strictEqual(await page.locator('[data-action="factCheck"]').count(), 1, 'undo puts one fact back');
+    await page.locator('[data-action="factCheck"]').first().click();
+    await go(page, '#/case?id=str-genai-platform');
+    await page.click('button:has-text("Sign off as reviewed")'); await page.check('#rv-ack'); await page.click('[data-action="signConfirm"]');
+    assert.match(await page.textContent('[data-testid="signoff"]'), /signed off by Sam Checker/);
+    // A content update that dates the facts leaves the sign-off valid; one that rewords a fact makes that check lapse.
+    const cur = await S(page, () => { const d = JSON.parse(JSON.stringify(window.CloudBoardroom.S.lib.decisions.find((x) => x.id === 'str-genai-platform'))); delete d._src; return d; });
+    const dated = JSON.parse(JSON.stringify(cur));
+    for (const d of Object.values(dated.boardroom.dialects)) for (const m of d.mechanics || []) m.verifiedAt = '2027-02-01';
+    await go(page, '#/settings');
+    await page.setInputFiles('#pack-file', tmpFile('dated.json', makePack({ decisions: [dated] }, { packId: 'dated' })));
+    await page.waitForSelector('[data-testid="pack-preview"]'); await page.click('button:has-text("Merge into library")'); await page.waitForSelector('.flash:has-text("Checksum verified")');
+    await go(page, '#/case?id=str-genai-platform');
+    assert.match(await page.textContent('[data-testid="signoff"]'), /signed off by Sam Checker/, 'dating facts does not make a sign-off stale');
+    const reworded = JSON.parse(JSON.stringify(cur));
+    const firstP = Object.keys(reworded.boardroom.dialects).find((p) => (reworded.boardroom.dialects[p].mechanics || []).length);
+    reworded.boardroom.dialects[firstP].mechanics[0].statement += ' (reworded)';
+    await go(page, '#/settings');
+    await page.setInputFiles('#pack-file', tmpFile('rw.json', makePack({ decisions: [reworded] }, { packId: 'reworded', publishedAt: '2027-02-02' })));
+    await page.waitForSelector('[data-testid="pack-preview"]'); await page.click('button:has-text("Merge into library")'); await page.waitForSelector('.flash:has-text("Checksum verified")');
+    await go(page, '#/review'); await page.selectOption('#rf-col', 'facts'); await page.selectOption('#rf-fstate', 'unchecked');
+    assert.strictEqual(await page.locator('[data-testid="fact-item"]:has-text("(reworded)")').count(), 1, 'a reworded fact needs checking again');
+  },
+
+  async 'apply-reviews tool: dates facts and signs off cases in a bundled pack, keeping its layout and checksum'({ root }) {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cb-rvb-'));
+    fs.cpSync(path.join(root, 'src'), tmp, { recursive: true });
+    const file = path.join(tmp, 'packs', 'scenarios-03.json');
+    const before = fs.readFileSync(file, 'utf8');
+    const env = JSON.parse(before);
+    const withFacts = env.content.decisions.filter((d) => Object.values((d.boardroom || {}).dialects || {}).some((x) => (x.mechanics || []).length));
+    const [a, b] = withFacts;
+    const date = (d, day) => { const o = JSON.parse(JSON.stringify(d)); for (const x of Object.values(o.boardroom.dialects)) for (const m of x.mechanics || []) m.verifiedAt = day; return o; };
+    const okA = Object.assign(date(a, '2027-01-09'), { reviewStatus: 'reviewed', reviewedBy: 'Pat Reviewer', reviewedAt: '2027-01-10', reviewedHash: reviewHash(a) });
+    // b: one fact reworded since it was checked, and a sign-off without its facts checked.
+    const bChanged = date(b, '2027-01-09');
+    const pb = Object.keys(bChanged.boardroom.dialects).find((p) => (bChanged.boardroom.dialects[p].mechanics || []).length);
+    bChanged.boardroom.dialects[pb].mechanics[0].statement = 'Older wording of this fact.';
+    const noFacts = Object.assign(JSON.parse(JSON.stringify(withFacts[2])), { reviewStatus: 'reviewed', reviewedBy: 'Pat Reviewer', reviewedAt: '2027-01-10', reviewedHash: reviewHash(withFacts[2]) });
+    const pack = makePack({ decisions: [okA, bChanged, noFacts] }, { packId: 'core-reviews' });
+    const r = spawnSync(process.execPath, [path.join(root, 'tools', 'apply-reviews.js'), tmpFile('rv.json', pack), '--src', tmp], { encoding: 'utf8' });
+    assert.strictEqual(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Applied 1 review/);
+    assert.match(r.stdout, /fact changed after it was checked/);
+    assert.match(r.stdout, /provider fact\(s\) not checked yet/);
+    assert.doesNotMatch(r.stdout, /rewrote/, 'patched in place, not reformatted');
+    const after = fs.readFileSync(file, 'utf8');
+    const envAfter = JSON.parse(after);
+    assert.strictEqual(envAfter.packVersion, '1.0.1');
+    assert.strictEqual(sha256(canonical(envAfter.content)), envAfter.checksum.value);
+    const oldLines = new Set(before.split('\n'));
+    const changedLines = after.split('\n').filter((l) => !oldLines.has(l)).length;
+    assert.ok(Math.abs(after.split('\n').length - before.split('\n').length) <= 5 && changedLines < 40, 'small, in-place diff: ' + changedLines + ' lines');
+    const A = envAfter.content.decisions.find((d) => d.id === a.id), B = envAfter.content.decisions.find((d) => d.id === b.id);
+    assert.deepStrictEqual([A.reviewStatus, A.reviewedBy, A.reviewedHash], ['reviewed', 'Pat Reviewer', reviewHash(a)]);
+    assert.ok(Object.values(A.boardroom.dialects).every((x) => (x.mechanics || []).every((m) => m.verifiedAt === '2027-01-09')));
+    const bDates = Object.values(B.boardroom.dialects).flatMap((x) => (x.mechanics || []).map((m) => m.verifiedAt));
+    assert.ok(bDates.includes(null) && bDates.filter(Boolean).length === bDates.length - 1, 'only the reworded fact stays undated');
+    assert.strictEqual(envAfter.content.decisions.find((d) => d.id === withFacts[2].id).reviewStatus, 'draft');
+    assert.strictEqual(spawnSync(process.execPath, [path.join(root, 'build.js'), '--src', tmp, '--check'], { encoding: 'utf8' }).status, 0);
   },
 
   async 'platform value: unknown stays unknown, change needs real baselines, honest checks, footnoted export'({ page, url }) {
