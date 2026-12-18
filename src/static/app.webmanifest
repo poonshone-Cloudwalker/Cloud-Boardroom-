@@ -1,0 +1,30 @@
+{
+  "name": "CLOUD BOARDROOM",
+  "short_name": "Boardroom",
+  "description": "Decide better, defend it, learn from your own outcomes. Offline, local-only decision workspace for cloud architects, platform leaders and CISOs.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0B1F2E",
+  "theme_color": "#0B1F2E",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

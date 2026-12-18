@@ -1,3 +1,5 @@
+<p align="center"><img src="dist/icon-512.png" width="160" alt="BluePrint CloudBoardroom app icon"></p>
+
 # CLOUD BOARDROOM
 
 **Decide better. Defend it. Learn from your own outcomes.**
