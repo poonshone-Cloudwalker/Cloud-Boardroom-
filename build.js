@@ -40,7 +40,7 @@ function main() {
   try { manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); }
   catch (e) { fail('src/manifest.json does not parse: ' + e.message); return finish(); }
 
-  const listed = ['manifest.json', manifest.shell, ...(manifest.css || []), ...(manifest.js || []), ...(manifest.content || []), ...(manifest.bundledPacks || [])];
+  const listed = ['manifest.json', manifest.shell, ...(manifest.css || []), ...(manifest.js || []), ...(manifest.content || []), ...(manifest.bundledPacks || []), ...(manifest.static || []), manifest.favicon];
   const seen = new Set();
   for (const f of listed) {
     if (!f) { fail('manifest has an empty entry'); continue; }
@@ -126,20 +126,23 @@ function main() {
     "default-src 'none'",
     "script-src 'sha256-" + hash + "'",
     "style-src 'unsafe-inline'",
-    'img-src data: blob:',
+    "img-src 'self' data: blob:",
     'connect-src https:',
+    "manifest-src 'self'",
     "base-uri 'none'",
     "form-action 'none'",
   ].join('; ');
 
   let shell = read(manifest.shell);
-  for (const t of ['{{CSP}}', '{{CSS}}', '{{PACK}}', '{{SCRIPT}}', '{{VERSION}}', '{{BUNDLED_PACKS}}']) {
+  for (const t of ['{{CSP}}', '{{CSS}}', '{{PACK}}', '{{SCRIPT}}', '{{VERSION}}', '{{BUNDLED_PACKS}}', '{{FAVICON}}']) {
     if (!shell.includes(t)) fail('shell is missing placeholder ' + t);
   }
   if (errors.length) return finish();
   const html = shell
     .split('{{CSP}}').join(csp)
     .split('{{VERSION}}').join(manifest.version || '1.0.0')
+    // Inlined so the tab icon also shows for the downloaded single-file copy, which has no icon files beside it.
+    .split('{{FAVICON}}').join('data:image/png;base64,' + fs.readFileSync(path.join(SRC, manifest.favicon)).toString('base64'))
     .replace('{{CSS}}', () => css)
     .replace('{{PACK}}', () => packJson)
     .replace('{{BUNDLED_PACKS}}', () => bundledJson)
@@ -157,6 +160,8 @@ function main() {
     if (OUT === path.join(ROOT, 'dist')) fs.writeFileSync(path.join(ROOT, 'cloud-boardroom.html'), html);
     fs.writeFileSync(path.join(OUT, 'packs', 'core-pack.json'), JSON.stringify(pack, null, 2));
     for (const env of bundledPacks) fs.writeFileSync(path.join(OUT, 'packs', env.packId + '.json'), JSON.stringify(env, null, 2));
+    // Web manifest and app icons, for Install / Add to Home Screen on the hosted copy.
+    for (const f of manifest.static || []) fs.copyFileSync(path.join(SRC, f), path.join(OUT, path.basename(f)));
   }
   const counts = KNOWN.map((k) => k + '=' + content[k].length).join(' ');
   console.log('build ok: ' + (bytes / 1024).toFixed(0) + ' KB, ' + manifest.js.length + ' JS files, ' + counts + (bundledPacks.length ? ', bundled: ' + bundledPacks.map((p) => p.packId + '@' + p.packVersion).join(', ') : '') + (CHECK_ONLY ? ' (check only)' : ''));

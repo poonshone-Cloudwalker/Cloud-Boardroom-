@@ -62,5 +62,13 @@
     "content/guardrails.json",
     "content/control-map.json",
     "content/comms.json"
-  ]
+  ],
+  "static": [
+    "static/app.webmanifest",
+    "static/icon-192.png",
+    "static/icon-512.png",
+    "static/icon-maskable-512.png",
+    "static/apple-touch-icon.png"
+  ],
+  "favicon": "static/favicon-64.png"
 }
