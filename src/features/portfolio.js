@@ -51,6 +51,7 @@ function viewPortfolio() {
   const items = S.ws.portfolio.items;
   const preview = items.length ? buildPortfolioExport().manifest : null;
   return pageHead('Portfolio', 'Curated evidence of your judgment. Everything is redacted before it leaves this device, with a manifest of what was removed.') +
+    '<p class="small">Review or promotion season? The <a href="' + hrefFor('ledger') + '">Impact ledger</a> counts the calls you made in a period, using the same redaction.</p>' +
     (items.length ? '<div class="card table-wrap"><table data-testid="portfolio-table"><thead><tr><th>Item</th><th>Type</th><th>Note</th><th></th></tr></thead><tbody>' + items.map((it, i) => {
       const d = portfolioItemData(it);
       return '<tr><td>' + esc(d ? d.title : '(missing)') + '</td><td>' + esc(KIND_LABELS[it.kind]) + '</td><td><input type="text" aria-label="Note" id="pf-note-' + i + '" data-input="pfNote" data-idx="' + i + '" value="' + esc(it.note || '') + '"></td><td><button type="button" data-action="pfRemove" data-idx="' + i + '">Remove</button></td></tr>';

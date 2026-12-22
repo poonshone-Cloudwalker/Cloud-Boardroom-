@@ -82,6 +82,14 @@ A decision enters the **Re-decision Queue** when its trigger fires, an assumptio
 4. Write a pre-answer to each objection. Each answer gets the ARB Simulator's heuristic verdict and specific advice, such as "add a number" or "name an owner and a date". The optional AI can draft a pre-answer, labelled as AI.
 5. **Download one-page brief** exports Markdown: the readiness verdict, the gaps, and for each stakeholder their budget authority, timing and leverage, each objection with your pre-answer, a fallback compromise and the follow-up to expect. It is redacted with your Portfolio terms and the built-in rules first. A brief can also go into your Portfolio.
 
+## Impact ledger
+
+**Prove → Impact ledger** is for promotion and annual-review season. Choose a period and export a counted record of the calls you made in it.
+
+- **What it counts:** calls recorded, trade-offs written down, calls weighed through all three lenses, risk acceptances taken, acceptances closed on or before expiry, renewals with fresh justification, assumptions caught as no longer true, calls revisited when the evidence changed, and outcomes logged with a lesson.
+- **Where the numbers come from:** each one is a count of entries in your own decision log. Nothing is estimated, and sample decisions are never counted. Acceptances past expiry and still open are listed too, not hidden.
+- **NDA-safe by default:** decision titles become generic labels, such as "Security call 2 (2026-05)". All text is redacted with the Portfolio rules and your terms, and a manifest records what kind of data was removed. Platform-value headlines from the same period are included.
+
 ## Content review and sign-off
 
 All core content ships as `draft`. Items become **reviewed** only when a named person signs off on the exact current content.
