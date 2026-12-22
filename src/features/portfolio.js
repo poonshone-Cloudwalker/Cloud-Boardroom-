@@ -1,5 +1,5 @@
 /* Portfolio: curated evidence, exported with redaction plus a manifest of what was removed. Owns S.ws.portfolio. */
-const KIND_LABELS = { decision: 'Decision', arch: 'Architecture', comm: 'Exec comms', arb: 'ARB session', value: 'Platform value' };
+const KIND_LABELS = { decision: 'Decision', arch: 'Architecture', comm: 'Exec comms', arb: 'ARB session', value: 'Platform value', brief: 'Defensive brief' };
 
 function portfolioItemData(it) {
   if (it.kind === 'decision') {
@@ -21,6 +21,10 @@ function portfolioItemData(it) {
   if (it.kind === 'arb') {
     const s = S.ws.arb.sessions.find((x) => x.id === it.ref); if (!s) return null;
     return { title: 'ARB session: ' + s.subjectTitle, body: s.cards.map((c) => { const o = libItem('objections', c.cardId) || {}; return '**' + (PANEL[c.persona] || c.persona) + ':** ' + (o.prompt || '') + '\n\nResponse: ' + (c.response || '—') + '\n\nVerdict: ' + personaVerdict(c).label; }).join('\n\n') };
+  }
+  if (it.kind === 'brief') {
+    const b = (S.ws.wargame.briefs || []).find((x) => x.id === it.ref); if (!b) return null;
+    return { title: 'Defensive brief: ' + b.title, body: briefMarkdown(b).md.replace(/^# .*\n\n/, '') };
   }
   return null;
 }

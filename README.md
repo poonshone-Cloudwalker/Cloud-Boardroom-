@@ -72,6 +72,16 @@ A decision enters the **Re-decision Queue** when its trigger fires, an assumptio
 - A **structured narrative**: headline, what got easier, what got harder, what the defaults prevented, what it cost, what changes next, and what you are not claiming. The narrative check flags a missing "harder" section, metrics that got worse without explanation, missing basis or source, and stories that read as uptime reports.
 - **Export** a redacted one-pager with an automatic data-quality footnote, or add the period to your Portfolio.
 
+## Stakeholder war-game
+
+**Govern → Stakeholder war-game** prepares you for a real review board, CFO budget meeting, security review or steering group.
+
+1. Describe what you will propose, or start from one of your decisions or architecture attempts. Pick the meeting and, optionally, the seniority and organisation type of the people in the room.
+2. The app draws the objections each stakeholder is most likely to raise from the review-board cards. Cards whose tags match your proposal's words come first. The meeting sets the mix: a CFO budget meeting draws four CFO objections and one from each other stakeholder.
+3. It lists the gaps the panel will open on first when the proposal leaves them out: a cost figure, a timeline, a rollback or exit path, a named owner, and data handling.
+4. Write a pre-answer to each objection. Each answer gets the ARB Simulator's heuristic verdict and specific advice, such as "add a number" or "name an owner and a date". The optional AI can draft a pre-answer, labelled as AI.
+5. **Download one-page brief** exports Markdown: the readiness verdict, the gaps, and for each stakeholder their budget authority, timing and leverage, each objection with your pre-answer, a fallback compromise and the follow-up to expect. It is redacted with your Portfolio terms and the built-in rules first. A brief can also go into your Portfolio.
+
 ## Content review and sign-off
 
 All core content ships as `draft`. Items become **reviewed** only when a named person signs off on the exact current content.
