@@ -90,6 +90,23 @@ A decision enters the **Re-decision Queue** when its trigger fires, an assumptio
 - **Where the numbers come from:** each one is a count of entries in your own decision log. Nothing is estimated, and sample decisions are never counted. Acceptances past expiry and still open are listed too, not hidden.
 - **NDA-safe by default:** decision titles become generic labels, such as "Security call 2 (2026-05)". All text is redacted with the Portfolio rules and your terms, and a manifest records what kind of data was removed. Platform-value headlines from the same period are included.
 
+## Peer benchmarks
+
+**Prove → Peer benchmarks** shows how other senior architects made the same library calls and where their assumptions broke. The app ships no peer data and has no server, so nothing is sent anywhere automatically.
+
+1. **Opt in (off by default).** A person turns on sharing and previews exactly what the file holds, then exports a contribution file. For each library case they decided, it holds only: the option chosen, the ten reasoning scores (0–4), how many assumptions they stated and how many broke, and an optional role. It has no text, names, company details or own decisions, and no date finer than the quarter. A random id kept on the device lets a later file replace an earlier one; **Start a new anonymous id** breaks that link.
+2. **Run a round.** Whoever runs a benchmark round collects the files and builds a pack:
+   ```bash
+   node tools/make-benchmark.js contributions/ --id principal-architects-2027q1 --title "Principal architects, 2027 Q1"
+   ```
+   The tool checks each entry against the current case version and drops the rest. It keeps only the latest entry per person and case. A case is published only with at least 10 contributors (`--k` can raise this, never lower it), and any choice made by fewer than 3 people is folded into "other". Contributor ids are not written to the pack, which is checksummed.
+3. **Import the pack.** Each person imports it in Peer benchmarks. The app verifies the checksum and enforces the same privacy floor again.
+4. **Compare.** On a case page, peer results open only after you have recorded your own call. They show:
+   - the share choosing each option, with your call and the model answer marked
+   - how many peers had their call hit by one of the room's injects
+   - which of the case's assumptions broke for them, marked where yours did too
+   - your reasoning scores against the peer median and middle half
+
 ## Content review and sign-off
 
 All core content ships as `draft`. Items become **reviewed** only when a named person signs off on the exact current content.

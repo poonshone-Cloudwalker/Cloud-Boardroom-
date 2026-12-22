@@ -20,6 +20,7 @@
   "js": [
     "core/util.js",
     "core/canonical.js",
+    "core/benchmark.js",
     "core/vault.js",
     "core/merge.js",
     "core/state.js",
@@ -50,6 +51,7 @@
     "features/value.js",
     "features/portfolio.js",
     "features/ledger.js",
+    "features/benchmarks.js",
     "features/settings.js",
     "features/review.js",
     "features/rigor.js",

@@ -163,6 +163,7 @@ function viewCase(p) {
     '<div class="row"><button type="button" class="primary" data-action="startCase" data-case="' + esc(c.id) + '">Work it in Decision Studio</button>' +
     '<button type="button" data-action="startTimed" data-case="' + esc(c.id) + '">Decide under time pressure (10 min)</button></div>' +
     (mine.length ? '<section class="card" style="margin-top:1rem"><h2>Your attempts</h2><ul>' + mine.map((d) => '<li><a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a> ' + pill(STATUS_LABELS[d.status], STATUS_KIND[d.status]) + '</li>').join('') + '</ul></section>' : '') +
+    benchCasePanel(c, mine) +
     '<details class="card" style="margin-top:1rem"><summary>Reveal one defensible answer now (skips your own reasoning)</summary><h3>Model justification</h3><p>' + escMultiline(c.modelJustification) + '</p><h3>Pre-mortem</h3><p>' + escMultiline(c.preMortem) + '</p>' + (c.rubricNotes ? '<h3>What brownfield fit looks like here</h3><p>' + escMultiline(c.rubricNotes.brownfieldFit) + '</p>' : '') + '</details>';
 }
 
