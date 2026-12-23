@@ -683,6 +683,100 @@ module.exports = {
     assert.match(await page.textContent('[data-testid="ledger-summary"]'), /No calls recorded in this period/);
   },
 
+  async 'benchmark tool: privacy floor, small choices folded, wrong-version and duplicate entries dropped, checksummed'({ root }) {
+    const bench = require(path.join(root, 'src', 'core', 'benchmark.js'));
+    const lib = require(path.join(root, 'src', 'content', 'decisions-strategy.json')).decisions;
+    const A = lib.find((c) => c.id === 'str-multicloud-default'), B = lib.find((c) => c.id === 'str-dc-exit-pace');
+    const hA = reviewHash(A).slice(0, 16), hB = reviewHash(B).slice(0, 16);
+    const dims = { framing: 3, assumptions: 2, options: 3, tradeoffs: 2, brownfield: 1, risk: 3, cost: 2, reversibility: 2, comms: 3, ask: 2 };
+    const contrib = (i, entries, period) => ({ format: 'cloud-boardroom-benchmark-contribution', version: 1, contributorId: crypto.createHash('sha256').update('c' + i).digest('hex').slice(0, 16), period: period || '2027-Q1', role: i < 6 ? 'principal-architect' : 'ciso', entries });
+    const e = (caseId, caseHash, chosen, extra) => Object.assign({ caseId, caseHash, chosen, dims, selfRated: false, assumptions: 3, assumptionsBroken: 0, timed: false }, extra || {});
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cb-bench-'));
+    const choices = ['b', 'b', 'b', 'b', 'b', 'b', 'b', 'a', 'a', 'a', 'a', 'c'];
+    choices.forEach((ch, i) => fs.writeFileSync(path.join(dir, 'c' + i + '.json'), JSON.stringify(contrib(i, [e('str-multicloud-default', hA, ch, i === 0 ? { assumptionsBroken: 1 } : {})].concat(i < 5 ? [e('str-dc-exit-pace', hB, 'a')] : [])))));
+    fs.writeFileSync(path.join(dir, 'old.json'), JSON.stringify(contrib(7, [e('str-multicloud-default', hA, 'c')], '2026-Q1'))); // superseded by contributor 7's later file
+    fs.writeFileSync(path.join(dir, 'stale.json'), JSON.stringify(contrib(99, [e('str-multicloud-default', 'ffffffffffffffff', 'a')])));
+    fs.writeFileSync(path.join(dir, 'leak.json'), JSON.stringify(contrib(98, [Object.assign(e('str-multicloud-default', hA, 'a'), { note: 'my company' })])));
+    const out = path.join(dir, 'out', 'bm.json'); fs.mkdirSync(path.dirname(out));
+    const r = spawnSync(process.execPath, [path.join(root, 'tools', 'make-benchmark.js'), dir, '--id', 'test-round', '--title', 'Test round', '--published', '2027-02-01', '--out', out], { encoding: 'utf8' });
+    assert.strictEqual(r.status, 0, r.stderr + r.stdout);
+    assert.match(r.stdout, /different version of the case/); assert.match(r.stdout, /unexpected fields/);
+    assert.match(r.stdout, /str-dc-exit-pace \(5 < 10\)/);
+    const pack = JSON.parse(fs.readFileSync(out, 'utf8'));
+    const x = pack.cases['str-multicloud-default'];
+    assert.deepStrictEqual([x.n, x.choices, x.other], [12, { a: 4, b: 7 }, 1], 'the single "c" is folded into other');
+    assert.strictEqual(x.hitByInject, 12, 'every option is hurt by an inject in this case');
+    assert.deepStrictEqual(x.assumptionsBroken, { 'asm-runbook-capacity': 11, 'asm-analytics-temporary': 7, 'asm-scoped-cheap': 8 });
+    assert.strictEqual(x.ownAssumptionsBroken, 1);
+    assert.deepStrictEqual(x.dims.framing, { p25: 3, median: 3, p75: 3 });
+    assert.ok(!pack.cases['str-dc-exit-pace']);
+    assert.deepStrictEqual(pack.roles, { 'principal-architect': 6, ciso: 6 });
+    assert.strictEqual(JSON.stringify(pack).includes('contributorId'), false, 'no contributor ids in the pack');
+    assert.ok(bench.benchValidatePack(pack, canonical, sha256).ok);
+    const tampered = JSON.parse(JSON.stringify(pack)); tampered.cases['str-multicloud-default'].choices.b = 9;
+    assert.match(bench.benchValidatePack(tampered, canonical, sha256).errors.join(), /checksum mismatch/);
+    const tooLow = spawnSync(process.execPath, [path.join(root, 'tools', 'make-benchmark.js'), dir, '--id', 'x-round', '--title', 'X', '--k', '5', '--out', out], { encoding: 'utf8' });
+    assert.strictEqual(tooLow.status, 1); assert.match(tooLow.stderr, /cannot be below 10/);
+  },
+
+  async 'peer benchmarks: opt-in contribution is numbers only; imported pack opens on a case only after your own call'({ page, url, root }) {
+    await open(page, url, '#/benchmarks');
+    assert.match(await page.textContent('[data-testid="bench-none"]'), /No benchmark loaded/);
+    assert.strictEqual(await page.locator('[data-testid="bench-preview"]').count(), 0, 'sharing is off by default');
+    // Make a recorded call on a library case, with free text that must never be shared.
+    await page.evaluate(() => {
+      const c = libItem('decisions', 'str-multicloud-default');
+      const { d, map } = decisionFromCase(c);
+      d.chosen = map.a; d.rationale = 'Secret rationale for Acme Holdings Ltd'; d.assumptions = [{ id: 'x1', text: 'Secret assumption', status: 'false' }, { id: 'x2', text: 'Another', status: 'holding' }];
+      d.status = 'decided'; d.decidedAt = new Date().toISOString();
+      decisions().push(d); save(); render();
+    });
+    await page.check('#bench-optin');
+    await page.selectOption('#bench-role', 'principal-architect');
+    const preview = await page.textContent('[data-testid="bench-preview"]');
+    assert.doesNotMatch(preview, /Secret|Acme|rationale|Multi-cloud/);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Export my contribution")')]);
+    const mine = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    assert.match(dl.suggestedFilename(), /^cloud-boardroom-benchmark-contribution-\d{4}-Q[1-4]\.json$/);
+    assert.deepStrictEqual(Object.keys(mine).sort(), ['appVersion', 'contributorId', 'entries', 'format', 'period', 'role', 'version']);
+    assert.strictEqual(mine.entries.length, 1);
+    assert.deepStrictEqual([mine.entries[0].caseId, mine.entries[0].chosen, mine.entries[0].assumptions, mine.entries[0].assumptionsBroken], ['str-multicloud-default', 'a', 2, 1]);
+    // A round with eleven peers plus this file.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cb-bench-'));
+    fs.writeFileSync(path.join(dir, 'me.json'), JSON.stringify(mine));
+    for (let i = 0; i < 11; i++) {
+      const o = JSON.parse(JSON.stringify(mine)); o.contributorId = crypto.createHash('sha256').update('p' + i).digest('hex').slice(0, 16); o.entries[0].chosen = i < 8 ? 'b' : 'a'; o.entries[0].assumptionsBroken = 0;
+      fs.writeFileSync(path.join(dir, 'p' + i + '.json'), JSON.stringify(o));
+    }
+    const out = path.join(os.tmpdir(), 'bm-' + Date.now() + '.json');
+    const r = spawnSync(process.execPath, [path.join(root, 'tools', 'make-benchmark.js'), dir, '--id', 'round-1', '--title', 'Principal architects round 1', '--published', '2027-02-01', '--out', out], { encoding: 'utf8' });
+    assert.strictEqual(r.status, 0, r.stderr + r.stdout);
+    // Tampered packs are refused.
+    const pack = JSON.parse(fs.readFileSync(out, 'utf8'));
+    const bad = JSON.parse(JSON.stringify(pack)); bad.cases['str-multicloud-default'].n = 50;
+    await page.setInputFiles('#bench-file', tmpFile('bad.json', bad));
+    await page.waitForSelector('.flash.error');
+    assert.match(await page.textContent('.flash.error'), /checksum mismatch/);
+    await page.setInputFiles('#bench-file', out);
+    await page.waitForSelector('.flash:has-text("Checksum verified")');
+    assert.match(await page.textContent('[data-testid="bench-packs"]'), /Principal architects round 1.*12 contributors · 1 case/s);
+    assert.match(await page.textContent('[data-testid="bench-table"]'), /12\s*33%\s*100%/);
+    await go(page, '#/case?id=str-multicloud-default');
+    const panel = await page.textContent('[data-testid="bench-panel"]');
+    assert.match(panel, /12 people made this call/);
+    assert.match(await page.textContent('[data-testid="bench-choices"]'), /Primary cloud plus documented exit\s*model answer\s*67%/);
+    assert.match(await page.textContent('[data-testid="bench-choices"]'), /Multi-cloud by default\s*your call\s*33%/);
+    assert.match(await page.textContent('[data-testid="bench-hit"]'), /100%.*It hit yours too/);
+    assert.match(await page.textContent('[data-testid="bench-asm"]'), /Broke for \d+%: .*broke for you too/);
+    assert.strictEqual(await page.locator('[data-testid="bench-dims"] tbody tr').count(), 10);
+    // Another case with no peer data shows nothing; a case with peers but no call of yours stays closed.
+    await go(page, '#/case?id=str-dc-exit-pace');
+    assert.strictEqual(await page.locator('[data-testid="bench-panel"]').count(), 0);
+    await page.evaluate(() => { const S = window.CloudBoardroom.S; S.ws.decisions.items = []; save(); });
+    await go(page, '#/case?id=str-multicloud-default');
+    assert.match(await page.textContent('[data-testid="bench-panel"]'), /open after you make yours/);
+  },
+
   async 'control map: NIST CSF 2.0 + CIS v8.1, unknowns empty, verification and Guardrail Designer'({ page, url }) {
     await open(page, url, '#/controls');
     assert.strictEqual(await page.locator('[data-testid="control-map"] tbody tr').count(), 22);
@@ -1154,7 +1248,7 @@ module.exports = {
     await page.click('button:has-text("Add to Portfolio")');
     await check('decision');
     const L = await S(page, () => { const l = window.CloudBoardroom.S.lib; return { c: l.decisions.map((x) => x.id), a: l.architectures.map((x) => x.id), m: l.artifacts.map((x) => x.id) }; });
-    for (const h of ['#/command', '#/studio', '#/log', '#/cases', '#/archs', '#/comms', '#/controls', '#/controls?tab=library', '#/controls?tab=designer', '#/portfolio', '#/settings', '#/arb', '#/review', '#/value', '#/ledger']) { await go(page, h); await check(h); }
+    for (const h of ['#/command', '#/studio', '#/log', '#/cases', '#/archs', '#/comms', '#/controls', '#/controls?tab=library', '#/controls?tab=designer', '#/portfolio', '#/settings', '#/arb', '#/review', '#/value', '#/ledger', '#/benchmarks']) { await go(page, h); await check(h); }
     await go(page, '#/review'); await page.fill('#rv-name', 'N' + PWN); await page.locator('[data-testid="review-item"] summary').first().click();
     await page.locator('button:has-text("Sign off as reviewed")').first().click(); await page.fill('#rv-note', 'V' + PWN); await page.check('#rv-ack');
     await page.click('[data-action="signConfirm"]'); await check('content review sign-off');

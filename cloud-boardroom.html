@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Hl2AVugoh+oxtg4RRlZbJx5Sw01WMZVxLlZsQ//3KCQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src https:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BMNm7bJtCnvou7Kwag3EFXS/rX46xwpOwVu8lRRNxCU='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src https:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="CLOUD BOARDROOM — decide better, defend it, learn from your own outcomes. Offline, local-only decision workspace for principal cloud architects, platform leaders and CISOs.">
 <meta name="color-scheme" content="light dark">
@@ -374,6 +374,124 @@ function factKey(caseId, provider, m) {
 
 /* Node (build.js, tests, tools) loads this file with require(); in the browser bundle this is a no-op. */
 if (typeof module === 'object' && module && module.exports) module.exports = { canonical, sha256, reviewHash, factKey, REVIEW_FIELDS };
+
+/* ---- core/benchmark.js ---- */
+/* Peer benchmarks, shared by the app and tools/make-benchmark.js. There is no server: people opt in and export a
+ * contribution file holding only numbers and ids (no text, no names, no dates finer than a quarter); whoever runs a
+ * benchmark round aggregates the files with the tool into a checksummed benchmark pack, and each person imports it.
+ * Privacy floor: a case is published only with at least BENCH_MIN_COHORT contributors, and a choice with fewer than
+ * BENCH_MIN_BUCKET people is folded into "other". The app enforces the floor again on import. */
+const BENCH_MIN_COHORT = 10;
+const BENCH_MIN_BUCKET = 3;
+const BENCH_ROLES = { 'principal-architect': 'Principal or chief architect', 'platform-lead': 'Platform or infrastructure head', ciso: 'CISO or security leader', 'vp-eng': 'VP or director of engineering', cto: 'CTO or CIO', other: 'Other' };
+const BENCH_DIMS = ['framing', 'assumptions', 'options', 'tradeoffs', 'brownfield', 'risk', 'cost', 'reversibility', 'comms', 'ask']; // the RUBRIC ids in core/scoring.js
+
+function benchCaseHash(c, hashFn) { return hashFn(c).slice(0, 16); }
+
+/* Which of the case's injects hit a call, and which of the case's assumptions those injects break. */
+function benchBreaks(c, chosen) {
+  const b = c && (c.boardroom || (c.caseContext && c.caseContext.boardroom));
+  const injects = (b && Array.isArray(b.injects) ? b.injects : []).filter((x) => x && Array.isArray(x.hurtsOptions) && x.hurtsOptions.includes(chosen));
+  const asm = [];
+  for (const x of injects) for (const a of (Array.isArray(x.breaksAssumptions) ? x.breaksAssumptions : [])) if (!asm.includes(a)) asm.push(a);
+  return { hit: injects.length > 0, asm };
+}
+
+function benchQuantiles(vals) {
+  const v = vals.slice().sort((a, b) => a - b);
+  const at = (p) => { if (!v.length) return null; const i = (v.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return Math.round((v[lo] + (v[hi] - v[lo]) * (i - lo)) * 10) / 10; };
+  return { p25: at(0.25), median: at(0.5), p75: at(0.75) };
+}
+
+/* Check one contribution file against the library. Returns the usable entries and the reasons others were dropped. */
+function benchCheckContribution(obj, casesById, hashFn) {
+  const errors = [], entries = [];
+  if (!obj || obj.format !== 'cloud-boardroom-benchmark-contribution') return { errors: ['not a benchmark contribution'], entries };
+  if (!/^[0-9a-f]{16}$/.test(String(obj.contributorId))) errors.push('contributorId must be 16 hex characters');
+  if (!/^\d{4}-Q[1-4]$/.test(String(obj.period))) errors.push('period must look like 2026-Q4');
+  if (obj.role !== undefined && obj.role !== '' && !Object.prototype.hasOwnProperty.call(BENCH_ROLES, obj.role)) errors.push('unknown role');
+  const allowedTop = ['format', 'version', 'contributorId', 'period', 'role', 'appVersion', 'entries'];
+  for (const k of Object.keys(obj)) if (!allowedTop.includes(k)) errors.push('unexpected field ' + k);
+  if (errors.length) return { errors, entries };
+  for (const e of Array.isArray(obj.entries) ? obj.entries : []) {
+    const c = casesById[e && e.caseId];
+    const allowed = ['caseId', 'caseHash', 'chosen', 'dims', 'selfRated', 'assumptions', 'assumptionsBroken', 'timed'];
+    if (!e || typeof e !== 'object' || Object.keys(e).some((k) => !allowed.includes(k))) { errors.push('entry with unexpected fields'); continue; }
+    if (!c) { errors.push(e.caseId + ': not in the case library'); continue; }
+    if (e.caseHash !== benchCaseHash(c, hashFn)) { errors.push(e.caseId + ': made on a different version of the case'); continue; }
+    if (!(c.options || []).some((o) => o.id === e.chosen)) { errors.push(e.caseId + ': chosen option not in the case'); continue; }
+    const dims = e.dims && typeof e.dims === 'object' ? e.dims : {};
+    if (Object.keys(dims).some((k) => !BENCH_DIMS.includes(k) || !Number.isInteger(dims[k]) || dims[k] < 0 || dims[k] > 4)) { errors.push(e.caseId + ': dimension scores must be whole numbers 0–4'); continue; }
+    if (![e.assumptions, e.assumptionsBroken].every((n) => Number.isInteger(n) && n >= 0 && n <= 50) || e.assumptionsBroken > e.assumptions) { errors.push(e.caseId + ': bad assumption counts'); continue; }
+    entries.push(Object.assign({}, e, { contributorId: obj.contributorId, period: obj.period, role: obj.role || '' }));
+  }
+  return { errors, entries };
+}
+
+/* Aggregate contributions into a benchmark pack. One entry per contributor and case: the latest period wins. */
+function benchAggregate(contribs, cases, opts, hashFn, canonicalFn, sha256Fn) {
+  const k = Math.max(BENCH_MIN_COHORT, opts.k || 0);
+  const byId = {}; for (const c of cases) byId[c.id] = c;
+  const latest = {}, rejected = [];
+  for (const obj of contribs) {
+    const r = benchCheckContribution(obj, byId, hashFn);
+    rejected.push(...r.errors);
+    for (const e of r.entries) { const key = e.contributorId + '|' + e.caseId; if (!latest[key] || latest[key].period <= e.period) latest[key] = e; }
+  }
+  const grouped = {};
+  for (const e of Object.values(latest)) (grouped[e.caseId] = grouped[e.caseId] || []).push(e);
+  const out = {}, suppressed = [];
+  for (const [id, list] of Object.entries(grouped).sort()) {
+    if (list.length < k) { suppressed.push(id + ' (' + list.length + ' < ' + k + ')'); continue; }
+    const c = byId[id];
+    const counts = {};
+    list.forEach((e) => { counts[e.chosen] = (counts[e.chosen] || 0) + 1; });
+    const choices = {}; let other = 0;
+    for (const [o, n] of Object.entries(counts)) { if (n >= BENCH_MIN_BUCKET) choices[o] = n; else other += n; }
+    const asm = {};
+    list.forEach((e) => { for (const a of benchBreaks(c, e.chosen).asm) asm[a] = (asm[a] || 0) + 1; });
+    const dims = {};
+    for (const d of BENCH_DIMS) { const v = list.map((e) => e.dims[d]).filter((x) => Number.isInteger(x)); if (v.length >= k) dims[d] = benchQuantiles(v); }
+    out[id] = {
+      caseHash: benchCaseHash(c, hashFn), n: list.length, choices, other,
+      hitByInject: list.filter((e) => benchBreaks(c, e.chosen).hit).length,
+      assumptionsBroken: asm,
+      ownAssumptionsBroken: list.filter((e) => e.assumptionsBroken > 0).length,
+      selfRated: list.filter((e) => e.selfRated).length,
+      dims,
+    };
+  }
+  const roles = {};
+  new Set(Object.values(latest).map((e) => e.contributorId + '|' + e.role)).forEach((x) => { const r = x.split('|')[1] || 'unstated'; roles[r] = (roles[r] || 0) + 1; });
+  const contributors = new Set(Object.values(latest).map((e) => e.contributorId)).size;
+  const pack = { format: 'cloud-boardroom-benchmark', benchmarkId: opts.id, version: opts.version || '1.0.0', title: opts.title, publishedAt: opts.publishedAt, minCohort: k, minBucket: BENCH_MIN_BUCKET, contributors, roles: Object.fromEntries(Object.entries(roles).filter(([, n]) => n >= BENCH_MIN_BUCKET)), cases: out };
+  pack.checksum = { alg: 'SHA-256', value: sha256Fn(canonicalFn({ cases: pack.cases, contributors: pack.contributors, roles: pack.roles, minCohort: pack.minCohort })) };
+  return { pack, rejected, suppressed };
+}
+
+/* Check an imported benchmark pack. Cases below the privacy floor are dropped, whatever the pack claims. */
+function benchValidatePack(p, canonicalFn, sha256Fn) {
+  const errors = [], warnings = [];
+  if (!p || p.format !== 'cloud-boardroom-benchmark') return { ok: false, errors: ['not a CLOUD BOARDROOM benchmark pack'], warnings, cases: {} };
+  for (const f of ['benchmarkId', 'title', 'publishedAt', 'version']) if (!p[f] || typeof p[f] !== 'string') errors.push('missing ' + f);
+  if (!p.cases || typeof p.cases !== 'object' || Array.isArray(p.cases)) errors.push('missing cases');
+  if (!p.checksum || p.checksum.alg !== 'SHA-256' || p.checksum.value !== sha256Fn(canonicalFn({ cases: p.cases, contributors: p.contributors, roles: p.roles, minCohort: p.minCohort }))) errors.push('checksum mismatch: the pack was altered or is incomplete');
+  const cases = {};
+  if (!errors.length) {
+    const floor = Math.max(BENCH_MIN_COHORT, Number.isInteger(p.minCohort) ? p.minCohort : 0);
+    for (const [id, x] of Object.entries(p.cases)) {
+      const okNums = x && Number.isInteger(x.n) && x.n > 0 && x.choices && typeof x.choices === 'object' && Object.values(x.choices).every((n) => Number.isInteger(n) && n >= 0) && Number.isInteger(x.hitByInject) && x.hitByInject <= x.n;
+      if (!okNums) { warnings.push(id + ': malformed, skipped'); continue; }
+      if (x.n < floor) { warnings.push(id + ': only ' + x.n + ' contributors, below the privacy floor of ' + floor + ', skipped'); continue; }
+      if (Object.values(x.choices).some((n) => n > 0 && n < BENCH_MIN_BUCKET)) { warnings.push(id + ': a choice with fewer than ' + BENCH_MIN_BUCKET + ' people, skipped'); continue; }
+      cases[id] = x;
+    }
+    if (!Object.keys(cases).length) errors.push('no case meets the privacy floor');
+  }
+  return { ok: !errors.length, errors, warnings, cases };
+}
+
+if (typeof module === 'object' && module && module.exports) module.exports = { BENCH_MIN_COHORT, BENCH_MIN_BUCKET, BENCH_ROLES, BENCH_DIMS, benchCaseHash, benchBreaks, benchQuantiles, benchCheckContribution, benchAggregate, benchValidatePack };
 
 /* ---- core/vault.js ---- */
 /* Encrypted backup: the workspace export, sealed with a passphrase the app never stores.
@@ -3296,6 +3414,7 @@ function viewCase(p) {
     '<div class="row"><button type="button" class="primary" data-action="startCase" data-case="' + esc(c.id) + '">Work it in Decision Studio</button>' +
     '<button type="button" data-action="startTimed" data-case="' + esc(c.id) + '">Decide under time pressure (10 min)</button></div>' +
     (mine.length ? '<section class="card" style="margin-top:1rem"><h2>Your attempts</h2><ul>' + mine.map((d) => '<li><a href="' + hrefFor('decision', { id: d.id }) + '">' + esc(d.title) + '</a> ' + pill(STATUS_LABELS[d.status], STATUS_KIND[d.status]) + '</li>').join('') + '</ul></section>' : '') +
+    benchCasePanel(c, mine) +
     '<details class="card" style="margin-top:1rem"><summary>Reveal one defensible answer now (skips your own reasoning)</summary><h3>Model justification</h3><p>' + escMultiline(c.modelJustification) + '</p><h3>Pre-mortem</h3><p>' + escMultiline(c.preMortem) + '</p>' + (c.rubricNotes ? '<h3>What brownfield fit looks like here</h3><p>' + escMultiline(c.rubricNotes.brownfieldFit) + '</p>' : '') + '</details>';
 }
 
@@ -4801,6 +4920,137 @@ registerFeature({
       setTimeout(() => downloadFile(file.replace(/\.md$/, '-redaction-manifest.json'), JSON.stringify(manifest, null, 2)), 300);
       flash('Exported your impact ledger and its redaction manifest.'); render();
     },
+  },
+});
+
+/* ---- features/benchmarks.js ---- */
+/* Peer benchmarks (see core/benchmark.js for the privacy model). The app ships no peer data: numbers appear only
+ * from a benchmark pack the user imports. Sharing is off until the user turns it on, and what is shared is a file
+ * the user exports and sends on themselves, after seeing exactly what is in it. Owns S.ws.benchmarks. */
+
+function benchState() { return S.ws.benchmarks; }
+function benchContributorId() {
+  const b = benchState();
+  if (!/^[0-9a-f]{16}$/.test(b.contributorId || '')) {
+    const a = new Uint8Array(8); crypto.getRandomValues(a);
+    b.contributorId = Array.from(a, (x) => x.toString(16).padStart(2, '0')).join(''); save();
+  }
+  return b.contributorId;
+}
+/* Your latest recorded call on each library case, as benchmark numbers. No text leaves this function. */
+function benchMyEntries() {
+  const latest = {};
+  for (const d of decisions()) {
+    if (d.sample || !d.sourceCaseId || d.status === 'open') continue;
+    if (!latest[d.sourceCaseId] || String(latest[d.sourceCaseId].decidedAt) < String(d.decidedAt)) latest[d.sourceCaseId] = d;
+  }
+  const out = [];
+  for (const d of Object.values(latest)) {
+    const c = libItem('decisions', d.sourceCaseId); if (!c) continue;
+    const chosen = boardroomOptsFor(d).chosen; if (!chosen) continue;
+    const dims = {};
+    dimensionScores(estimateDecision(d), d.rubric.overrides).forEach((x) => { dims[x.id] = Math.max(0, Math.min(4, Math.round(num(x.score)))); });
+    const ov = d.rubric.overrides || {};
+    out.push({ caseId: c.id, caseHash: benchCaseHash(c, reviewHash), chosen, dims, selfRated: RUBRIC.every((r) => ov[r.id] !== undefined && ov[r.id] !== ''),
+      assumptions: d.assumptions.length, assumptionsBroken: d.assumptions.filter((a) => a.status === 'false').length, timed: !!d.timed });
+  }
+  return out.sort((a, b) => a.caseId.localeCompare(b.caseId));
+}
+function benchContribution() {
+  const b = benchState();
+  const o = { format: 'cloud-boardroom-benchmark-contribution', version: 1, contributorId: benchContributorId(), period: quarterOf(new Date()).label, appVersion: APP.version, entries: benchMyEntries() };
+  if (b.role) o.role = b.role;
+  return o;
+}
+/* The newest imported pack that has this case. */
+function benchFor(caseId) {
+  const packs = (benchState().packs || []).filter((p) => p.cases && p.cases[caseId]).sort((a, b) => String(b.publishedAt).localeCompare(String(a.publishedAt)));
+  return packs.length ? { pack: packs[0], x: packs[0].cases[caseId] } : null;
+}
+const pct = (n, of) => (of ? Math.round((100 * n) / of) : 0);
+
+/* Shown on a case page once you have made your own call on it. */
+function benchCasePanel(c, mine) {
+  const hit = benchFor(c.id);
+  if (!hit) return '';
+  const decided = mine.filter((d) => d.status !== 'open' && !d.sample).sort((a, b) => String(b.decidedAt).localeCompare(String(a.decidedAt)))[0];
+  if (!decided) return String(html`<section class="card" data-testid="bench-panel"><h2>Peers</h2><p class="muted">${hit.x.n} peers have made this call. Their results open after you make yours, so they test your judgment instead of steering it.</p></section>`);
+  const { pack, x } = hit;
+  const my = boardroomOptsFor(decided).chosen;
+  const b = brObj(c.boardroom) || {};
+  const optName = (id) => ((c.options || []).find((o) => o.id === id) || {}).name || id;
+  const asmText = (id) => ((brArr(b.assumptions).find((a) => a && a.id === id) || {}).statement) || id;
+  const stale = x.caseHash !== benchCaseHash(c, reviewHash);
+  const myBreaks = benchBreaks(c, my);
+  const myDims = dimensionScores(estimateDecision(decided), decided.rubric.overrides);
+  const rows = Object.entries(x.choices).sort((a, b2) => b2[1] - a[1]);
+  return String(html`<section class="card" data-testid="bench-panel"><h2>Peers: ${x.n} people made this call</h2>
+    <p class="small muted">From the benchmark pack "${pack.title}" (${pack.publishedAt}). Contributors opted in and shared only numbers; no case with fewer than ${Math.max(BENCH_MIN_COHORT, pack.minCohort || 0)} people is published.</p>
+    ${stale ? raw(pill('Built on an earlier version of this case', 'warn')) : ''}
+    <h3>What they chose</h3><table class="small" data-testid="bench-choices"><tbody>${rows.map(([o, n]) => html`<tr><td>${optName(o)} ${o === my ? raw(pill('your call', 'gold')) : ''} ${b.modelAnswer === o ? raw(pill('model answer')) : ''}${raw(bar(n, x.n, o === my ? 'ok' : ''))}</td><td>${pct(n, x.n)}%</td></tr>`)}${x.other ? html`<tr><td class="muted">Other choices (fewer than ${BENCH_MIN_BUCKET} people each)</td><td>${pct(x.other, x.n)}%</td></tr>` : ''}</tbody></table>
+    ${x.choices[my] === undefined ? html`<p class="small">Your call is rare in this group${x.other ? ': it is among the "other" choices' : ''}.</p>` : ''}
+    <h3>Where their assumptions broke</h3>
+    <p class="small" data-testid="bench-hit">An inject from the room hit the call of <strong>${pct(x.hitByInject, x.n)}%</strong> of peers. ${myBreaks.hit ? 'It hit yours too.' : 'It did not hit yours.'} ${x.ownAssumptionsBroken ? html`${pct(x.ownAssumptionsBroken, x.n)}% later marked one of their own assumptions no longer true.` : ''}</p>
+    ${Object.keys(x.assumptionsBroken || {}).length ? html`<ul class="small" data-testid="bench-asm">${Object.entries(x.assumptionsBroken).sort((a, b2) => b2[1] - a[1]).map(([a, n]) => html`<li>Broke for <strong>${pct(n, x.n)}%</strong>: ${asmText(a)} ${myBreaks.asm.includes(a) ? raw(pill('broke for you too', 'warn')) : ''}</li>`)}</ul>` : ''}
+    ${Object.keys(x.dims || {}).length ? html`<h3>How the reasoning scored</h3><table class="small" data-testid="bench-dims"><thead><tr><th scope="col">Dimension</th><th scope="col">You</th><th scope="col">Peer median (middle half)</th></tr></thead><tbody>${myDims.filter((d) => x.dims[d.id]).map((d) => { const q = x.dims[d.id]; return html`<tr><td>${d.label}</td><td>${Math.round(d.score)}</td><td>${q.median} (${q.p25}–${q.p75})</td></tr>`; })}</tbody></table>
+      <p class="small muted">${pct(x.selfRated || 0, x.n)}% of peers rated themselves on every dimension; the rest are heuristic estimates, like yours where you have not rated.</p>` : ''}</section>`);
+}
+
+function viewBenchmarks() {
+  const b = benchState();
+  const packs = b.packs || [];
+  const preview = b.optIn ? benchContribution() : null;
+  const myCases = benchMyEntries();
+  const compared = myCases.map((e) => ({ e, h: benchFor(e.caseId) })).filter((x) => x.h);
+  return pageHead('Peer benchmarks', 'See how other senior architects made the same calls, and where their assumptions broke. The app ships no peer data and has no server: numbers come only from a benchmark pack you import, and sharing your own is opt-in.') +
+    String(html`<section class="card" data-testid="bench-packs"><h2>Benchmark packs</h2>
+      ${packs.length ? html`<ul>${packs.map((p) => html`<li><strong>${p.title}</strong> <span class="small muted">${p.publishedAt} · ${plural(p.contributors || 0, 'contributor')} · ${plural(Object.keys(p.cases).length, 'case')}</span> <button type="button" class="link" data-action="benchRemove" data-id="${p.benchmarkId}">Remove</button></li>`)}</ul>` : html`<p class="muted" data-testid="bench-none">No benchmark loaded. Import a pack from whoever runs a benchmark round for your community.</p>`}
+      <label class="btn" for="bench-file">Import a benchmark pack…</label><input type="file" id="bench-file" accept="application/json,.json" data-input="benchFile" class="sr-only">
+      ${S.ui.benchWarnings && S.ui.benchWarnings.length ? html`<details class="small"><summary>${plural(S.ui.benchWarnings.length, 'case')} skipped on import</summary><ul>${S.ui.benchWarnings.map((w) => html`<li>${w}</li>`)}</ul></details>` : ''}</section>
+    ${compared.length ? html`<section class="card"><h2>Your calls against your peers</h2><table class="small" data-testid="bench-table"><thead><tr><th scope="col">Case</th><th scope="col">Peers</th><th scope="col">Chose as you did</th><th scope="col">Hit by an inject</th></tr></thead><tbody>${compared.map(({ e, h }) => { const c = libItem('decisions', e.caseId); return html`<tr><td><a href="${hrefFor('case', { id: e.caseId })}">${c ? c.title : e.caseId}</a></td><td>${h.x.n}</td><td>${h.x.choices[e.chosen] !== undefined ? pct(h.x.choices[e.chosen], h.x.n) + '%' : 'rare'}</td><td>${pct(h.x.hitByInject, h.x.n)}%</td></tr>`; })}</tbody></table></section>` : ''}
+    <section class="card" data-testid="bench-share"><h2>Share your numbers (optional)</h2>
+      <p class="small">Off by default. When on, you can export a contribution file and send it to whoever runs a benchmark round. It holds only numbers: for each library case you decided, the option you chose, your ten reasoning scores (0–4), how many assumptions you stated and how many broke. It has no text, no names, no company details, no decisions of your own outside the library, and no date finer than the quarter. A random id, kept on this device, lets a later file replace an earlier one.</p>
+      <label class="inline"><input type="checkbox" id="bench-optin" data-input="benchOpt" data-field="optIn"${b.optIn ? raw(' checked') : ''}> I want to share my case numbers</label>
+      ${b.optIn ? html`<label for="bench-role">Your role <span class="hint">optional; published only as a count when at least ${BENCH_MIN_BUCKET} people share it</span></label><select id="bench-role" data-input="benchOpt" data-field="role"><option value="">Prefer not to say</option>${Object.entries(BENCH_ROLES).map(([k, v]) => html`<option value="${k}"${b.role === k ? raw(' selected') : ''}>${v}</option>`)}</select>
+        <p class="small">${preview.entries.length ? plural(preview.entries.length, 'case') + ' ready to share.' : 'No library cases decided yet. Work a case in Decision Studio and record the call.'}</p>
+        <details><summary>Exactly what the file contains</summary><pre class="small" data-testid="bench-preview" style="white-space:pre-wrap">${JSON.stringify(preview, null, 2)}</pre></details>
+        <div class="row"><button type="button" class="primary" data-action="benchExport"${preview.entries.length ? '' : raw(' disabled')}>Export my contribution</button><button type="button" data-action="benchNewId">Start a new anonymous id</button></div>` : ''}</section>`);
+}
+
+registerFeature({
+  id: 'benchmarks',
+  wsKey: 'benchmarks',
+  defaults: () => ({ optIn: false, role: '', contributorId: '', packs: [] }),
+  views: { benchmarks: viewBenchmarks },
+  nav: [{ view: 'benchmarks', group: 'Prove', label: 'Peer benchmarks', order: 5 }],
+  inputs: {
+    benchOpt(v, ds) { benchState()[ds.field] = ds.field === 'optIn' ? !!v : v; save(); return true; },
+    benchFile(v, ds, el) {
+      const f = el.files && el.files[0]; el.value = '';
+      if (!f) return false;
+      readFileText(f).then((t) => {
+        let p; try { p = JSON.parse(t); } catch (e) { throw new Error('That file is not JSON.'); }
+        const r = benchValidatePack(p, canonical, sha256);
+        if (!r.ok) throw new Error('Benchmark not imported: ' + r.errors.join('; ') + '.');
+        const keep = Object.assign({}, p, { cases: r.cases });
+        const b = benchState();
+        b.packs = (b.packs || []).filter((x) => x.benchmarkId !== p.benchmarkId).concat([keep]);
+        S.ui.benchWarnings = r.warnings; save();
+        flash('Imported "' + p.title + '": ' + plural(Object.keys(r.cases).length, 'case') + ' with peer results. Checksum verified.'); render();
+      }).catch((e) => { flash(e.message, 'error'); render(); });
+      return false;
+    },
+  },
+  actions: {
+    async benchExport() {
+      await settle();
+      if (!benchState().optIn) return;
+      const c = benchContribution();
+      downloadFile('cloud-boardroom-benchmark-contribution-' + c.period + '.json', JSON.stringify(c, null, 2));
+      flash('Exported ' + plural(c.entries.length, 'case') + '. Send the file to whoever runs the benchmark round.'); render();
+    },
+    benchNewId() { benchState().contributorId = ''; benchContributorId(); flash('New anonymous id. Files you export from now on cannot be linked to earlier ones.'); render(); },
+    benchRemove(ds) { const b = benchState(); b.packs = (b.packs || []).filter((x) => x.benchmarkId !== ds.id); save(); flash('Benchmark removed.'); render(); },
   },
 });
 
