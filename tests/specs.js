@@ -637,6 +637,52 @@ module.exports = {
     assert.strictEqual(await page.locator('[data-testid="wg-list"]').count(), 0);
   },
 
+  async 'impact ledger: counts only recorded calls in the period, NDA-safe labels by default, redacted export with manifest'({ page, url }) {
+    await open(page, url, '#/ledger');
+    assert.match(await page.textContent('[data-testid="ledger-summary"]'), /No calls recorded in this period/);
+    await page.evaluate(() => {
+      const L = window.CloudBoardroom.S.ws.decisions.items;
+      const ago = (days) => new Date(Date.now() - days * 86400000).toISOString();
+      const day = (days) => ago(days).slice(0, 10);
+      const mk = (o) => { const d = normalizeDecision(Object.assign({ id: 'led-' + L.length, title: 'Project Falcon for Acme Holdings Ltd', status: 'decided', options: [{ id: 'a', name: 'Managed Postgres', notes: '', violates: [] }, { id: 'b', name: 'Stay', notes: '', violates: [] }], chosen: 'a' }, o)); L.push(d); return d; };
+      mk({ persona: 'security', decidedAt: ago(200), consequences: 'We accept a higher run cost and a six week freeze to remove the shared admin role.',
+        riskAcceptance: { enabled: true, expiry: day(30), owner: 'CISO', compensating: 'Weekly access review', status: 'closed', renewals: [] }, history: [{ at: ago(60), type: 'acceptance-closed', note: 'closed' }],
+        assumptions: [{ id: 'x', text: 'Vendor holds price', status: 'false' }], outcomes: [{ id: 'o', date: ago(50), whatHappened: 'Freeze ran two weeks long, mail alice@acme.com.', wouldChange: 'Book the freeze earlier.' }] });
+      mk({ persona: 'platform', decidedAt: ago(100), consequences: 'short', status: 'revisited',
+        riskAcceptance: { enabled: true, expiry: day(5), owner: 'Platform lead', compensating: 'x', status: 'active', renewals: [{ at: ago(40), from: day(60), to: day(5), why: 'still needed' }] } });
+      mk({ persona: 'strategy', decidedAt: ago(800) });
+      mk({ persona: 'strategy', decidedAt: ago(10), status: 'open' });
+      mk({ persona: 'strategy', decidedAt: ago(20), sample: true });
+      save(); render();
+    });
+    const sum = await page.textContent('[data-testid="ledger-summary"]');
+    assert.match(sum, /2 architectural calls made/);
+    assert.match(sum, /1 call with the trade-off written down/);
+    assert.match(sum, /2 risk acceptances taken/);
+    assert.match(sum, /1 risk acceptance closed on or before its expiry/);
+    assert.match(sum, /1 acceptance renewal,/);
+    assert.match(sum, /1 assumption caught as no longer true/);
+    assert.match(sum, /1 call re-decided or superseded/);
+    assert.match(sum, /1 call with the outcome logged/);
+    assert.match(sum, /1 sample decision not counted/);
+    assert.match(sum, /Before export: .*company.*|Before export: .*email/);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Export impact ledger")')]);
+    const md = fs.readFileSync(await dl.path(), 'utf8');
+    assert.match(dl.suggestedFilename(), /^impact-ledger-\d{4}-\d{2}-\d{2}-to-\d{4}-\d{2}-\d{2}\.md$/);
+    assert.match(md, /### Security call 1 \(\d{4}-\d{2}\)/); assert.match(md, /### Platform \/ ops call 2/);
+    assert.doesNotMatch(md, /Project Falcon|Acme Holdings|alice@/, 'titles are generic and free text is redacted');
+    assert.match(md, /\[EMAIL\]/);
+    assert.match(md, /Risk accepted, closed before its \d{4}-\d{2}-\d{2} expiry/);
+    assert.match(md, /Trade-off: not written down/);
+    assert.match(md, /Lesson: Book the freeze earlier/);
+    assert.match(md, /Nothing is estimated/);
+    // Titles on, and a period that excludes everything.
+    await page.uncheck('#lg-generic');
+    assert.match(await page.textContent('[data-testid="ledger-preview"]'), /### Project Falcon for \[COMPANY\]/);
+    await page.fill('#lg-from', '2001-01-01'); await page.fill('#lg-to', '2001-12-31'); await page.press('#lg-to', 'Tab');
+    assert.match(await page.textContent('[data-testid="ledger-summary"]'), /No calls recorded in this period/);
+  },
+
   async 'control map: NIST CSF 2.0 + CIS v8.1, unknowns empty, verification and Guardrail Designer'({ page, url }) {
     await open(page, url, '#/controls');
     assert.strictEqual(await page.locator('[data-testid="control-map"] tbody tr').count(), 22);
@@ -1108,7 +1154,7 @@ module.exports = {
     await page.click('button:has-text("Add to Portfolio")');
     await check('decision');
     const L = await S(page, () => { const l = window.CloudBoardroom.S.lib; return { c: l.decisions.map((x) => x.id), a: l.architectures.map((x) => x.id), m: l.artifacts.map((x) => x.id) }; });
-    for (const h of ['#/command', '#/studio', '#/log', '#/cases', '#/archs', '#/comms', '#/controls', '#/controls?tab=library', '#/controls?tab=designer', '#/portfolio', '#/settings', '#/arb', '#/review', '#/value']) { await go(page, h); await check(h); }
+    for (const h of ['#/command', '#/studio', '#/log', '#/cases', '#/archs', '#/comms', '#/controls', '#/controls?tab=library', '#/controls?tab=designer', '#/portfolio', '#/settings', '#/arb', '#/review', '#/value', '#/ledger']) { await go(page, h); await check(h); }
     await go(page, '#/review'); await page.fill('#rv-name', 'N' + PWN); await page.locator('[data-testid="review-item"] summary').first().click();
     await page.locator('button:has-text("Sign off as reviewed")').first().click(); await page.fill('#rv-note', 'V' + PWN); await page.check('#rv-ack');
     await page.click('[data-action="signConfirm"]'); await check('content review sign-off');

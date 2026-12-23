@@ -49,6 +49,7 @@
     "features/comms.js",
     "features/value.js",
     "features/portfolio.js",
+    "features/ledger.js",
     "features/settings.js",
     "features/review.js",
     "features/rigor.js",
