@@ -593,6 +593,50 @@ module.exports = {
     assert.doesNotMatch(await page.textContent('[data-testid="arb-verdict"]'), /Priority review/);
   },
 
+  async 'stakeholder war-game: objections fit the proposal and meeting, pre-answers move readiness, brief exports redacted'({ page, url }) {
+    await open(page, url, '#/wargame');
+    await page.fill('#wg-proposal', 'Too short.');
+    await page.click('button:has-text("Draw the objections")');
+    assert.match(await page.textContent('.flash.error'), /at least 15 words/);
+    await page.fill('#wg-title', 'Ledger to managed Postgres');
+    await page.fill('#wg-proposal', 'Move the customer ledger database for Acme Holdings Ltd to managed Postgres, with personal data kept in-region and a read replica for reporting. Platform team builds it.');
+    await page.selectOption('#wg-meeting', 'cfo');
+    await page.click('button:has-text("Draw the objections")');
+    await page.waitForSelector('[data-testid="wg-readiness"]');
+    const personas = await page.$$eval('[data-testid="objection"] .pill.gold', (e) => e.map((x) => x.textContent));
+    assert.strictEqual(personas.length, 7);
+    assert.strictEqual(personas.filter((p) => p === 'CFO').length, 4, 'a CFO budget meeting weights CFO objections');
+    assert.match(await page.textContent('[data-testid="objection"]:has(.pill.gold:text-is("CISO"))'), /Drawn because your proposal mentions: .*(data|database|personal|customer)/);
+    const ex = await page.textContent('[data-testid="wg-exposures"]');
+    assert.match(ex, /No cost figure/); assert.match(ex, /No timeline/); assert.match(ex, /No rollback or exit path/);
+    assert.match(ex, /No named owner/); assert.match(ex, /Data handling not described/);
+    assert.match(await page.textContent('[data-testid="wg-readiness"]'), /Not ready.*7 objections unanswered/);
+    // A thin answer draws specific advice; strong answers to all seven make it ready.
+    await page.fill('#wg-a-0', 'It will be fine.');
+    await go(page, '#/command'); await page.goBack(); await page.waitForSelector('[data-testid="wg-readiness"]');
+    assert.match(await page.locator('[data-testid="wg-verdict"]').first().textContent(), /Add a number/);
+    const strong = 'We measured run cost at 41k a year against 58k today in the pilot data, so the CFO sees a 29% saving. The trade-off we accept is a six-week migration freeze, but we phase it: pilot first, then the ledger. The audit evidence and the data flow go to the CISO before fieldwork. Owner is the platform lead, next step is a checkpoint by Friday, and we commit to review in Q3 against the fiscal plan.';
+    for (let i = 0; i < 7; i++) await page.fill('#wg-a-' + i, strong);
+    await go(page, '#/command'); await page.goBack(); await page.waitForSelector('[data-testid="wg-readiness"]');
+    assert.doesNotMatch(await page.textContent('[data-testid="wg-readiness"]'), /Not ready/);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Download one-page brief")')]);
+    assert.match(dl.suggestedFilename(), /^defensive-brief-\d{4}-\d{2}-\d{2}\.md$/);
+    const md = fs.readFileSync(await dl.path(), 'utf8');
+    assert.match(md, /^# Defensive brief: Ledger to managed Postgres/);
+    assert.match(md, /CFO budget meeting/); assert.match(md, /## CFO/); assert.match(md, /\*\*Q\. /); assert.match(md, /Fallback if pushed: /);
+    assert.match(md, /Gaps the panel will probe first/);
+    assert.doesNotMatch(md, /Acme Holdings Ltd/, 'company names are redacted'); assert.match(md, /\[COMPANY\]/);
+    assert.ok(md.split(/\s+/).length < 1400, 'stays near one page: ' + md.split(/\s+/).length + ' words');
+    // It survives a reload and can join the Portfolio.
+    await page.click('button:has-text("Add to Portfolio")');
+    await go(page, '#/portfolio');
+    assert.match(await page.textContent('[data-testid="portfolio-table"]'), /Defensive brief: Ledger to managed Postgres/);
+    await go(page, '#/wargame'); await page.locator('[data-testid="wg-list"] a').first().click(); await page.waitForSelector('[data-testid="wg-readiness"]');
+    await page.click('button:has-text("Delete brief")'); await page.click('button:has-text("Keep it")');
+    await page.click('button:has-text("Delete brief")'); await page.click('button:has-text("Confirm: delete this brief")');
+    assert.strictEqual(await page.locator('[data-testid="wg-list"]').count(), 0);
+  },
+
   async 'control map: NIST CSF 2.0 + CIS v8.1, unknowns empty, verification and Guardrail Designer'({ page, url }) {
     await open(page, url, '#/controls');
     assert.strictEqual(await page.locator('[data-testid="control-map"] tbody tr').count(), 22);
@@ -1076,6 +1120,9 @@ module.exports = {
     await go(page, '#/arb?subject=decision:' + id); await page.click('button:has-text("Convene the panel")'); await page.waitForSelector('[data-testid="arb-verdict"]');
     for (let i = 0; i < 4; i++) await page.fill('#arb-r-' + i, 'P' + PWN);
     await page.click('button:has-text("Re-score")'); await check('arb session');
+    await go(page, '#/wargame'); await page.fill('#wg-title', 'W' + PWN); await page.fill('#wg-proposal', 'Move the ledger to managed Postgres with customer data encrypted, costing about 40k a year, live in Q3. ' + PWN);
+    await page.click('button:has-text("Draw the objections")'); await page.waitForSelector('[data-testid="wg-readiness"]'); await page.fill('#wg-a-0', 'A' + PWN); await go(page, '#/wargame'); await check('war-game list');
+    await page.locator('[data-testid="wg-list"] a').first().click(); await page.waitForSelector('[data-testid="wg-readiness"]'); await check('war-game brief');
     await go(page, '#/portfolio'); await page.fill('#pf-terms', 'Q' + PWN); await go(page, '#/command'); await go(page, '#/portfolio'); await check('portfolio');
     await go(page, '#/value'); await page.click('button:has-text("New period")'); await page.waitForSelector('#vp-label');
     await page.fill('#vp-label', 'L' + PWN); await page.fill('#vs-friction-leadTimeFirstDeploy', 'S' + PWN); await page.fill('#vn-easier', 'E' + PWN); await page.fill('#vn-headline', 'H' + PWN);
